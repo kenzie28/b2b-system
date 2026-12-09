@@ -2,7 +2,7 @@
 
 How stock is looked after while it is inside the warehouse: moving it between the gudang floor and the rak, finding stock that has waited too long for a rak, giving a barang a new barcode, assigning opname duties, and the other things that can happen to stock between receiving and picking. Fields and links are in [domain-model.md](domain-model.md). Stock arrives through [pembelian-flow.md](pembelian-flow.md) and leaves through [penjualan-flow.md](penjualan-flow.md). Shared document ids and the `StockLog` rules are in [document-flow.md](document-flow.md).
 
-This is a design. Nothing in it is built yet. Open points are under [Open questions](#open-questions). Places where this design touches code that already exists are under [Overlap with existing work](#overlap-with-existing-work).
+This is built in admin-frontend and the backend. Choices made while building, and the assumptions to check, are under [Decisions taken while building](#decisions-taken-while-building-2026-12). Places where this flow touches code that already existed are under [Overlap with existing work](#overlap-with-existing-work).
 
 Any signed-in admin who has changed the default password may run every step below, except the Opname module, which also needs the opname password. The admin who posts a step is the user on every `ReferenceDocument` that step creates and on every `StockLog` it writes.
 
@@ -312,6 +312,14 @@ One row.
 
 Failed tries and the unlock time are kept in the session and the cache, not in this table.
 
+### Kunci (new)
+
+A named row a post locks so it runs one at a time. Cetak Barcode locks `barcode`.
+
+| Field | Notes |
+| --- | --- |
+| `nama` | Primary key |
+
 ### LokasiStock (data)
 
 `RSK01` is registered before the first move to it, like `HIL01`, `DLV01`, and `OUT01`. The computer-stock sum leaves it out.
@@ -349,6 +357,9 @@ For January, the admin unlocks Opname, opens Tugas Opname, chooses January, and 
 
 ## Open questions
 
+The answers assumed for now are under [Decisions taken while building](#decisions-taken-while-building-2026-12).
+
+
 - "More than a day" is read as more than 24 hours since the floor row stopped being empty. Another reading is "arrived before today". The first-in, first-out limit described under Belum di rak also applies.
 - Should claimed qty be movable, carrying its claims to the new lokasi? This draft moves only available qty, so a picker always finds a claim where it was made.
 - Should master registration also allow duplicate barcodes, or keep rejecting them? This draft keeps rejecting, so duplicates come only from a later legacy import.
@@ -362,6 +373,29 @@ For January, the admin unlocks Opname, opens Tugas Opname, chooses January, and 
 - How a posted count moves stock: set the row directly as a short checkout does, or write a log to and from `HIL01` under a new document type. And what happens to `RSK01` stock in the end: write-off, return to supplier, or both.
 - Batch and expiry are not tracked. If any barang needs them, the stock row would need a batch key.
 
-## Planned code
+## Decisions taken while building (2026-12)
 
-Backend `backend/core/gudang/` under `/api/gudang/` for Pindah barang, Belum di rak, Stock per lokasi, Cetak Barcode, and Barcode ganda. Backend `backend/core/opname/` under `/api/opname/` for the password and Tugas Opname. Screens `admin-frontend/src/gudang/` and `admin-frontend/src/opname/`. Tests `backend/core/test_gudang.py` and `backend/core/test_opname.py`.
+These override the text above where they differ. Each one is a default chosen without an answer yet, and each is small to change.
+
+- One gudang, the constant `settings.GUDANG_ID`, as purchasing already uses. `LokasiStock.gudang` stays in the model; nothing here reads it.
+- `masuk_sejak` is kept in `Stock.save()` rather than in each writer, so every path that saves a stock row (the posting layer, receiving, seeding) keeps it the same way. A queryset `update()` on `Stock` would skip it; nothing does that today.
+- Red means more than 24 hours since `masuk_sejak` (`UMUR_MERAH` in `core/gudang/service.py`).
+- Claimed qty does not move. Only available qty moves (`Stock.qty` minus open `qty_sisa`).
+- From a packing area, only the left-over qty moves: `Stock.qty` there minus what `RP` rows packed there for work orders that are not loaded yet. Packed goods waiting for their load stay put.
+- `RSK01` is registered as tipe `GUDANG`, like `HIL01`, and `sellable_walk` leaves out both by id (`NOT_SELLABLE` in `core/sales/stock.py`). It is not created by a migration: register it as a stock lokasi before the first move to it. `seed_test_data` adds it.
+- The Putaway page is gone; `/putaway` opens Pindah barang. The old `/api/purchasing/putaway/` endpoint still works and still writes the same `BP`, so nothing that calls it breaks. The two can be merged later.
+- The barcode field on the master edit form stays editable. Master registration keeps rejecting a barcode another barang already has, on create and on edit, so the only way to get a duplicate is a direct database write or a future legacy import. The database unique constraint is dropped.
+- Buat otomatis makes EAN-13 `20` + barang id + 3-digit counter + check digit. Labels are a browser print page, 60 mm wide, one label per copy, drawn in the browser without a new package (EAN-13 when the code is a valid EAN-13, Code 128 otherwise). The default label count is the qty in the warehouse.
+- Printing again without a new barcode writes nothing.
+- One shared Opname password, hashed in `OpnameAkses`, set with `python manage.py set_opname_password` (or `--from-env VAR`). No screen to change it. Until it is set, the Opname page says so and stays locked.
+- Unlock lasts 30 idle minutes per browser session, ends on logout or Kunci opname, and five wrong tries lock that user out for 15 minutes. The try counter is in Django's cache, which is per process unless a shared cache is configured.
+- Tugas Opname lists the gudang floor and every active rak. A karyawan id is digits, at most 7. The picker suggests people who have signed in to admin-frontend (their name comes from the local user mirror); any other well-formed id can be typed, and its name shows as unknown.
+- Months before the current one are read only. The current and future months are editable.
+- A CSV row with a blank `karyawan_id` removes that lokasi's assignment. Lokasi not in the file keep theirs.
+- Deactivating a rak that still holds qty is refused on the master edit form.
+- The receive screen refuses to guess when a scanned barcode matches two PO lines, and asks for the barang id instead.
+- Opname counts and posting them are not built. `StockOpname.tugas` exists so they can link to an assignment later.
+
+## Code
+
+The backend is `backend/core/gudang/` under `/api/gudang/` (Pindah barang, Belum di rak, Stock per lokasi, Cetak Barcode, Barcode ganda) and `backend/core/opname/` under `/api/opname/` (password and Tugas Opname). Models are `backend/core/models/gudang.py`, plus `Stock.masuk_sejak` and `StockOpname.tugas`. The migration is `0005_gudang_flow`. The screens are `admin-frontend/src/gudang/` and `admin-frontend/src/opname/`. Tests are `backend/core/test_gudang.py`.

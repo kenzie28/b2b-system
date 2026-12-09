@@ -188,6 +188,12 @@ def pindah(raw_lines, user):
         lock_barang(barang_ids)
         candidates = reserve.waiting_candidates(increasing) if increasing else []
         available = available_on(barang_ids, {line['dari'] for line in lines})
+        packing = {line['dari'] for line in lines if line['dari_role'] == PACKING}
+        if packing:
+            # Packed qty waiting for its load stays on the packing area: only the left-over moves.
+            for key, waiting in _packed_waiting(packing).items():
+                if key in available:
+                    available[key] -= waiting
         errors = []
         for line in lines:
             key = (line['barang'], line['dari'])

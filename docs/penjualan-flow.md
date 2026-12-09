@@ -91,6 +91,7 @@ Computer stock of a barang is the sum of `Stock.qty` on rows a reserve can take,
 | `HIL01` | `GUDANG`   | Holding bin. A short pack does not move qty here                                        |
 | `DLV01` | `DELIVERY` | Quantity on the truck                                                                   |
 | `OUT01` | `DELIVERY` | Quantity the customer kept on a sale, a transfer, an online order, or a konsinyasi sale |
+| `RSK01` | `GUDANG`   | Damaged stock waiting for a decision. Outside computer stock. See [gudang-flow.md](gudang-flow.md) |
 
 
 A promise is an `SR` on the lokasi the goods are already on. `barang` on that claim is the work-order line's `barang` and is not stored on the claim. A lokasi the warehouse can sell from is an active gudang other than `HIL01`, such as `GDG01`, and each active rak whose `gudang` is that gudang. `HIL01`, `DLV01`, and `OUT01` are registered as stock lokasi before the first post. A post that needs one of them writes nothing when that row is missing, inactive, or the wrong `tipe`.

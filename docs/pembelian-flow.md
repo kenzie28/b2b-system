@@ -128,6 +128,8 @@ Available on the gudang's stock row is `Stock.qty` minus the open `StockReservas
 
 The save is one transaction. It decreases the gudang's stock row and increases the rak's stock row, creating that row when it is missing. It writes one `BarangPindah` and one `StockLog`. The `BarangPindah` is a `BP`: `barang` is the barang, `dari` is the gudang, `ke` is the rak, and `qty` is the move. The log's `reference_doc` is that `BP`. `barang`, `dari`, `ke`, and `qty` on the log match the `BarangPindah`. `user` on the log is the operator. `update_terakhir` on both stock rows is the server date. Computer stock does not change. Claims stay on the lokasi they already name.
 
+Putaway is now one use of Pindah barang in [gudang-flow.md](gudang-flow.md), which also moves rak to rak, back to the floor, and off the packing area.
+
 ## Barang cost and supplier history
 
 This posting is the only writer of `supplier_terakhir` and of `supplier_history` (`BarangSupplier`). Master screens do not set or edit them. `supplier_default` stays as registered.

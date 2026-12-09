@@ -187,6 +187,10 @@ class PindahTests(GudangFixture):
         put('0001234', 'PCK01', 6)  # 2 units left behind from somewhere else
         row = next(r for r in service.stock_per_lokasi(barang_id='0001234') if r['lokasi'] == 'PCK01')
         self.assertEqual((row['qty'], row['sisa_packing'], row['tersedia']), (6, 2, 2))
+        with self.assertRaises(PostError):
+            self.move(('0001234', 'PCK01', 'RAK01', 3))  # 4 of the 6 wait for the load
+        self.move(('0001234', 'PCK01', 'RAK01', 2))
+        self.assertEqual(qty('0001234', 'PCK01'), 4)
 
 
 class BelumDiRakTests(GudangFixture):
