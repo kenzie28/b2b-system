@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -77,6 +77,7 @@ class SalesFixture(TestCase):
         return orders.create_order(kind, raw_header, lines, self.user)
 
 
+@override_settings(SALES_CREATE_PURCHASE_ORDERS=True)
 class WorkedExampleTests(SalesFixture):
     def test_spec_worked_example(self):
         order = self.make_order()
@@ -88,8 +89,7 @@ class WorkedExampleTests(SalesFixture):
         self.assertEqual(plan['purchase_orders'][0]['lines'][0]['dpp'], '180000.00')
 
         _, result = reserve.post_stock_check(order.pk, self.user, expected_stock={'0001234': 6})
-        line = order.details.get()
-        self.assertEqual(line.qty, 6)
+        self.assertEqual(order.details.get().qty, 10)  # the order keeps what was asked
         po = PurchaseOrder.objects.get(pk=result['purchase_orders'][0])
         self.assertEqual(po.dpp, Decimal('180000.00'))
         self.assertEqual(po.details.get().qty, 4)
@@ -164,13 +164,25 @@ class WorkedExampleTests(SalesFixture):
         claim = StockReservasi.objects.get(work_order_detail__work_order_id=held['work_order'])
         result = fulfillment.post_cancel(held['work_order'], self.user, {claim.pk: 5})
         self.assertEqual(len(result['work_orders_created']), 1)
-        line = waiting.details.get()
-        self.assertEqual(line.qty, 8)
+        self.assertEqual(waiting.details.get().qty, 10)
+        new_wo = WorkOrder.objects.get(pk=result['work_orders_created'][0])
+        self.assertEqual(new_wo.details.get().qty_diminta, 8)
         self.assertEqual(PurchaseOrder.objects.count(), 1)
         self.assertEqual(fulfillment.work_order_detail(held['work_order'])['state'], 'CLOSED')
 
 
 class StockCheckRuleTests(SalesFixture):
+    def test_no_purchase_orders_by_default(self):
+        order = self.make_order()
+        plan, _ = reserve.post_stock_check(order.pk, self.user)
+        self.assertEqual(plan['rows'][0]['purchase'], {'kind': 'SHORT', 'qty': 4})
+        self.assertFalse(PurchaseOrder.objects.exists())
+        Stock.objects.filter(barang=self.barang).update(qty=3)
+        waiting = self.make_order(min_qty_ditunggu='1')
+        plan = reserve.preview_stock_check(waiting.pk)
+        self.assertEqual(plan['outcome'], 'HOLD')
+        self.assertFalse(plan['can_post'])
+
     def test_remove_line_below_min_without_wait(self):
         order = self.make_order(lines=[
             {'barang': '0001234', 'qty': '3', 'min_qty': '1'},
@@ -180,7 +192,9 @@ class StockCheckRuleTests(SalesFixture):
         results = {row['barang']: row['result'] for row in plan['rows']}
         self.assertEqual(results, {'0001234': 'SHIP', '0001235': 'REMOVE'})
         reserve.post_stock_check(order.pk, self.user)
-        self.assertEqual(list(order.details.values_list('barang_id', flat=True)), ['0001234'])
+        self.assertEqual(order.details.count(), 2)
+        work_order = WorkOrder.objects.get(order_id=order.pk)
+        self.assertEqual(list(work_order.details.values_list('barang_id', flat=True)), ['0001234'])
 
     def test_promised_edit_limits(self):
         order = self.make_order()

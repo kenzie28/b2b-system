@@ -2,6 +2,7 @@
 
 from collections import OrderedDict
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -15,7 +16,7 @@ from core.models import (
 )
 from core.registration.parsing import field_error
 
-from .orders import CUSTOMER_KINDS, KINDS, details_of, load_order, touch, work_order_for
+from .orders import CUSTOMER_KINDS, KINDS, details_of, load_order, work_order_for
 from .state import open_purchase_by_barang, pre_work_order_state
 from .stock import (
     PostError,
@@ -107,7 +108,8 @@ def build_plan(kind, order, lines, promised=None, walk=None):
             else:
                 row['need'] = max(0, row['qty'] - row['computer_stock'])
 
-    # Purchase plan.
+    # Purchase plan. Off unless SALES_CREATE_PURCHASE_ORDERS is set.
+    create_purchases = getattr(settings, 'SALES_CREATE_PURCHASE_ORDERS', False)
     by_barang = {line.barang_id: line for line in lines}
     open_lines = open_purchase_by_barang([row['barang'] for row in rows if row['need'] > 0])
     purchases = OrderedDict()
@@ -117,7 +119,9 @@ def build_plan(kind, order, lines, promised=None, walk=None):
         remainder = row['need'] - open_qty
         if outcome is None:
             continue
-        if remainder > 0:
+        if remainder > 0 and not create_purchases:
+            row['purchase'] = {'kind': 'SHORT', 'qty': remainder}
+        elif remainder > 0:
             barang = line.barang
             if not barang.aktif or not barang.supplier_default.aktif:
                 row['purchase'] = {'kind': 'BLOCKED'}
@@ -152,7 +156,7 @@ def build_plan(kind, order, lines, promised=None, walk=None):
     elif outcome is None:
         blocked_reason = 'Semua baris akan dihapus. Ubah order terlebih dahulu.'
     elif outcome == HOLD and not purchases:
-        blocked_reason = 'Tidak ada baris yang akan ditulis.'
+        blocked_reason = 'Order menunggu stock. Tidak ada yang ditulis sampai stock cukup.'
 
     purchase_list = [
         {
@@ -263,18 +267,11 @@ def post_stock_check(doc_id, user, promised=None, expected_stock=None):
         purchase_ids = _create_purchase_orders(plan['purchase_orders'], user)
         result = {'purchase_orders': purchase_ids, 'work_order': None}
         if plan['outcome'] == RESERVE:
-            by_barang = {line.barang_id: line for line in lines}
-            promised_by_barang = {}
-            for row in plan['rows']:
-                line = by_barang[row['barang']]
-                if row['result'] == SHIP:
-                    if line.qty != row['promised']:
-                        line.qty = row['promised']
-                        line.save(update_fields=['qty'])
-                    promised_by_barang[line.barang_id] = row['promised']
-                else:
-                    line.delete()
-            touch(order.pk)
+            # The order keeps its lines as entered. The work order carries the
+            # promised qty, and a Remove line is left out of the work order.
+            promised_by_barang = {
+                row['barang']: row['promised'] for row in plan['rows'] if row['result'] == SHIP
+            }
             work_order = create_work_order(order.dokumen, promised_by_barang, user, walk)
             result['work_order'] = work_order.pk
         return plan, result
@@ -344,15 +341,7 @@ def run_waiting_retry(candidate_ids, user):
         promised = {line.barang_id: min(line.qty, stock.get(line.barang_id, 0)) for line in lines}
         if not any(value > 0 for value in promised.values()):
             continue
-        for line in lines:
-            value = promised[line.barang_id]
-            if value == 0:
-                line.delete()
-                del promised[line.barang_id]
-            elif value != line.qty:
-                line.qty = value
-                line.save(update_fields=['qty'])
-        touch(order.pk)
+        promised = {barang_id: value for barang_id, value in promised.items() if value > 0}
         work_order = create_work_order(order.dokumen, promised, user, walk)
         created.append(work_order.pk)
     return created
