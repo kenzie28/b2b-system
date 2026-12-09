@@ -31,7 +31,6 @@ from .state import (
     is_checked_out,
     is_handed_off,
     is_loaded,
-    load_logs,
     missing_by_line,
     work_order_state,
 )
@@ -530,9 +529,19 @@ def _agreement_plan(work_order, raw_entries, alasan, tanggal_text):
 
 def _plan_moves(work_order, kind, order, loaded, rows, destination, walk):
     """Planned logs for the agreement: returns, extras, and exits."""
-    logs_by_barang = {}
-    for log in load_logs(work_order):
-        logs_by_barang.setdefault(log.barang_id, []).append(log)
+    # Short units go back to the gudang they were picked from: the claim's
+    # gudang, or the rak's gudang when the claim was on a rak.
+    picked_by_barang = {}
+    for packing in (
+        ReservasiPacking.objects.filter(stock_reservasi__work_order_detail__work_order=work_order, qty__gt=0)
+        .select_related('stock_reservasi__lokasi', 'stock_reservasi__work_order_detail')
+        .order_by('pk')
+    ):
+        lokasi = packing.stock_reservasi.lokasi
+        gudang_id = lokasi.gudang_id or lokasi.pk
+        barang_id = packing.stock_reservasi.work_order_detail.barang_id
+        picked = picked_by_barang.setdefault(barang_id, {})
+        picked[gudang_id] = picked.get(gudang_id, 0) + packing.qty
     moves = []
     errors = []
     for line, row in zip(loaded, rows):
@@ -545,11 +554,11 @@ def _plan_moves(work_order, kind, order, loaded, rows, destination, walk):
         from_truck = asli - short
         row.update({'short': short, 'extra': extra, 'from_truck': from_truck})
         remaining = short
-        for log in logs_by_barang.get(line.barang_id, []):
+        for gudang_id, picked_qty in picked_by_barang.get(line.barang_id, {}).items():
             if remaining <= 0:
                 break
-            take = min(remaining, log.qty)
-            moves.append({'kind': 'RETURN', 'barang': line.barang_id, 'dari': log.dari_id, 'ke': DLV01, 'qty': -take})
+            take = min(remaining, picked_qty)
+            moves.append({'kind': 'RETURN', 'barang': line.barang_id, 'dari': gudang_id, 'ke': DLV01, 'qty': -take})
             remaining -= take
         if remaining > 0:
             errors.append(field_error(f'{line.barang_id}: qty kembali melebihi qty di truk.', field='qty_diterima'))
@@ -608,6 +617,9 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
         errors.extend(move_errors)
         if errors:
             raise PostError('Agreement tidak dapat disimpan.', errors=errors, payload={'rows': rows})
+        # Returns land on sellable gudang rows, so they can release waiting orders.
+        returned = {move['barang'] for move in moves if move['kind'] == 'RETURN'}
+        candidates = waiting_candidates(returned)
         reference = work_order.dokumen
         delivery_edit = None
         if differs:
@@ -636,7 +648,9 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
                 user=user,
                 when=when,
             )
+        retried = run_waiting_retry(candidates, user)
         return {
+            'work_orders_created': retried,
             'delivery_edit': delivery_edit.pk if delivery_edit else None,
             'faktur': kind.code != 'KO' and bool(_faktur_lines(work_order)),
         }

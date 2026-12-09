@@ -485,6 +485,7 @@ These override the text above where they differ.
 - Receiving and putaway are not built yet. Today the waiting retry runs after a cancel of a claim. It is in `core/sales/reserve.py` (`waiting_candidates` before the increase, `run_waiting_retry` after) for a receiving post to call later.
 - When one increase could release several waiting orders, computer stock is read again for each order, so the oldest order (by `tanggal`, then id) takes stock first.
 - A konsinyasi order is refused at save, at the stock check, and at agreement when its lokasi does not have exactly one active konsinyasi stock lokasi.
+- Short units at agreement go back to the gudang they were picked from, not to the packing lokasi. A pick from a rak returns to that rak's gudang row; a pick from the gudang row returns there. The return log is on the delivery edit with `dari` that gudang, `ke` `DLV01`, and a negative qty. The units are sellable again, so the agreement post runs the waiting retry.
 - The faktur and the konsinyasi-sale file can be downloaded again later. They are rebuilt from the saved rows.
 
 ## Code
