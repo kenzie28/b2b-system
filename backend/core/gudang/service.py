@@ -266,6 +266,7 @@ def belum_di_rak(now=None):
             'barang': row.barang_id,
             'nama': row.barang.nama,
             'barcode': row.barang.barcode or '',
+            'lokasi': row.lokasi_id,
             'qty': row.qty,
             'diklaim': claimed,
             'tersedia': row.qty - claimed,

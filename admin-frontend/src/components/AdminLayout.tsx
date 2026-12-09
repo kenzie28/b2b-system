@@ -1,16 +1,24 @@
 import { useEffect, useState } from 'react'
 import { App as AntApp } from 'antd'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ringkasan } from '../gudang/api.ts'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { SchemaProvider } from '../masters/schema.tsx'
 
-const NAV = [
+type Badge = 'belum_di_rak_merah' | 'barcode_ganda'
+
+const NAV: { label: string; to: string; end?: boolean; badge?: Badge; heading?: string }[] = [
   { label: 'Home', to: '/', end: true },
   { label: 'Orders', to: '/orders' },
   { label: 'Konsinyasi penjualan', to: '/konsinyasi-penjualan' },
   { label: 'Purchase orders', to: '/purchase-orders' },
-  { label: 'Putaway', to: '/putaway' },
-  { label: 'Supplier', to: '/suppliers' },
+  { label: 'Pindah barang', to: '/pindah-barang', heading: 'Gudang' },
+  { label: 'Belum di rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
+  { label: 'Stock per lokasi', to: '/stock-per-lokasi' },
+  { label: 'Cetak Barcode', to: '/cetak-barcode' },
+  { label: 'Barcode ganda', to: '/barcode-ganda', badge: 'barcode_ganda' },
+  { label: 'Tugas Opname 🔒', to: '/opname/tugas', heading: 'Opname' },
+  { label: 'Supplier', to: '/suppliers', heading: 'Master' },
   { label: 'Customer', to: '/customers' },
   { label: 'Barang', to: '/barang' },
   { label: 'Stock lokasi', to: '/lokasi-stock' },
@@ -37,6 +45,14 @@ export default function AdminLayout() {
   const { message } = AntApp.useApp()
   const [loggingOut, setLoggingOut] = useState(false)
   const [isSidebarOpen, setIsSidebarOpen] = useState(readSidebarOpen)
+  const [badges, setBadges] = useState<Record<Badge, number>>({ belum_di_rak_merah: 0, barcode_ganda: 0 })
+  const location = useLocation()
+
+  useEffect(() => {
+    ringkasan()
+      .then(setBadges)
+      .catch(() => undefined)
+  }, [location.pathname])
 
   useEffect(() => {
     try {
@@ -76,14 +92,17 @@ export default function AdminLayout() {
         <nav className="app-nav">
           <div className="app-nav-group">
             {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `app-nav-item${isActive ? ' active' : ''}`}
-              >
-                {item.label}
-              </NavLink>
+              <div key={item.to}>
+                {item.heading ? <div className="app-nav-heading">{item.heading}</div> : null}
+                <NavLink
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `app-nav-item${isActive ? ' active' : ''}`}
+                >
+                  {item.label}
+                  {item.badge && badges[item.badge] ? <span className="app-nav-badge">{badges[item.badge]}</span> : null}
+                </NavLink>
+              </div>
             ))}
           </div>
         </nav>
