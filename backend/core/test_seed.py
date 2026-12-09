@@ -48,3 +48,10 @@ class SeedTestDataTests(TestCase):
         call_command('seed_test_data', reset=True)
         self.assertEqual(Supplier.objects.filter(pk='SUP1').count(), 1)
         self.assertEqual(Supplier.objects.get(pk='SUP1').pics.count(), 2)
+
+    def test_seed_stock_flag_sets_sample_stock(self):
+        call_command('seed_test_data', stock=True)
+        self.assertEqual(Stock.objects.get(barang_id='0001001', lokasi_id='GDG01').qty, 20)
+        self.assertTrue(LokasiStock.objects.filter(pk__in=('HIL01', 'OUT01', 'PCK01')).count() == 3)
+        call_command('seed_test_data', reset=True, stock=True)
+        self.assertEqual(Stock.objects.count(), 3)
