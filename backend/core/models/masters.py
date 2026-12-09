@@ -102,6 +102,7 @@ class BarangSupplier(models.Model):
     tanggal_pertama = models.DateField(null=True, blank=True)
     tanggal_terakhir = models.DateField(null=True, blank=True)
     hrg_beli_terakhir = money_field()
+    hrg_beli_rata_rata = money_field()
 
     class Meta:
         constraints = [

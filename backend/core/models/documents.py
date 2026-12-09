@@ -305,7 +305,6 @@ class PenerimaanBarangEditDetail(models.Model):
                 fields=['edit', 'barang'],
                 name='penerimaan_barang_edit_detail_barang_unique',
             ),
-            nonzero_qty('qty_delta', 'penerimaan_barang_edit_detail_qty_delta_nonzero'),
         ]
 
     def __str__(self):

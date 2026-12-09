@@ -8,6 +8,8 @@ const NAV = [
   { label: 'Home', to: '/', end: true },
   { label: 'Orders', to: '/orders' },
   { label: 'Konsinyasi penjualan', to: '/konsinyasi-penjualan' },
+  { label: 'Purchase orders', to: '/purchase-orders' },
+  { label: 'Putaway', to: '/putaway' },
   { label: 'Supplier', to: '/suppliers' },
   { label: 'Customer', to: '/customers' },
   { label: 'Barang', to: '/barang' },

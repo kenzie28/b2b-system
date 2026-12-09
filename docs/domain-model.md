@@ -140,6 +140,7 @@ Example: `A80PO251207000123400001`.
 | `tanggal_pertama`   | Date, null allowed. |
 | `tanggal_terakhir`  | Date, null allowed. |
 | `hrg_beli_terakhir` | Money.              |
+| `hrg_beli_rata_rata`| Money. Moving average of receipts from this supplier. |
 
 
 Unique on `(barang, supplier)`.
@@ -446,7 +447,7 @@ Unique on `(penerimaan, barang)`.
 | ------------- | --------------------------------------- |
 | `edit`        | FK `PenerimaanBarangEdit`               |
 | `barang`      | FK `Barang`                             |
-| `qty_delta`   | Integer. Positive or negative.          |
+| `qty_delta`   | Integer. Positive, zero, or negative.   |
 | `dpp_terbaru` | Money. Replacement amount, not a delta. |
 | `ppn_terbaru` | Money. Replacement amount, not a delta. |
 

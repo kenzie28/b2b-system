@@ -19,4 +19,5 @@ urlpatterns = [
     path('api/auth/change-password/', change_password_view, name='auth-change-password'),
     path('api/masters/', include('core.registration.urls')),
     path('api/sales/', include('core.sales.urls')),
+    path('api/purchasing/', include('core.purchasing.urls')),
 ]
