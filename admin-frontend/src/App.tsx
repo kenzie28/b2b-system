@@ -7,6 +7,12 @@ import MasterListPage from './masters/MasterListPage.tsx'
 import ChangePasswordPage from './pages/ChangePasswordPage.tsx'
 import HomePage from './pages/HomePage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
+import { KonsinyasiDetailPage, KonsinyasiFormPage, KonsinyasiListPage } from './sales/KonsinyasiPages.tsx'
+import OrderDetailPage from './sales/OrderDetailPage.tsx'
+import OrderFormPage from './sales/OrderFormPage.tsx'
+import OrderListPage from './sales/OrderListPage.tsx'
+import PrintPage from './sales/PrintPage.tsx'
+import WorkOrderPage from './sales/WorkOrderPage.tsx'
 
 const MASTER_PATHS = ['suppliers', 'customers', 'barang', 'lokasi-stock', 'online-stores']
 
@@ -16,6 +22,14 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
       <Route
+        path="/work-orders/:id/print"
+        element={
+          <ProtectedRoute>
+            <PrintPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         element={
           <ProtectedRoute>
             <AdminLayout />
@@ -23,6 +37,14 @@ export default function App() {
         }
       >
         <Route path="/" element={<HomePage />} />
+        <Route path="/orders" element={<OrderListPage />} />
+        <Route path="/orders/new/:type" element={<OrderFormPage />} />
+        <Route path="/orders/:id/edit" element={<OrderFormPage />} />
+        <Route path="/orders/:id" element={<OrderDetailPage />} />
+        <Route path="/work-orders/:id" element={<WorkOrderPage />} />
+        <Route path="/konsinyasi-penjualan" element={<KonsinyasiListPage />} />
+        <Route path="/konsinyasi-penjualan/new" element={<KonsinyasiFormPage />} />
+        <Route path="/konsinyasi-penjualan/:id" element={<KonsinyasiDetailPage />} />
         {MASTER_PATHS.map((path) => (
           <Route key={`${path}-new`} path={`/${path}/new`} element={<MasterFormPage masterPath={path} />} />
         ))}

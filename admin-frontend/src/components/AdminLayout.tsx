@@ -6,6 +6,8 @@ import { SchemaProvider } from '../masters/schema.tsx'
 
 const NAV = [
   { label: 'Home', to: '/', end: true },
+  { label: 'Orders', to: '/orders' },
+  { label: 'Konsinyasi penjualan', to: '/konsinyasi-penjualan' },
   { label: 'Supplier', to: '/suppliers' },
   { label: 'Customer', to: '/customers' },
   { label: 'Barang', to: '/barang' },

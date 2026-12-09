@@ -299,3 +299,57 @@ body {
   margin: 0;
   padding-left: 18px;
 }
+
+.text-danger {
+  color: #cf1322;
+}
+
+.field-error {
+  color: #cf1322;
+  font-size: 12px;
+}
+
+.print-page {
+  max-width: 820px;
+  margin: 24px auto;
+  padding: 0 16px;
+  color: #000;
+  background: #fff;
+}
+
+.print-meta td {
+  padding: 2px 12px 2px 0;
+  vertical-align: top;
+}
+
+.print-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+}
+
+.print-table th,
+.print-table td {
+  border: 1px solid #999;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.print-signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 72px;
+}
+
+.print-signatures div {
+  width: 200px;
+  border-top: 1px solid #000;
+  padding-top: 4px;
+  text-align: center;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

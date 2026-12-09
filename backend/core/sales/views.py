@@ -36,13 +36,23 @@ def _order_summary(kind, order, stock_cache):
         stock_cache.update(computer_stock(missing))
     state, work_order = reserve.order_overview(kind, order, lines, stock_cache)
     data = orders.serialize_header(kind, order)
+    wo_lines = {}
+    if work_order is not None:
+        wo_lines = {d.barang_id: d for d in work_order.details.all()}
+
+    def line_json(line):
+        item = {**orders.serialize_line(kind, line), 'computer_stock': stock_cache.get(line.barang_id, 0)}
+        if work_order is not None:
+            detail = wo_lines.get(line.barang_id)
+            item['qty_work_order'] = detail.qty_diminta if detail else 0
+            item['qty_ketemu'] = detail.qty_ketemu if detail else 0
+            item['selisih'] = item['qty_work_order'] - line.qty
+        return item
+
     data.update({
         'state': state,
         'work_order': work_order.pk if work_order else None,
-        'lines': [
-            {**orders.serialize_line(kind, line), 'computer_stock': stock_cache.get(line.barang_id, 0)}
-            for line in lines
-        ],
+        'lines': [line_json(line) for line in lines],
     })
     return data
 
