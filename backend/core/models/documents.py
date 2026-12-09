@@ -595,6 +595,9 @@ class Stock(models.Model):
     lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='stock_rows')
     qty = models.IntegerField(default=0)
     update_terakhir = models.DateField(default=timezone.localdate)
+    # When this row last went from empty to holding qty. Cleared when qty reaches 0.
+    # On the gudang row it is how long stock has waited for a rak (docs/gudang-flow.md).
+    masuk_sejak = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -606,6 +609,16 @@ class Stock(models.Model):
 
     def __str__(self):
         return f'{self.barang_id} @ {self.lokasi_id}'
+
+    def save(self, *args, **kwargs):
+        if self.qty <= 0:
+            self.masuk_sejak = None
+        elif self.masuk_sejak is None:
+            self.masuk_sejak = timezone.now()
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and 'qty' in update_fields:
+            kwargs['update_fields'] = {*update_fields, 'masuk_sejak'}
+        super().save(*args, **kwargs)
 
 
 class StockReservasi(DocumentHeader):
@@ -726,6 +739,13 @@ class StockOpname(models.Model):
         related_name='stock_opname',
     )
     keterangan = models.TextField(blank=True)
+    tugas = models.ForeignKey(
+        'TugasOpname',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='opname',
+    )
 
     class Meta:
         constraints = [

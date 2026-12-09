@@ -20,4 +20,6 @@ urlpatterns = [
     path('api/masters/', include('core.registration.urls')),
     path('api/sales/', include('core.sales.urls')),
     path('api/purchasing/', include('core.purchasing.urls')),
+    path('api/gudang/', include('core.gudang.urls')),
+    path('api/opname/', include('core.opname.urls')),
 ]

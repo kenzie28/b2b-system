@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from core.models import Customer, LokasiCustomer, LokasiStock, Supplier
+from core.models import Customer, LokasiCustomer, LokasiStock, Stock, Supplier
 
 from .parsing import (
     ADD_MANY_LIMIT,
@@ -518,6 +518,18 @@ def update_record(spec, instance, raw):
             if found:
                 raise Abort(found)
             values = parsed[0]
+            if (
+                spec.key == 'lokasi_stock'
+                and instance.aktif
+                and values.get('aktif') is False
+                and instance.tipe == LokasiStock.Tipe.RAK
+                and Stock.objects.filter(lokasi_id=instance.pk, qty__gt=0).exists()
+            ):
+                # docs/gudang-flow.md: empty a rak with Pindah barang before retiring it.
+                raise Abort([field_error(
+                    'Rak masih berisi stock. Kosongkan dengan Pindah barang sebelum dinonaktifkan.',
+                    field='aktif',
+                )])
             for column in spec.columns:
                 if column.immutable or column.locked_after_create:
                     continue
