@@ -233,12 +233,6 @@ class PenerimaanBarang(DocumentHeader):
         on_delete=models.PROTECT,
         related_name='penerimaan',
     )
-    lokasi = models.ForeignKey(
-        LokasiStock,
-        on_delete=models.PROTECT,
-        related_name='penerimaan',
-        help_text='Receiving gudang. Every PE on this order uses it too.',
-    )
     dpp_final = money_field()
     ppn_final = money_field()
 

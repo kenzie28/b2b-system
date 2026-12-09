@@ -15,6 +15,7 @@ from collections import OrderedDict
 from datetime import datetime
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -38,7 +39,6 @@ from core.models.base import CorrectionReason
 from core.registration.parsing import MONEY_RE, as_text, field_error
 from core.sales.stock import (
     OUT01,
-    SPECIAL_LOKASI,
     PostError,
     lock_barang,
     open_sisa_by_row,
@@ -138,7 +138,7 @@ def _lock_po(po_id):
 
 def _penerimaan(po_id):
     return (
-        PenerimaanBarang.objects.select_related('dokumen', 'lokasi')
+        PenerimaanBarang.objects.select_related('dokumen')
         .filter(purchase_order_id=po_id)
         .first()
     )
@@ -435,13 +435,12 @@ def _increase(barang_id, lokasi_id, qty, when):
 
 
 def drawable_rows(barang_id, gudang_id):
-    """[(lokasi_id, available)] for a correction: the gudang first, then its rak in id order.
+    """[(lokasi_id, available)] for a correction: the gudang first, then every rak in id order.
 
-    Available is Stock.qty minus open claims on that row.
+    Every rak is a shelf of the one gudang. Available is Stock.qty minus open claims on that row.
     """
     rak_ids = list(
-        LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, gudang_id=gudang_id)
-        .order_by('pk').values_list('pk', flat=True)
+        LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK).order_by('pk').values_list('pk', flat=True)
     )
     order = [gudang_id, *rak_ids]
     qty = dict(
@@ -457,7 +456,7 @@ def drawable_rows(barang_id, gudang_id):
 
 
 def _decrease_for_correction(barang_id, gudang_id, qty, dokumen, user, when):
-    """Remove qty from the gudang. Unclaimed qty on its rak is moved back to the gudang first.
+    """Remove qty from the gudang. Unclaimed qty on a rak is moved back to the gudang first.
 
     Each move from a rak is a StockLog (rak -> gudang) whose reference is the PE,
     so the trail shows where the corrected units were taken from.
@@ -465,7 +464,7 @@ def _decrease_for_correction(barang_id, gudang_id, qty, dokumen, user, when):
     rows = drawable_rows(barang_id, gudang_id)
     if sum(available for _, available in rows) < qty:
         raise PostError(
-            f'Stock {barang_id} di {gudang_id} dan raknya tidak cukup untuk koreksi {qty}.',
+            f'Stock {barang_id} di gudang {gudang_id} dan rak tidak cukup untuk koreksi {qty}.',
             payload={'available': [{'lokasi': lokasi, 'available': available} for lokasi, available in rows]},
         )
     needed = qty
@@ -502,10 +501,18 @@ def _waiting_retry(barang_ids):
 
 # Receive (PB) --------------------------------------------------------------------
 
-def _require_gudang(lokasi_id):
-    row = LokasiStock.objects.filter(pk=lokasi_id).first() if lokasi_id else None
-    if row is None or not row.aktif or row.tipe != LokasiStock.Tipe.GUDANG or row.pk in SPECIAL_LOKASI:
-        return None
+def the_gudang():
+    """The one warehouse: LokasiStock settings.GUDANG_ID. Every receipt lands here.
+
+    Raises PostError when that row is missing, inactive, or not a GUDANG, so a post
+    writes nothing instead of guessing another lokasi.
+    """
+    row = LokasiStock.objects.filter(pk=settings.GUDANG_ID).first()
+    if row is None or not row.aktif or row.tipe != LokasiStock.Tipe.GUDANG:
+        raise PostError(
+            f'Gudang {settings.GUDANG_ID} harus terdaftar, aktif, dan bertipe GUDANG.',
+            errors=[field_error(f'Gudang {settings.GUDANG_ID} tidak tersedia.', field='gudang')],
+        )
     return row
 
 
@@ -514,10 +521,8 @@ def receive(po_id, raw, user):
     with transaction.atomic():
         po = _lock_po(po_id)
         _require_open(po)
+        gudang = the_gudang()
         errors = []
-        gudang = _require_gudang(as_text(raw.get('lokasi')).upper())
-        if gudang is None:
-            errors.append(field_error('Pilih satu gudang aktif (bukan HIL01).', field='lokasi'))
         po_lines = {line.barang_id: line for line in po.details.select_related('barang')}
         rows = _rows(raw.get('lines'), ('barang', 'qty', 'dpp', 'ppn'))
         if not rows:
@@ -560,7 +565,6 @@ def receive(po_id, raw, user):
         pb = PenerimaanBarang(
             dokumen=dokumen,
             purchase_order=po,
-            lokasi=gudang,
             dpp_final=sum(line['dpp'] for line in lines),
             ppn_final=sum(line['ppn'] for line in lines),
         )
@@ -590,6 +594,7 @@ def correct(po_id, raw, user):
         pb = _penerimaan(po.pk)
         if pb is None:
             raise PostError('Purchase order belum diterima. Koreksi hanya untuk order yang sudah diterima.', status=409)
+        gudang = the_gudang()
         errors = []
         keterangan = as_text(raw.get('keterangan')).upper()
         if keterangan not in CorrectionReason.values:
@@ -679,9 +684,9 @@ def correct(po_id, raw, user):
             else:
                 post_introducing_cost(barang, po.supplier_id, line['dpp'], line['delta'], when)
             if line['delta'] > 0:
-                _increase(barang.pk, pb.lokasi_id, line['delta'], when)
+                _increase(barang.pk, gudang.pk, line['delta'], when)
             elif line['delta'] < 0:
-                _decrease_for_correction(barang.pk, pb.lokasi_id, -line['delta'], dokumen, user, when)
+                _decrease_for_correction(barang.pk, gudang.pk, -line['delta'], dokumen, user, when)
         PenerimaanBarangEditDetail.objects.bulk_create([
             PenerimaanBarangEditDetail(
                 edit=edit, barang_id=line['barang'].pk, qty_delta=line['delta'],
@@ -709,15 +714,14 @@ def suggest_correction(supplier_id, barang, current, delta):
 # Putaway (BP) -------------------------------------------------------------------
 
 def putaway(raw, user):
+    """Move qty from the one gudang onto a rak."""
     raw = raw if isinstance(raw, dict) else {}
+    gudang = the_gudang()
     errors = []
-    gudang = _require_gudang(as_text(raw.get('gudang')).upper())
-    if gudang is None:
-        errors.append(field_error('Pilih satu gudang aktif.', field='gudang'))
     rak_id = as_text(raw.get('rak')).upper()
     rak = LokasiStock.objects.filter(pk=rak_id).first() if rak_id else None
-    if rak is None or not rak.aktif or rak.tipe != LokasiStock.Tipe.RAK or (gudang and rak.gudang_id != gudang.pk):
-        errors.append(field_error('Pilih rak aktif milik gudang ini.', field='rak'))
+    if rak is None or not rak.aktif or rak.tipe != LokasiStock.Tipe.RAK:
+        errors.append(field_error('Pilih rak yang aktif.', field='rak'))
     barang = Barang.objects.filter(pk=as_text(raw.get('barang'))).first()
     if barang is None:
         errors.append(field_error('Barang tidak dikenal.', field='barang'))
@@ -785,8 +789,7 @@ def serialize_po(po, *, detail=False):
         'id': pb.pk,
         'tanggal': _doc_date(pb.dokumen).isoformat(),
         'user': pb.dokumen.user.username,
-        'lokasi': pb.lokasi_id,
-        'lokasi_nama': pb.lokasi.nama,
+        'gudang': settings.GUDANG_ID,
         'dpp_final': _m(pb.dpp_final),
         'ppn_final': _m(pb.ppn_final),
     }

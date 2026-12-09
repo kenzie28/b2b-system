@@ -409,7 +409,6 @@ Unique on `(purchase_order, barang)`.
 | ---------------- | ---------------------------------- |
 | `dokumen`        | PK, one-to-one `ReferenceDocument` |
 | `purchase_order` | One-to-one `PurchaseOrder`         |
-| `lokasi`         | FK `LokasiStock`. Receiving gudang |
 | `dpp_final`      | Money                              |
 | `ppn_final`      | Money                              |
 

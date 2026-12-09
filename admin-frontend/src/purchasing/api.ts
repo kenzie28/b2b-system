@@ -71,8 +71,7 @@ export interface PurchaseOrder {
     id: string
     tanggal: string
     user: string
-    lokasi: string
-    lokasi_nama: string
+    gudang: string
     dpp_final: string
     ppn_final: string
     dpp_now: string
@@ -92,9 +91,11 @@ export interface BarangOption {
   last_price: string
 }
 
+/** The one warehouse, and its rak. */
 export interface Gudang {
   id: string
   nama: string
+  ready: boolean
   rak: { id: string; nama: string }[]
 }
 
@@ -147,9 +148,9 @@ export const lookupBarang = (q: string, supplier: string) =>
   json<BarangOption[]>(`${BASE}/lookup/barang/?q=${enc(q)}&supplier=${enc(supplier)}`)
 export const barangByIds = (ids: string[], supplier: string) =>
   json<BarangOption[]>(`${BASE}/lookup/barang/?ids=${enc(ids.join(','))}&supplier=${enc(supplier)}`)
-export const listGudang = () => json<Gudang[]>(`${BASE}/lookup/gudang/`)
-export const stockAt = (barang: string, gudang: string) =>
-  json<{ lokasi: string; qty: number; available: number }[]>(`${BASE}/stock/?barang=${enc(barang)}&gudang=${enc(gudang)}`)
+export const getGudang = () => json<Gudang>(`${BASE}/lookup/gudang/`)
+export const stockAt = (barang: string) =>
+  json<{ lokasi: string; qty: number; available: number }[]>(`${BASE}/stock/?barang=${enc(barang)}`)
 export const listMoves = (page: number) => json<{ count: number; results: Move[] }>(`${BASE}/putaway/?page=${page}`)
 export const postPutaway = (body: unknown) => send<Move>(`${BASE}/putaway/`, 'POST', body)
 

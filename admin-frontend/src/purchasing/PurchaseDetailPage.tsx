@@ -24,7 +24,7 @@ import {
   errorsOf,
   formatMoney,
   getPurchaseOrder,
-  listGudang,
+  getGudang,
   receivePurchaseOrder,
   scaleMoney,
   sumMoney,
@@ -152,9 +152,7 @@ export default function PurchaseDetailPage() {
             <Descriptions.Item label="Penerimaan">
               {po.penerimaan.id} · {po.penerimaan.tanggal} · {po.penerimaan.user}
             </Descriptions.Item>
-            <Descriptions.Item label="Gudang">
-              {po.penerimaan.lokasi} · {po.penerimaan.lokasi_nama}
-            </Descriptions.Item>
+            <Descriptions.Item label="Gudang">{po.penerimaan.gudang}</Descriptions.Item>
             <Descriptions.Item label="DPP / PPN at receipt">
               {formatMoney(po.penerimaan.dpp_final)} / {formatMoney(po.penerimaan.ppn_final)}
             </Descriptions.Item>
@@ -249,8 +247,7 @@ function suggestReceive(line: PoLine, qtyText: string) {
 }
 
 function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: () => void; onDone: (po: PurchaseOrder) => void }) {
-  const [gudang, setGudang] = useState<Gudang[]>([])
-  const [lokasi, setLokasi] = useState<string>()
+  const [gudang, setGudang] = useState<Gudang | null>(null)
   const [rows, setRows] = useState<ReceiveLine[]>(
     (po.lines ?? []).map((line) => ({ line, qty: String(line.qty), dpp: line.dpp, ppn: line.ppn, touched: false })),
   )
@@ -259,13 +256,8 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    listGudang()
-      .then((data) => {
-        setGudang(data)
-        if (data.length === 1) {
-          setLokasi(data[0].id)
-        }
-      })
+    getGudang()
+      .then(setGudang)
       .catch((error: unknown) => setErrors(errorsOf(error)))
   }, [])
 
@@ -296,7 +288,6 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
     try {
       onDone(
         await receivePurchaseOrder(po.id, {
-          lokasi,
           lines: rows.map((row) => ({ barang: row.line.barang, qty: row.qty, dpp: row.dpp, ppn: row.ppn })),
         }),
       )
@@ -315,16 +306,18 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
         style={{ marginBottom: 12 }}
         title="Save when the whole shipment is accepted. The order is then received, even if a qty is short. Later fixes are corrections."
       />
-      <Space wrap style={{ marginBottom: 12 }}>
-        <span>Gudang</span>
-        <Select
-          value={lokasi}
-          placeholder="Receiving gudang"
-          style={{ minWidth: 240 }}
-          status={errors.some((error) => error.field === 'lokasi') ? 'error' : undefined}
-          options={gudang.map((row) => ({ value: row.id, label: `${row.id} · ${row.nama}` }))}
-          onChange={setLokasi}
+      {gudang && !gudang.ready && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={`Gudang ${gudang.id} is not registered or not active. Receiving is blocked until it is.`}
         />
+      )}
+      <Space wrap style={{ marginBottom: 12 }}>
+        <span>
+          Into gudang <strong>{gudang ? `${gudang.id}${gudang.nama ? ` · ${gudang.nama}` : ''}` : '…'}</strong>
+        </span>
         <Input
           placeholder="Scan barcode"
           value={scan}
@@ -399,7 +392,7 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
       />
       <Errors errors={errors} />
       <div className="toolbar" style={{ marginTop: 12 }}>
-        <Button type="primary" loading={saving} disabled={!rows.length || !lokasi} onClick={() => void save()}>
+        <Button type="primary" loading={saving} disabled={!rows.length || !gudang?.ready} onClick={() => void save()}>
           Save receipt
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
@@ -514,7 +507,7 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
           <>
             A correction can be posted any time after the receipt, also weeks later. DPP and PPN here replace that barang&apos;s
             amounts on the receipt; leave qty delta at 0 for a price-only fix. A negative qty is taken from gudang{' '}
-            {po.penerimaan?.lokasi}, then from its rak if the units were already put away.
+            {po.penerimaan?.gudang} first, then from the rak if the units were already put away.
           </>
         }
       />

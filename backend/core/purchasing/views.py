@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Exists, OuterRef, Q
 from rest_framework import status
 from rest_framework.response import Response
@@ -12,7 +13,7 @@ from core.models import (
     Supplier,
 )
 from core.registration.views import MasterPagination, master_api
-from core.sales.stock import SPECIAL_LOKASI, PostError, open_sisa_by_row
+from core.sales.stock import PostError, open_sisa_by_row
 
 from . import service
 
@@ -143,23 +144,23 @@ def barang_lookup(request):
 
 @master_api(['GET'])
 def gudang_lookup(request):
-    gudang = list(
-        LokasiStock.objects.filter(tipe=LokasiStock.Tipe.GUDANG, aktif=True)
-        .exclude(pk__in=SPECIAL_LOKASI).order_by('pk')
-    )
-    rak = LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, aktif=True, gudang__in=gudang).order_by('pk')
-    by_gudang = {}
-    for row in rak:
-        by_gudang.setdefault(row.gudang_id, []).append({'id': row.pk, 'nama': row.nama})
-    return Response([{'id': row.pk, 'nama': row.nama, 'rak': by_gudang.get(row.pk, [])} for row in gudang])
+    """The one gudang and the active rak (every rak is a shelf of that gudang)."""
+    gudang = LokasiStock.objects.filter(pk=settings.GUDANG_ID).first()
+    rak = LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, aktif=True).order_by('pk')
+    return Response({
+        'id': settings.GUDANG_ID,
+        'nama': gudang.nama if gudang else '',
+        'ready': bool(gudang and gudang.aktif and gudang.tipe == LokasiStock.Tipe.GUDANG),
+        'rak': [{'id': row.pk, 'nama': row.nama} for row in rak],
+    })
 
 
 @master_api(['GET'])
 def stock_at(request):
-    """Stock of one barang on a gudang and its rak, with what is free of claims."""
+    """Stock of one barang on the gudang and every rak, with what is free of claims."""
     barang = (request.query_params.get('barang') or '').strip()
-    gudang = (request.query_params.get('gudang') or '').strip().upper()
-    lokasi = [gudang, *LokasiStock.objects.filter(gudang_id=gudang).values_list('pk', flat=True)]
+    rak_ids = LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK).order_by('pk').values_list('pk', flat=True)
+    lokasi = [settings.GUDANG_ID, *rak_ids]
     qty = dict(Stock.objects.filter(barang_id=barang, lokasi_id__in=lokasi).values_list('lokasi_id', 'qty'))
     sisa = open_sisa_by_row([barang])
     return Response([
@@ -169,6 +170,7 @@ def stock_at(request):
             'available': qty.get(row, 0) - sisa.get((barang, row), 0),
         }
         for row in lokasi
+        if row == settings.GUDANG_ID or qty.get(row, 0)
     ])
 
 

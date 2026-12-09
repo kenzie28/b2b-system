@@ -274,11 +274,11 @@ Master registration. Printing or sending the PO. Payment, and any due date from 
 
 These override the text above where they differ.
 
-- The receiving gudang is stored on `PenerimaanBarang.lokasi`. Every PE on that order uses it. `HIL01` cannot be chosen.
+- There is exactly one gudang, a constant: the `LokasiStock` whose id is `settings.GUDANG_ID` (env `GUDANG_ID`, default `GDG01`). The operator never chooses a lokasi. Every PB and every PE lands on it, and putaway always starts from it. Every rak is a shelf of that gudang. A post whose gudang row is missing, inactive, or not a `GUDANG` writes nothing. `PenerimaanBarang` stores no lokasi.
 - `BarangSupplier.hrg_beli_rata_rata` is a stored column, as the cost rules above need.
 - A PE line may have `qty_delta` 0. That is a price-only correction, for example a supplier invoice that arrives weeks later.
 - A correction may be posted any time after the PB, however long after. `tanggal_edit` is the business date of the correction, from the PB document date through today. The PE's own document date is the day it is posted.
-- A negative PE first takes the unclaimed qty on the receiving gudang. When that is not enough, it takes unclaimed qty from that gudang's rak, in id order. Each rak draw writes a `StockLog` from the rak to the gudang whose `reference_doc` is the PE, so the trail shows where the units came from. Claimed qty is never taken. When the gudang and its rak together are short, the PE is rejected and the screen shows what is available where.
+- A negative PE first takes the unclaimed qty on the gudang. When that is not enough, it takes unclaimed qty from the rak, in id order. Each rak draw writes a `StockLog` from the rak to the gudang whose `reference_doc` is the PE, so the trail shows where the units came from. Claimed qty is never taken. When the gudang and the rak together are short, the PE is rejected and the screen shows what is available where.
 - On-hand for the moving average leaves out `OUT01`, which holds qty the customer already kept.
 - Each PE shows `dpp_selisih` and `ppn_selisih`: how much it changed the current receipt totals. That is the amount the accounting side books for the correction.
 - PB and PE still write no `StockLog` for the receipt itself, as above.

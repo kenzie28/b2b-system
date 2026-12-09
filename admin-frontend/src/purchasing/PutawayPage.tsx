@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
 import { App as AntApp, Button, Card, Input, Pagination, Select, Space, Table, Typography } from 'antd'
 import type { RowError } from '../masters/types.ts'
-import { errorsOf, listGudang, listMoves, postPutaway, stockAt } from './api.ts'
+import { errorsOf, getGudang, listMoves, postPutaway, stockAt } from './api.ts'
 import type { BarangOption, Gudang, Move } from './api.ts'
 import { BarangPicker, Errors } from './shared.tsx'
 
-/** Move quantity from a gudang onto one of its rak. */
+/** Move quantity from the one gudang onto a rak. */
 export default function PutawayPage() {
   const { message } = AntApp.useApp()
-  const [gudang, setGudang] = useState<Gudang[]>([])
-  const [gudangId, setGudangId] = useState<string>()
+  const [gudang, setGudang] = useState<Gudang | null>(null)
   const [rak, setRak] = useState<string>()
   const [barang, setBarang] = useState<BarangOption | null>(null)
   const [qty, setQty] = useState('')
@@ -22,13 +21,8 @@ export default function PutawayPage() {
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
-    listGudang()
-      .then((data) => {
-        setGudang(data)
-        if (data.length === 1) {
-          setGudangId(data[0].id)
-        }
-      })
+    getGudang()
+      .then(setGudang)
       .catch((error: unknown) => setErrors(errorsOf(error)))
   }, [])
 
@@ -42,23 +36,23 @@ export default function PutawayPage() {
   }, [page, tick])
 
   useEffect(() => {
-    if (!barang || !gudangId) {
+    if (!barang) {
       setStock([])
       return
     }
-    stockAt(barang.id, gudangId)
+    stockAt(barang.id)
       .then(setStock)
       .catch(() => setStock([]))
-  }, [barang, gudangId, tick])
+  }, [barang, tick])
 
-  const racks = gudang.find((row) => row.id === gudangId)?.rak ?? []
-  const available = stock.find((row) => row.lokasi === gudangId)?.available ?? 0
+  const racks = gudang?.rak ?? []
+  const available = stock.find((row) => row.lokasi === gudang?.id)?.available ?? 0
 
   const save = async () => {
     setSaving(true)
     setErrors([])
     try {
-      const move = await postPutaway({ gudang: gudangId, rak, barang: barang?.id, qty })
+      const move = await postPutaway({ rak, barang: barang?.id, qty })
       message.success(`Moved ${move.qty} to ${move.ke}.`)
       setQty('')
       setTick((value) => value + 1)
@@ -76,23 +70,16 @@ export default function PutawayPage() {
       </div>
       <Card size="small" style={{ marginBottom: 24 }}>
         <Space wrap>
-          <Select
-            placeholder="Gudang"
-            value={gudangId}
-            style={{ minWidth: 200 }}
-            options={gudang.map((row) => ({ value: row.id, label: `${row.id} · ${row.nama}` }))}
-            onChange={(value: string) => {
-              setGudangId(value)
-              setRak(undefined)
-            }}
-          />
+          <span>
+            From gudang <strong>{gudang ? `${gudang.id}${gudang.nama ? ` · ${gudang.nama}` : ''}` : '…'}</strong> to
+          </span>
           <Select
             placeholder="Rak"
             value={rak}
             style={{ minWidth: 200 }}
             options={racks.map((row) => ({ value: row.id, label: `${row.id} · ${row.nama}` }))}
             onChange={setRak}
-            notFoundContent="This gudang has no active rak"
+            notFoundContent="No active rak registered"
           />
           <BarangPicker supplier="" onPick={setBarang} placeholder="Barang: id, barcode, or name" />
         </Space>
@@ -120,7 +107,7 @@ export default function PutawayPage() {
           <Button onClick={() => setQty(String(Math.max(available, 0)))} disabled={!barang}>
             All available ({Math.max(available, 0)})
           </Button>
-          <Button type="primary" loading={saving} disabled={!gudangId || !rak || !barang || !qty} onClick={() => void save()}>
+          <Button type="primary" loading={saving} disabled={!gudang?.ready || !rak || !barang || !qty} onClick={() => void save()}>
             Move to rak
           </Button>
         </Space>
