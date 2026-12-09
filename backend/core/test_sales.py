@@ -358,6 +358,38 @@ class CheckoutAndAgreementTests(SalesFixture):
         with self.assertRaises(PostError):
             fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 4})
 
+    def test_customer_keeps_nothing(self):
+        _, work_order, claim = self.reserved()
+        fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
+        fulfillment.post_load(work_order.pk, self.user)
+        result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 0}, 'BARANG_RUSAK')
+        edit = DeliveryEdit.objects.get(pk=result['delivery_edit'])
+        self.assertEqual(edit.details.get().qty_final, 0)
+        self.assertEqual(qty('0001234', 'PCK01'), 4)
+        self.assertEqual(qty('0001234', 'DLV01'), 0)
+        self.assertEqual(qty('0001234', 'OUT01'), 0)
+        self.assertFalse(StockLog.objects.filter(dari_id='DLV01').exists())
+        self.assertEqual(fulfillment.work_order_detail(work_order.pk)['state'], 'CLOSED')
+        self.assertIsNone(fulfillment.faktur_csv(work_order.pk))
+
+    def test_returns_split_across_two_claims(self):
+        rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang_id='GDG01')
+        Stock.objects.create(barang=self.barang, lokasi=rak, qty=2)
+        order = self.make_order(lines=[{'barang': '0001234', 'qty': '8', 'min_qty': '0'}])
+        _, result = reserve.post_stock_check(order.pk, self.user)
+        work_order = WorkOrder.objects.get(pk=result['work_order'])
+        claims = {c.lokasi_id: c for c in StockReservasi.objects.filter(work_order_detail__work_order=work_order)}
+        fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claims['GDG01'].pk: 6, claims['RAK01'].pk: 2})
+        fulfillment.post_load(work_order.pk, self.user)
+        self.assertEqual(StockLog.objects.filter(reference_doc_id=work_order.pk, ke_id='DLV01').count(), 2)
+        result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 1}, 'SALAH_KIRIM', '2026-12-11')
+        returns = StockLog.objects.filter(reference_doc_id=result['delivery_edit'], qty__lt=0)
+        self.assertEqual(sum(log.qty for log in returns), -7)
+        self.assertEqual(qty('0001234', 'PCK01'), 7)
+        self.assertEqual(qty('0001234', 'OUT01'), 1)
+        filename, text = fulfillment.faktur_csv(work_order.pk)
+        self.assertIn('2026-12-11', text)
+
     def test_mismatch_requires_alasan(self):
         _, work_order, claim = self.reserved()
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
