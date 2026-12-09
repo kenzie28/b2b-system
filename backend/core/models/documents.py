@@ -233,6 +233,12 @@ class PenerimaanBarang(DocumentHeader):
         on_delete=models.PROTECT,
         related_name='penerimaan',
     )
+    lokasi = models.ForeignKey(
+        LokasiStock,
+        on_delete=models.PROTECT,
+        related_name='penerimaan',
+        help_text='Receiving gudang. Every PE on this order uses it too.',
+    )
     dpp_final = money_field()
     ppn_final = money_field()
 
@@ -305,7 +311,6 @@ class PenerimaanBarangEditDetail(models.Model):
                 fields=['edit', 'barang'],
                 name='penerimaan_barang_edit_detail_barang_unique',
             ),
-            nonzero_qty('qty_delta', 'penerimaan_barang_edit_detail_qty_delta_nonzero'),
         ]
 
     def __str__(self):

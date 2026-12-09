@@ -2,7 +2,7 @@
 
 How a purchase order is created, received, and corrected. Fields and links are in [domain-model.md](domain-model.md). Supplier, barang, and stock lokasi already exist; creating them is [master-registration.md](master-registration.md). Shared document ids are in [document-flow.md](document-flow.md).
 
-These screens do not exist yet. This file is the behavior they will follow, in admin-frontend.
+The screens follow this file. Choices made while building are under [Decisions taken while building](#decisions-taken-while-building-2026-12).
 
 Any signed-in admin-frontend user who has changed the default password may run every step below. Login is the only gate. The user who saves a PO, a PB, or a PE is the creator on that document's `ReferenceDocument`. The order, the receipt, and each correction can name different people. The business rows store no second user.
 
@@ -269,6 +269,21 @@ Master registration. Printing or sending the PO. Payment, and any due date from 
 - A return puts stock back on the lokasi named by the load log.
 - `keterangan` is only Salah Kirim or Barang Rusak. A PB posted with the wrong numbers is corrected by a later PE under one of those two. There is no separate choice for a keying mistake.
 
-## Discrepancies with the current code
 
-This draft is the process that is not built yet. admin-frontend has no pembelian screens. The model differences this process depends on are listed in [document-flow.md](document-flow.md).
+## Decisions taken while building (2026-12)
+
+These override the text above where they differ.
+
+- The receiving gudang is stored on `PenerimaanBarang.lokasi`. Every PE on that order uses it. `HIL01` cannot be chosen.
+- `BarangSupplier.hrg_beli_rata_rata` is a stored column, as the cost rules above need.
+- A PE line may have `qty_delta` 0. That is a price-only correction, for example a supplier invoice that arrives weeks later.
+- A correction may be posted any time after the PB, however long after. `tanggal_edit` is the business date of the correction, from the PB document date through today. The PE's own document date is the day it is posted.
+- A negative PE first takes the unclaimed qty on the receiving gudang. When that is not enough, it takes unclaimed qty from that gudang's rak, in id order. Each rak draw writes a `StockLog` from the rak to the gudang whose `reference_doc` is the PE, so the trail shows where the units came from. Claimed qty is never taken. When the gudang and its rak together are short, the PE is rejected and the screen shows what is available where.
+- On-hand for the moving average leaves out `OUT01`, which holds qty the customer already kept.
+- Each PE shows `dpp_selisih` and `ppn_selisih`: how much it changed the current receipt totals. That is the amount the accounting side books for the correction.
+- PB and PE still write no `StockLog` for the receipt itself, as above.
+- A PB or a positive PE runs the sales flow's waiting retry (`core/sales/reserve.py`), so waiting orders that the new stock now covers get their work order in the same save.
+
+## Code
+
+The backend is `backend/core/purchasing/` under `/api/purchasing/`. The screens are `admin-frontend/src/purchasing/`: Purchase orders (list, create, edit, cancel, receive, corrections) and Putaway. Tests are `backend/core/test_purchasing.py`.

@@ -7,6 +7,10 @@ import MasterListPage from './masters/MasterListPage.tsx'
 import ChangePasswordPage from './pages/ChangePasswordPage.tsx'
 import HomePage from './pages/HomePage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
+import PurchaseDetailPage from './purchasing/PurchaseDetailPage.tsx'
+import PurchaseFormPage from './purchasing/PurchaseFormPage.tsx'
+import PurchaseListPage from './purchasing/PurchaseListPage.tsx'
+import PutawayPage from './purchasing/PutawayPage.tsx'
 import { KonsinyasiDetailPage, KonsinyasiFormPage, KonsinyasiListPage } from './sales/KonsinyasiPages.tsx'
 import OrderDetailPage from './sales/OrderDetailPage.tsx'
 import OrderFormPage from './sales/OrderFormPage.tsx'
@@ -42,6 +46,11 @@ export default function App() {
         <Route path="/orders/:id/edit" element={<OrderFormPage />} />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
         <Route path="/work-orders/:id" element={<WorkOrderPage />} />
+        <Route path="/purchase-orders" element={<PurchaseListPage />} />
+        <Route path="/purchase-orders/new" element={<PurchaseFormPage />} />
+        <Route path="/purchase-orders/:id/edit" element={<PurchaseFormPage />} />
+        <Route path="/purchase-orders/:id" element={<PurchaseDetailPage />} />
+        <Route path="/putaway" element={<PutawayPage />} />
         <Route path="/konsinyasi-penjualan" element={<KonsinyasiListPage />} />
         <Route path="/konsinyasi-penjualan/new" element={<KonsinyasiFormPage />} />
         <Route path="/konsinyasi-penjualan/:id" element={<KonsinyasiDetailPage />} />

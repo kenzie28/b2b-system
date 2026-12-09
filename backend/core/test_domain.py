@@ -162,6 +162,7 @@ class DomainConstraintTests(TestCase):
         PenerimaanBarang.objects.create(
             dokumen=ReferenceDocument.buat('PB', self.user),
             purchase_order=purchase,
+            lokasi=self.gudang,
         )
         purchase.refresh_from_db()
         self.assertTrue(purchase.received)
