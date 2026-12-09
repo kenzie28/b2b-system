@@ -23,7 +23,7 @@ The Opname module in admin-frontend is only Tugas Opname for now. Counting and p
 
 ## Where stock can sit inside the warehouse
 
-This draft follows the one-warehouse direction on the `single-gudang-and-map` branch: there is one `GUDANG` row, `GDG01`, and every `RAK` is a shelf in it. If that branch is not taken, every rule below still holds per gudang, with the rak limited to rak of that gudang, as putaway does today.
+There is one warehouse, a constant: one `GUDANG` row, `GDG01` (`settings.GUDANG_ID`, read through `LokasiStock.gudang()`), and every `RAK` is a shelf in it. No screen below asks for a gudang.
 
 | Place | Lokasi | In computer stock |
 | --- | --- | --- |
@@ -330,7 +330,7 @@ The model stays as it is. Its role widens from putaway to every move inside the 
 | Waiting retry in `core/sales/reserve.py` | PR 1 | Called by a move that brings quantity back into computer stock |
 | `HIL01` holding bin | PR 1 | Target of a posted opname shortage only if counts post through logs (open) |
 | `StockOpname` written by a short checkout | PR 1 | Unchanged. Gets an optional `tugas` |
-| Multi-gudang putaway with a gudang picker | PR 2 | Not compatible with `single-gudang-and-map`, which removes `LokasiStock.gudang`. This draft assumes one gudang |
+| Putaway gudang picker | PR 2 | PR 2 is being changed to the one constant gudang. Pindah barang has no gudang picker either |
 | `HILANG` tipe | `single-gudang-and-map` | Same idea as `HIL01`. `RSK01` would follow whichever the branches settle on |
 | `Barang.barcode` unique, registration rejects duplicates | main | Database constraint dropped. Registration check kept |
 | Receive scan takes the first PO line with the barcode | PR 2 | Must ask when more than one line matches |
@@ -349,7 +349,6 @@ For January, the admin unlocks Opname, opens Tugas Opname, chooses January, and 
 
 ## Open questions
 
-- One gudang or several. This draft assumes the `single-gudang-and-map` direction. PR 2's putaway still has a gudang picker.
 - "More than a day" is read as more than 24 hours since the floor row stopped being empty. Another reading is "arrived before today". The first-in, first-out limit described under Belum di rak also applies.
 - Should claimed qty be movable, carrying its claims to the new lokasi? This draft moves only available qty, so a picker always finds a claim where it was made.
 - Should master registration also allow duplicate barcodes, or keep rejecting them? This draft keeps rejecting, so duplicates come only from a later legacy import.
