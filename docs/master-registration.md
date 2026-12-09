@@ -119,7 +119,7 @@ Id and NPWP failures keep the messages from `numeric_id`, `alnum_id`, and `npwp_
 | ------------------------------------- | ---------------------------------------------------------------------------------- |
 | `Supplier`, `Customer`, `OnlineStore` | Nothing                                                                            |
 | `Barang`                              | `Supplier` for `supplier_default`                                                  |
-| `LokasiStock`                         | `LokasiCustomer` when `customer_lokasi` is filled. A `GUDANG` when `tipe` is `RAK` |
+| `LokasiStock`                         | `LokasiCustomer` when `customer_lokasi` is filled |
 | `SupplierPIC`                         | `Supplier`                                                                         |
 | `CustomerPIC`, `LokasiCustomer`       | `Customer`                                                                         |
 
@@ -262,13 +262,12 @@ Required header: `id`, `nama`.
 | ----------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `id`              | Reject the row | Exactly 5 of `A–Z` and `0–9`                                                                                                     |
 | `nama`            | Reject the row | At most 100 characters                                                                                                           |
-| `tipe`            | `GUDANG`       | `GUDANG`, `RAK`, `TOKO`, `KONSINYASI`, or `DELIVERY`                                                                             |
-| `gudang`          | Empty          | An existing `LokasiStock` whose `tipe` is `GUDANG`. Required when `tipe` is `RAK`. Reject a filled cell when `tipe` is not `RAK` |
+| `tipe`            | `RAK`          | `RAK`, `TOKO`, `KONSINYASI`, `DELIVERY`, or `HILANG`. `GUDANG` is rejected: the one gudang comes from a migration |
 | `customer_lokasi` | Empty          | Database id of an existing `LokasiCustomer`                                                                                      |
 | `aktif`           | `1`            | Boolean                                                                                                                          |
 
 
-`customer_lokasi` is optional for every `tipe`, including `KONSINYASI`. A rak is registered here, with `tipe` `RAK` and `gudang` set to that gudang. The gudang is stored before the rak.
+`customer_lokasi` is optional for every `tipe`, including `KONSINYASI`. A rak is registered here with `tipe` `RAK`; every rak is a shelf in the one gudang. The gudang itself (`GUDANG_ID`, default `GDG01`) is created by a migration. It cannot be registered, deactivated, or given another `tipe`; its `nama` can be edited.
 
 ## Online store
 
@@ -286,7 +285,7 @@ The field is `name`, as on the model.
 
 ## After the row exists
 
-The single form edits every registered field except the id. The id stays as registered. `gudang` stays as registered. A later edit of `tipe` is rejected when the stored `gudang` would break the rule for that tipe. `supplier_terakhir` and `supplier_history` stay off that form. Copy is how a similar new id is started.
+The single form edits every registered field except the id. The id stays as registered. No row can be changed to `tipe` `GUDANG`. `supplier_terakhir` and `supplier_history` stay off that form. Copy is how a similar new id is started.
 
 CSV and Add many insert new rows. If any id in the file is already stored, the file is rejected and no row from it is inserted.
 
@@ -302,11 +301,4 @@ Which later screens hide an inactive master is outside this file.
 
 ## Discrepancies with the current code
 
-This draft describes the registration that is not built yet.
-
-- admin-frontend has login, change password, and home. It has no master screens.
-- The API has health and auth only.
-- `Barang` in `inventory/models.py` has no `supplier_default`. `supplier_terakhir` is null allowed.
-- `StockLokasi.id` in `inventory/models.py` is 3 characters. This draft's `LokasiStock` uses 5, as in [domain-model.md](domain-model.md). The code model has no `customer_lokasi` and no `gudang`.
-- Migration `0001` still allows tipe `VIRTUAL`, and `0002_seed_virtual_lokasi` inserts `SUP`, `CUS`, and `ADJ`. Registration accepts `GUDANG`, `RAK`, `TOKO`, `KONSINYASI`, and `DELIVERY`. The current `StockLokasi.Tipe` choices are Gudang, Toko, Konsinyasi, and Delivery.
-
+None known. Registration is built: `backend/core/registration/` and the admin-frontend master screens.

@@ -88,7 +88,7 @@ The operator saves the PB when the shipment being accepted is complete. Leaving 
 
 1. The form lists every PO line and starts each one at that line's qty, dpp, and ppn.
 2. The operator may raise qty, lower qty, or remove a line. Scanning a barcode selects the PO line with that barcode.
-3. The operator chooses one active lokasi whose `tipe` is `GUDANG`. Every line on this PB is received there. A later PE uses that same gudang.
+3. Every line is received on the gudang, the one warehouse (`LokasiStock.gudang()`). The operator does not choose a lokasi. A later PE uses the same gudang.
 4. Save.
 
 Every PB line is a barang from the PO. Qty above the PO qty is accepted. Qty below the PO qty is accepted. Removing a line leaves that barang off the PB. The PO is received as soon as the PB exists, including when a line was removed or a qty is short of the order. A later shipment is a new purchase order. A barang that is inactive by receive time is still received when it is on the PO. An inactive supplier does not block receive of an order already saved.
@@ -97,20 +97,20 @@ Suggested amounts follow the PO line. When the PB qty equals the PO qty, the sug
 
 The PB has no `tanggal`. Its document date is the server's local date of `dokumen.dibuat`. `update_terakhir` on that reference document stays equal to `dibuat`. A later change is a PE.
 
-The save is rejected when the order is cancelled or already received; a line's barang is not on the PO; the same barang is on two lines; a qty is below 1; money breaks the bound; there is no line; the lokasi is missing, unknown, inactive, or not a gudang; the user id does not fit; or the serial is exhausted. A second receive finds the order already received and writes nothing.
+The save is rejected when the order is cancelled or already received; a line's barang is not on the PO; the same barang is on two lines; a qty is below 1; money breaks the bound; there is no line; the gudang row is missing; the user id does not fit; or the serial is exhausted. A second receive finds the order already received and writes nothing.
 
 ## Stock
 
-The PB and each PE add or remove quantity on the receiving gudang's stock row. A rak of that gudang, and every other lokasi, stay as they are.
+The PB and each PE add or remove quantity on the gudang's stock row. Every rak, and every other lokasi, stay as they are.
 
-| Save | `Stock` at the receiving gudang |
+| Save | `Stock` at the gudang |
 | --- | --- |
 | PB line | Increase `qty` by the line qty. Create the row when this barang has none there. |
 | PE line, `qty_delta` positive | Increase `qty` by `qty_delta`. Create the row when it is missing. |
 | PE line, `qty_delta` negative | Decrease `qty` by the absolute value. |
 | PE line, `qty_delta` zero | Leave the row as it is. |
 
-A decrease that would take that gudang's row below 0, or below the open `qty_sisa` on it, rejects the whole PE. Quantity already on a rak of that gudang is not drawn. The check uses the row's qty at save time. A missing row with a negative delta rejects the save.
+A decrease that would take the gudang's row below 0, or below the open `qty_sisa` on it, rejects the whole PE. Quantity already on a rak is not drawn. The check uses the row's qty at save time. A missing row with a negative delta rejects the save.
 
 `Stock.update_terakhir` is set to the document date of the PB or the PE, and only on a line whose qty changes. The PE document date is the server's local date of that PE's `dokumen.dibuat`. `tanggal_edit` is the business date of the correction and is a different field. A zero delta does not save the stock row. A row whose qty reaches 0 stays, with that date.
 
@@ -122,9 +122,9 @@ The purchase order row and the stock rows this save changes are locked until the
 
 ## Putaway
 
-Putaway moves quantity from a gudang onto a rak of that gudang. The operator chooses the gudang, an active lokasi whose `tipe` is `RAK` and whose `gudang` is that gudang, the barang, and a qty of at least 1.
+Putaway moves quantity from the gudang onto a rak. The operator chooses an active lokasi whose `tipe` is `RAK`, the barang, and a qty of at least 1.
 
-Available on the gudang's stock row is `Stock.qty` minus the open `StockReservasi` qty on that row. The qty has to fit in that available amount. A rak whose `gudang` is a different gudang, or an inactive rak, rejects the save.
+Available on the gudang's stock row is `Stock.qty` minus the open `StockReservasi` qty on that row. The qty has to fit in that available amount. An inactive rak, or a lokasi that is not a `RAK`, rejects the save.
 
 The save is one transaction. It decreases the gudang's stock row and increases the rak's stock row, creating that row when it is missing. It writes one `BarangPindah` and one `StockLog`. The `BarangPindah` is a `BP`: `barang` is the barang, `dari` is the gudang, `ke` is the rak, and `qty` is the move. The log's `reference_doc` is that `BP`. `barang`, `dari`, `ke`, and `qty` on the log match the `BarangPindah`. `user` on the log is the operator. `update_terakhir` on both stock rows is the server date. Computer stock does not change. Claims stay on the lokasi they already name.
 
@@ -176,7 +176,7 @@ New correction is available on a received order. Each save creates one PE. A fur
 1. Choose `keterangan`: `SALAH_KIRIM` (Salah Kirim) or `BARANG_RUSAK` (Barang Rusak). It applies to every line of this PE.
 2. `tanggal_edit` defaults to the server's local date. It may be any date from the PB document date through today.
 3. Add one or more lines. A line is a barang, a `qty_delta`, a `dpp_terbaru`, and a `ppn_terbaru`.
-4. Save, at the receiving gudang of the PB.
+4. Save, at the gudang.
 
 `dpp_terbaru` and `ppn_terbaru` replace that barang's dpp and ppn on the current receipt. The server stores the amounts the operator confirmed.
 
@@ -189,7 +189,7 @@ The form suggests those amounts from the current receipt, then the operator may 
 | `BARANG_RUSAK` | `qty_delta` is 0 or negative. The barang is already on this receipt. |
 | `SALAH_KIRIM` | `qty_delta` may be negative, zero, or positive. A barang that is not yet on this receipt has a positive `qty_delta`. |
 
-The resulting qty of every line is 0 or greater. A negative delta also has to pass the stock check at the receiving gudang. Each barang appears once on the PE, so both checks use the quantities posted before this save.
+The resulting qty of every line is 0 or greater. A negative delta also has to pass the stock check at the gudang. Each barang appears once on the PE, so both checks use the quantities posted before this save.
 
 A positive delta on a barang the PB omitted is a correction of this receipt. A shipment that arrives later, after an accurate PB, is a new purchase order.
 
@@ -218,17 +218,17 @@ ppn_now = ppn_terbaru of the latest PE line for that barang,
 
 The latest PE line is the one with the greatest `dokumen.dibuat`, then the greatest document id. A barang whose `qty_now` is 0 still contributes its `dpp_now` and `ppn_now`.
 
-The current header amounts are the sums of `dpp_now` and of `ppn_now`. The received detail shows, per barang, the PO qty, the PB qty, `qty_now`, `dpp_now`, and `ppn_now`, and it shows the PB id, the PB document date, `dpp_final`, `ppn_final`, and the receiving gudang. The PE list shows each edit's id, `tanggal_edit`, and `keterangan`.
+The current header amounts are the sums of `dpp_now` and of `ppn_now`. The received detail shows, per barang, the PO qty, the PB qty, `qty_now`, `dpp_now`, and `ppn_now`, and it shows the PB id, the PB document date, `dpp_final`, `ppn_final`. The PE list shows each edit's id, `tanggal_edit`, and `keterangan`.
 
 The amounts that match the receipt after posting are the current header `dpp_now` and `ppn_now`. Immediately after the PB, and before any PE, those equal `dpp_final` and `ppn_final`. Creating the accounting document belongs to the other service.
 
 ## Example
 
-Barang `0001234` is the registered kertas row: `supplier_default` `SUP1`, `hrg_beli_terakhir` 45000.00, `hrg_beli_rata_rata` 44500.00, `supplier_terakhir` empty, no arrival dates, no `BarangSupplier` link, on-hand 0. `SUP1` is active. Gudang `GUD01` is an active gudang.
+Barang `0001234` is the registered kertas row: `supplier_default` `SUP1`, `hrg_beli_terakhir` 45000.00, `hrg_beli_rata_rata` 44500.00, `supplier_terakhir` empty, no arrival dates, no `BarangSupplier` link, on-hand 0. `SUP1` is active. The gudang is `GDG01`.
 
 The operator creates a PO for `SUP1`, qty 10. The form fills dpp 450000.00. The operator enters ppn 49500.00 and saves. Stock is still 0. The average is still 44500.00. The order is open.
 
-The shipment is 8. Receive copies the PO line, the operator sets qty to 8, and the form suggests dpp 360000.00 and ppn 39600.00. They confirm that, choose `GUD01`, and save the PB.
+The shipment is 8. Receive copies the PO line, the operator sets qty to 8, and the form suggests dpp 360000.00 and ppn 39600.00. They confirm that, and save the PB.
 
 | Result | Value |
 | --- | --- |
@@ -236,7 +236,7 @@ The shipment is 8. Receive copies the PO line, the operator sets qty to 8, and t
 | PB line | qty 8, dpp 360000.00, ppn 39600.00 |
 | `dpp_final`, `ppn_final` | 360000.00, 39600.00 |
 | Order | Received. Qty 8 of the ordered 10 closes the order |
-| `Stock` at `GUD01` | 8, `update_terakhir` = PB document date |
+| `Stock` at `GDG01` | 8, `update_terakhir` = PB document date |
 | Unit price and `hrg_beli_terakhir` | 45000.00 |
 | `hrg_beli_rata_rata` | 45000.00, replacing 44500.00 because on-hand was 0 |
 | Arrival dates | Both set to the PB document date |
@@ -251,7 +251,7 @@ Two of those units are damaged. The operator posts a PE, `BARANG_RUSAK`, `qty_de
 | PB line | Still qty 8, dpp 360000.00, ppn 39600.00 |
 | `qty_now` | 6 |
 | `dpp_now`, `ppn_now` | 270000.00, 29700.00 |
-| `Stock` at `GUD01` | 6 |
+| `Stock` at `GDG01` | 6 |
 | `hrg_beli_terakhir` | 45000.00 (`270000.00 / 6`) |
 | `hrg_beli_rata_rata` | Still 45000.00 |
 | Arrival dates | Still the PB document date |
@@ -259,16 +259,15 @@ Two of those units are damaged. The operator posts a PE, `BARANG_RUSAK`, `qty_de
 
 ## Outside this flow
 
-Master registration. Printing or sending the PO. Payment, and any due date from `termin_hari`. The accounting document. Moving quantity from the receiving gudang to a toko, a konsinyasi lokasi, or a delivery lokasi. Outbound orders that are waiting on quantity. Stock opname.
+Master registration. Printing or sending the PO. Payment, and any due date from `termin_hari`. The accounting document. Moving quantity from the gudang to a toko, a konsinyasi lokasi, or a delivery lokasi. Outbound orders that are waiting on quantity. Stock opname.
 
 ## Uncertainties
 
-- The receiving gudang is chosen on the PB and is the lokasi for every PE on that order. The detail shows it. `PenerimaanBarang` and `PenerimaanBarangEdit` have no lokasi field. Which stored row holds that choice is open. The stock rules above still apply to that gudang.
-- `StockLog` is a movement between two stock rows. A supplier is not a lokasi, and there is no virtual lokasi. PB and PE update the receiving gudang's `Stock` row and leave `StockLog` unchanged. The model allows a negative `StockLog.qty` when the reference document is a PE. This flow does not write that row. If a receipt must write a log, `dari` is still open.
-- A negative PE draws only the gudang's stock row. Quantity on a rak of that gudang is left in place. Whether a correction should draw that rak is open.
+- `StockLog` is a movement between two stock rows. A supplier is not a lokasi, and there is no virtual lokasi. PB and PE update the gudang's `Stock` row and leave `StockLog` unchanged. The model allows a negative `StockLog.qty` when the reference document is a PE. This flow does not write that row. If a receipt must write a log, `dari` is still open.
+- A negative PE draws only the gudang's stock row. Quantity on a rak is left in place. Whether a correction should draw that rak is open.
 - A return puts stock back on the lokasi named by the load log.
 - `keterangan` is only Salah Kirim or Barang Rusak. A PB posted with the wrong numbers is corrected by a later PE under one of those two. There is no separate choice for a keying mistake.
 
 ## Discrepancies with the current code
 
-This draft is the process that is not built yet. admin-frontend has no pembelian screens. The model differences this process depends on are listed in [document-flow.md](document-flow.md).
+This draft is the process that is not built yet. admin-frontend has no pembelian screens. The models it needs exist in `backend/core/models/documents.py`, including `BarangSupplier.hrg_beli_rata_rata`.

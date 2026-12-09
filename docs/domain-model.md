@@ -41,7 +41,7 @@ flowchart LR
 - `WorkOrder.order` and `DeliveryEdit.order` are foreign keys to `ReferenceDocument`. A check constraint limits the referenced type to `SO`, `TO`, `KO`, or `OO`. Many of either can point at one order.
 - `StockLog.reference_doc` is a foreign key to `ReferenceDocument`. It is required.
 - `Stock` is unique on `(barang, lokasi)`.
-- `LokasiStock.gudang` is set only when `tipe` is `RAK`, and that parent is a `LokasiStock` of tipe `GUDANG`.
+- There is one warehouse: the only `LokasiStock` of tipe `GUDANG`, id `GUDANG_ID` (default `GDG01`). A migration creates it. Every `RAK` is a shelf in that warehouse.
 - `StockReservasi.dokumen` and `BatalReservasi.dokumen` are one-to-one with `ReferenceDocument`. The types are `SR` and `BR`.
 - `BatalReservasi.stock_reservasi` is a foreign key. Many cancels can point at one reservation.
 - `ReservasiPacking.dokumen` is one-to-one with `ReferenceDocument`. The type is `RP`. `stock_reservasi` is a foreign key. Many packings can point at one reservation. The `StockLog` for the found qty points at it. A missing qty writes a `BatalReservasi`, then a `StockOpname` that removes it.
@@ -140,6 +140,7 @@ Example: `A80PO251207000123400001`.
 | `tanggal_pertama`   | Date, null allowed. |
 | `tanggal_terakhir`  | Date, null allowed. |
 | `hrg_beli_terakhir` | Money.              |
+| `hrg_beli_rata_rata` | Money. Moving average of receipts from this supplier; written only by PB and PE posting ([pembelian-flow.md](pembelian-flow.md)). |
 
 
 Unique on `(barang, supplier)`.
@@ -151,13 +152,12 @@ Unique on `(barang, supplier)`.
 | ----------------- | -------------------------------------------------------------------------------------- |
 | `id`              | Primary key. Exactly 5 uppercase alphanumeric characters. Not auto-increment.          |
 | `nama`            |                                                                                        |
-| `tipe`            | `GUDANG` Gudang, `RAK` Rak, `TOKO` Toko, `KONSINYASI` Konsinyasi, `DELIVERY` Delivery. |
-| `gudang`          | FK `LokasiStock`, null allowed.                                                        |
+| `tipe`            | `GUDANG` Gudang, `RAK` Rak, `TOKO` Toko, `KONSINYASI` Konsinyasi, `DELIVERY` Delivery, `HILANG` Hilang. |
 | `customer_lokasi` | FK `LokasiCustomer`, null allowed.                                                     |
 | `aktif`           | Boolean. Default true.                                                                 |
 
 
-When `tipe` is `RAK`, `gudang` is set and that lokasi's `tipe` is `GUDANG`. When `tipe` is not `RAK`, `gudang` is empty. A rak is a stock lokasi of one gudang. Quantity received and not put away sits on the gudang. Quantity on a shelf sits on the rak.
+There is exactly one `GUDANG` row: the warehouse, id `GUDANG_ID` (default `GDG01`). A migration creates it. It cannot be registered, deactivated, or given another `tipe`; its `nama` can change. A rak is a shelf in that warehouse. Quantity received and not put away sits on the gudang. Quantity on a shelf sits on the rak. `HILANG` holds quantity found missing and is outside computer stock. A second warehouse would bring back a `gudang` parent on `RAK`.
 
 ### Stock
 
@@ -170,7 +170,7 @@ When `tipe` is `RAK`, `gudang` is set and that lokasi's `tipe` is `GUDANG`. When
 | `update_terakhir` | Date.               |
 
 
-Unique on `(barang, lokasi)`. The gudang's row is the quantity at that gudang. A rak's row is the quantity on that shelf. Toko, konsinyasi, delivery, and the holding bins are their own lokasi.
+Unique on `(barang, lokasi)`. The gudang's row is the quantity on the warehouse floor. A rak's row is the quantity on that shelf. Toko, konsinyasi, delivery, and the holding bins are their own lokasi.
 
 ### StockReservasi
 
@@ -181,7 +181,7 @@ A claim of one work-order line on one stock row. The quantity stays on that row.
 | ------------------- | ------------------------------------------------------- |
 | `dokumen`           | Primary key. One-to-one `ReferenceDocument`. Type `SR`. |
 | `work_order_detail` | FK `WorkOrderDetail`.                                   |
-| `lokasi`            | FK `LokasiStock`. A gudang, or a rak of a gudang.       |
+| `lokasi`            | FK `LokasiStock`. The gudang or a rak.                  |
 | `qty`               | Positive integer. The qty taken at reserve.             |
 
 
@@ -278,7 +278,7 @@ Not a `ReferenceDocument`.
 | `user`          | FK user                                                                                                     |
 
 
-`dari` and `ke` differ. Every log has a `reference_doc`. A putaway log's `reference_doc` is a `BarangPindah`: `dari` is that gudang and `ke` is the rak. The log's `barang`, ends, and `qty` match that `BarangPindah`.
+`dari` and `ke` differ. Every log has a `reference_doc`. A putaway log's `reference_doc` is a `BarangPindah`: `dari` is the gudang and `ke` is the rak. The log's `barang`, ends, and `qty` match that `BarangPindah`.
 
 Applying a log changes the stock row `(barang, dari)` by the opposite of `qty`, and the stock row `(barang, ke)` by `qty`. A missing row is created when the change increases it.
 

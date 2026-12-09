@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -102,6 +103,7 @@ class BarangSupplier(models.Model):
     tanggal_pertama = models.DateField(null=True, blank=True)
     tanggal_terakhir = models.DateField(null=True, blank=True)
     hrg_beli_terakhir = money_field()
+    hrg_beli_rata_rata = money_field()
 
     class Meta:
         constraints = [
@@ -171,23 +173,23 @@ class Barang(models.Model):
 
 
 class LokasiStock(models.Model):
+    """A place where stock sits.
+
+    There is exactly one warehouse: the GUDANG row whose id is settings.GUDANG_ID,
+    created by migration 0004. Every RAK is a shelf in that warehouse.
+    """
+
     class Tipe(models.TextChoices):
         GUDANG = 'GUDANG', 'Gudang'
         RAK = 'RAK', 'Rak'
         TOKO = 'TOKO', 'Toko'
         KONSINYASI = 'KONSINYASI', 'Konsinyasi'
         DELIVERY = 'DELIVERY', 'Delivery'
+        HILANG = 'HILANG', 'Hilang'
 
     id = UpperCaseCharField(primary_key=True, max_length=5, validators=[alnum_id(5)])
     nama = models.CharField(max_length=100)
-    tipe = models.CharField(max_length=10, choices=Tipe.choices, default=Tipe.GUDANG)
-    gudang = models.ForeignKey(
-        'self',
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name='rak',
-    )
+    tipe = models.CharField(max_length=10, choices=Tipe.choices, default=Tipe.RAK)
     customer_lokasi = models.ForeignKey(
         LokasiCustomer,
         on_delete=models.PROTECT,
@@ -199,34 +201,30 @@ class LokasiStock(models.Model):
 
     class Meta:
         ordering = ['id']
-        constraints = [
-            models.CheckConstraint(
-                check=(
-                    (models.Q(tipe='RAK') & models.Q(gudang__isnull=False))
-                    | (~models.Q(tipe='RAK') & models.Q(gudang__isnull=True))
-                ),
-                name='lokasi_stock_gudang_only_for_rak',
-            ),
-        ]
         verbose_name = 'lokasi stock'
         verbose_name_plural = 'lokasi stock'
 
     def __str__(self):
         return f'{self.pk} - {self.nama}'
 
+    @classmethod
+    def gudang(cls):
+        """The one warehouse. Stock flows call this; never hardcode the id."""
+        try:
+            return cls.objects.get(pk=settings.GUDANG_ID, tipe=cls.Tipe.GUDANG)
+        except cls.DoesNotExist as exc:
+            raise cls.DoesNotExist(
+                f'Gudang {settings.GUDANG_ID} tidak ada. Jalankan migrate.'
+            ) from exc
+
     def save(self, *args, **kwargs):
-        if self.tipe == self.Tipe.RAK:
-            if not self.gudang_id:
-                raise ValidationError({'gudang': 'Rak wajib memiliki gudang.'})
-            if self.gudang_id == self.id:
-                raise ValidationError({'gudang': 'Rak tidak dapat menunjuk dirinya sendiri.'})
-            parent_tipe = (
-                type(self).objects.filter(pk=self.gudang_id).values_list('tipe', flat=True).first()
-            )
-            if parent_tipe != self.Tipe.GUDANG:
-                raise ValidationError({'gudang': 'Gudang harus bertipe GUDANG.'})
-        elif self.gudang_id:
-            raise ValidationError({'gudang': 'Gudang diisi hanya jika tipe RAK.'})
+        is_gudang = self.pk == settings.GUDANG_ID
+        if self.tipe == self.Tipe.GUDANG and not is_gudang:
+            raise ValidationError({'tipe': 'Hanya ada satu gudang.'})
+        if is_gudang and self.tipe != self.Tipe.GUDANG:
+            raise ValidationError({'tipe': 'Tipe gudang tidak dapat diubah.'})
+        if is_gudang and not self.aktif:
+            raise ValidationError({'aktif': 'Gudang tidak dapat dinonaktifkan.'})
         super().save(*args, **kwargs)
 
 

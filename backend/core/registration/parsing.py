@@ -94,7 +94,7 @@ def default_value(column):
         if column.default == 'TODAY':
             return timezone.localdate()
         return None
-    if column.kind in ('gudang', 'lokasi_customer'):
+    if column.kind == 'lokasi_customer':
         return None
     if column.nullable:
         return None
@@ -117,7 +117,7 @@ def parse_column(column, raw):
     if column.kind == 'numeric_id':
         message = _validator_message(numeric_id(column.length), text)
         return (None, message) if message else (text, None)
-    if column.kind in ('supplier', 'customer', 'gudang'):
+    if column.kind in ('supplier', 'customer'):
         value = text.upper()
         message = _validator_message(alnum_id(column.length), value)
         return (None, message) if message else (value, None)

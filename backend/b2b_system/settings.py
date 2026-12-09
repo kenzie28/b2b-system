@@ -188,6 +188,9 @@ HRD_API_TIMEOUT = float(os.environ.get('HRD_API_TIMEOUT', '10'))
 # karyawan_id values allowed into the B2B System. Empty means nobody.
 B2B_LOGIN_ALLOWLIST = _env_list('B2B_LOGIN_ALLOWLIST')
 
+# The one warehouse (LokasiStock, tipe GUDANG). Migration 0004 creates it.
+GUDANG_ID = os.environ.get('GUDANG_ID', 'GDG01').upper()
+
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/0')
 CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
 CELERY_TIMEZONE = TIME_ZONE

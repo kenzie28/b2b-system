@@ -154,7 +154,7 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
             rowKey="supplier"
             pagination={false}
             dataSource={(record.supplier_history as Array<Record<string, unknown>> | undefined) ?? []}
-            columns={['supplier', 'tanggal_pertama', 'tanggal_terakhir', 'hrg_beli_terakhir'].map((name) => ({
+            columns={['supplier', 'tanggal_pertama', 'tanggal_terakhir', 'hrg_beli_terakhir', 'hrg_beli_rata_rata'].map((name) => ({
               title: name,
               dataIndex: name,
               render: (value: unknown) => show(value),

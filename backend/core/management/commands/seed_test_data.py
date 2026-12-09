@@ -124,12 +124,13 @@ BARANG = (
 )
 
 LOKASI = (
-    {'id': 'GDG01', 'nama': 'Gudang Pusat', 'tipe': 'GUDANG'},
-    {'id': 'GDG02', 'nama': 'Gudang Timur', 'tipe': 'GUDANG'},
-    {'id': 'RAK01', 'nama': 'Rak A1', 'tipe': 'RAK', 'gudang': 'GDG01'},
-    {'id': 'RAK02', 'nama': 'Rak B2', 'tipe': 'RAK', 'gudang': 'GDG02'},
+    # The gudang (settings.GUDANG_ID) comes from migration 0004, not from here.
+    {'id': 'RAK01', 'nama': 'Rak A1', 'tipe': 'RAK'},
+    {'id': 'RAK02', 'nama': 'Rak B2', 'tipe': 'RAK'},
     {'id': 'KNS01', 'nama': 'Konsinyasi Senja', 'tipe': 'KONSINYASI'},
-    {'id': 'DLV01', 'nama': 'Delivery Utama', 'tipe': 'DELIVERY'},
+    {'id': 'DLV01', 'nama': 'Dalam pengiriman', 'tipe': 'DELIVERY'},
+    {'id': 'OUT01', 'nama': 'Sudah diserahkan', 'tipe': 'DELIVERY'},
+    {'id': 'HIL01', 'nama': 'Barang hilang', 'tipe': 'HILANG'},
 )
 
 STORES = (
@@ -258,8 +259,12 @@ class Command(BaseCommand):
         Supplier.objects.filter(pk__in=[row['id'] for row in SUPPLIERS]).update(default_pic=None)
         steps = (
             ('barang', Barang.objects.filter(pk__in=[row['id'] for row in BARANG])),
-            ('stock lokasi', LokasiStock.objects.filter(pk__in=('RAK01', 'RAK02', 'TOK01', 'KNS01', 'DLV01'))),
-            ('stock lokasi', LokasiStock.objects.filter(pk__in=('GDG01', 'GDG02'))),
+            (
+                'stock lokasi',
+                LokasiStock.objects.filter(
+                    pk__in=('RAK01', 'RAK02', 'TOK01', 'KNS01', 'DLV01', 'OUT01', 'HIL01')
+                ),
+            ),
             ('lokasi customer', LokasiCustomer.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer PIC', CustomerPIC.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer', Customer.objects.filter(pk__in=[row['id'] for row in CUSTOMERS])),

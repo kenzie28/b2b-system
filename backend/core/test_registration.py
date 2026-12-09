@@ -8,6 +8,7 @@ from django.utils import timezone
 from core import hrd
 from core.models import (
     Barang,
+    BarangSupplier,
     Customer,
     LokasiCustomer,
     LokasiStock,
@@ -175,6 +176,16 @@ class RegistrationApiTests(TestCase):
             Barang.objects.get(pk='0001234').tanggal_terakhir_datang
         )
 
+        BarangSupplier.objects.create(
+            barang_id='0001234',
+            supplier_id='SUP1',
+            hrg_beli_terakhir=Decimal('45000'),
+            hrg_beli_rata_rata=Decimal('44500.50'),
+        )
+        history = self.client.get('/api/masters/barang/0001234/').json()['supplier_history']
+        self.assertEqual(history[0]['hrg_beli_terakhir'], '45000.00')
+        self.assertEqual(history[0]['hrg_beli_rata_rata'], '44500.50')
+
     def test_lokasi_rules_and_reference_download(self):
         customer = self._post('/api/masters/customers/', {'id': 'CUST01', 'nama': 'Toko', 'pics': [{'nama': 'Rina'}]})
         self.assertEqual(customer.status_code, 201, customer.content)
@@ -195,20 +206,39 @@ class RegistrationApiTests(TestCase):
         created = self._post(
             '/api/masters/lokasi-stock/bulk/',
             {'rows': [
-                {'id': 'gdg01', 'nama': 'Gudang'},
-                {'id': 'RAK01', 'nama': 'Rak', 'tipe': 'RAK', 'gudang': 'GDG01'},
+                {'id': 'rak01', 'nama': 'Rak'},
                 {'id': 'TOK01', 'nama': 'Toko', 'tipe': 'TOKO', 'customer_lokasi': str(lokasi_id)},
+                {'id': 'HIL01', 'nama': 'Hilang', 'tipe': 'HILANG'},
             ]},
         )
         self.assertEqual(created.status_code, 201, created.content)
-        self.assertEqual(LokasiStock.objects.get(pk='RAK01').gudang_id, 'GDG01')
-
-        blocked = self._patch('/api/masters/lokasi-stock/RAK01/', {'gudang': 'GDG01', 'tipe': 'TOKO'})
-        self.assertEqual(blocked.status_code, 400)
         self.assertEqual(LokasiStock.objects.get(pk='RAK01').tipe, 'RAK')
+
+        schema = self.client.get('/api/masters/schema/').json()
+        self.assertNotIn('gudang', str(schema))
+        self.assertNotIn('GUDANG', str(schema))
+
+        second = self._post('/api/masters/lokasi-stock/', {'id': 'GDG02', 'nama': 'Gudang 2', 'tipe': 'GUDANG'})
+        self.assertEqual(second.status_code, 400)
+        retyped = self._patch('/api/masters/lokasi-stock/RAK01/', {'tipe': 'GUDANG'})
+        self.assertEqual(retyped.status_code, 400)
+        self.assertEqual(LokasiStock.objects.filter(tipe='GUDANG').count(), 1)
+
         renamed = self._patch('/api/masters/lokasi-stock/GDG01/', {'nama': 'Gudang utama'})
-        self.assertEqual(renamed.status_code, 200)
+        self.assertEqual(renamed.status_code, 200, renamed.content)
         self.assertEqual(renamed.json()['nama'], 'Gudang utama')
+        self.assertEqual(renamed.json()['tipe'], 'GUDANG')
+        full_form = self._patch(
+            '/api/masters/lokasi-stock/GDG01/',
+            {'nama': 'Gudang', 'tipe': 'GUDANG', 'customer_lokasi': '', 'aktif': True},
+        )
+        self.assertEqual(full_form.status_code, 200, full_form.content)
+        moved = self._patch('/api/masters/lokasi-stock/GDG01/', {'tipe': 'TOKO'})
+        self.assertEqual(moved.status_code, 400)
+        off = self._patch('/api/masters/lokasi-stock/GDG01/', {'aktif': False})
+        self.assertEqual(off.status_code, 400)
+        gudang = LokasiStock.objects.get(pk='GDG01')
+        self.assertEqual((gudang.tipe, gudang.aktif), ('GUDANG', True))
 
         download = self.client.get('/api/masters/customer-lokasi/reference/')
         self.assertEqual(download.status_code, 200)
@@ -286,7 +316,7 @@ class RegistrationApiTests(TestCase):
         self.assertFalse(Supplier.objects.filter(pk='SUP2').exists())
         self.assertTrue(Supplier.objects.filter(pk='SUP1', nama='Lebih dulu').exists())
 
-    def test_child_file_and_same_file_gudang(self):
+    def test_child_file_and_lokasi_csv(self):
         self._post('/api/masters/suppliers/', {'id': 'SUP1', 'nama': 'Sumber', 'pics': [{'nama': 'Budi'}]})
         missing = self._upload(
             '/api/masters/supplier-pics/import/',
@@ -304,18 +334,24 @@ class RegistrationApiTests(TestCase):
         again = self._upload('/api/masters/supplier-pics/import/', 'supplier,nama,no_hp\nSUP1,Ana,\n')
         self.assertFalse(again.json()['can_confirm'])
 
-        early = self._upload(
+        old_column = self._upload(
             '/api/masters/lokasi-stock/import/',
-            'id,nama,tipe,gudang\nRAK01,Rak,RAK,GDG01\nGDG01,Gudang,GUDANG,\n',
+            'id,nama,tipe,gudang\nRAK01,Rak,RAK,GDG01\n',
         )
-        self.assertFalse(early.json()['can_confirm'])
-        ordered = self._upload(
+        self.assertFalse(old_column.json()['can_confirm'])
+        second_gudang = self._upload(
             '/api/masters/lokasi-stock/import/',
-            'id,nama,tipe,gudang\nGDG01,Gudang,GUDANG,\nRAK01,Rak,RAK,GDG01\n',
+            'id,nama,tipe\nGDG02,Gudang 2,GUDANG\nRAK01,Rak,RAK\n',
         )
-        self.assertTrue(ordered.json()['can_confirm'], ordered.json())
+        self.assertFalse(second_gudang.json()['can_confirm'])
+        self.assertEqual(second_gudang.json()['errors'][0]['field'], 'tipe')
+        shelves = self._upload(
+            '/api/masters/lokasi-stock/import/',
+            'id,nama,tipe\nRAK01,Rak,RAK\nRAK02,Rak 2,RAK\n',
+        )
+        self.assertTrue(shelves.json()['can_confirm'], shelves.json())
         self.assertEqual(self._post('/api/masters/lokasi-stock/import/confirm/', {}).status_code, 201)
-        self.assertEqual(LokasiStock.objects.get(pk='RAK01').gudang_id, 'GDG01')
+        self.assertEqual(LokasiStock.objects.filter(tipe='RAK').count(), 2)
 
     def test_file_over_row_limit_is_rejected_before_insert(self):
         lines = ''.join(f'S{index:03d},Nama\n' for index in range(50_001))

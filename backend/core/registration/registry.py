@@ -58,6 +58,11 @@ class Spec:
         return tuple(column.name for column in self.columns if column.required)
 
 
+REGISTRABLE_LOKASI_TIPE = tuple(
+    value for value in LokasiStock.Tipe.values if value != LokasiStock.Tipe.GUDANG
+)
+
+
 def _col(name, kind, **kwargs):
     return Column(name=name, kind=kind, **kwargs)
 
@@ -211,16 +216,8 @@ SPECS = {
         columns=(
             _col('id', 'alnum_id', required=True, length=5, max_length=5, immutable=True),
             _col('nama', 'text', required=True, max_length=100),
-            _col('tipe', 'choice', default='GUDANG', choices=tuple(LokasiStock.Tipe.values)),
-            _col(
-                'gudang',
-                'gudang',
-                length=5,
-                max_length=5,
-                model_field='gudang_id',
-                nullable=True,
-                locked_after_create=True,
-            ),
+            # GUDANG is not registrable: the one warehouse comes from migration 0004.
+            _col('tipe', 'choice', default='RAK', choices=REGISTRABLE_LOKASI_TIPE),
             _col(
                 'customer_lokasi',
                 'lokasi_customer',
@@ -231,8 +228,8 @@ SPECS = {
         ),
         search_fields=('id', 'nama'),
         filters=('aktif', 'tipe'),
-        list_columns=('id', 'nama', 'tipe', 'gudang', 'aktif'),
-        select_related=('gudang', 'customer_lokasi'),
+        list_columns=('id', 'nama', 'tipe', 'aktif'),
+        select_related=('customer_lokasi',),
     ),
     'online_store': Spec(
         key='online_store',

@@ -36,7 +36,10 @@ class SeedTestDataTests(TestCase):
 
         rak = LokasiStock.objects.get(pk='RAK01')
         self.assertEqual(rak.tipe, 'RAK')
-        self.assertEqual(rak.gudang_id, 'GDG01')
+        self.assertEqual(LokasiStock.gudang().pk, 'GDG01')
+        self.assertEqual(LokasiStock.objects.get(pk='HIL01').tipe, 'HILANG')
+        self.assertEqual(LokasiStock.objects.get(pk='OUT01').tipe, 'DELIVERY')
+        self.assertEqual(LokasiStock.objects.filter(tipe='GUDANG').count(), 1)
         toko = LokasiStock.objects.get(pk='TOK01')
         self.assertEqual(toko.customer_lokasi.nama_pic, 'Ani')
         self.assertEqual(OnlineStore.objects.get(pk='01').platform, 'SHOPEE')
@@ -46,5 +49,6 @@ class SeedTestDataTests(TestCase):
         self.assertEqual(ReferenceDocument.objects.count(), 0)
 
         call_command('seed_test_data', reset=True)
+        self.assertTrue(LokasiStock.objects.filter(pk='GDG01', tipe='GUDANG').exists())
         self.assertEqual(Supplier.objects.filter(pk='SUP1').count(), 1)
         self.assertEqual(Supplier.objects.get(pk='SUP1').pics.count(), 2)

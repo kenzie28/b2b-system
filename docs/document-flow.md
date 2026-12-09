@@ -56,7 +56,7 @@ Applying a log changes `(barang, dari)` by the opposite of `qty` and `(barang, k
 
 `Stock` is one quantity per barang and lokasi. `update_terakhir` on that row is a date. A post sets that date only when `qty` changes. Outbound posts use that same rule.
 
-A rak is a `LokasiStock` of tipe `RAK`. Its `gudang` is the parent lokasi. Putaway moves quantity from that gudang onto the rak. Receipts land on the gudang. A claim names the lokasi the quantity is already on.
+A rak is a `LokasiStock` of tipe `RAK`: a shelf in the one warehouse. Putaway moves quantity from the gudang onto the rak. Receipts land on the gudang. A claim names the lokasi the quantity is already on.
 
 `StockReservasi` is a claim of one work-order line on one of those rows, and a reference document of type `SR`. The claim does not move `Stock.qty`. `qty` is the qty taken at reserve and does not change. `qty_sisa` is `qty` minus the sum of `qty` on its `BatalReservasi` rows minus the sum of `qty` on its `ReservasiPacking` rows, and it is not stored. An open claim has `qty_sisa` above 0. Available on the row is `Stock.qty` minus the open `qty_sisa`. The claim row stays.
 
@@ -66,7 +66,7 @@ A rak is a `LokasiStock` of tipe `RAK`. Its `gudang` is the parent lokasi. Putaw
 
 `StockOpname.selisih` is `qty_fisik - qty_komputer` and is not stored. The count is one `LokasiStock`. The opname written by a packing post sets `Stock.qty` to `qty_fisik`. A count entered on its own does not.
 
-There is no virtual stock lokasi. A lokasi is a gudang, a rak, a toko, a konsinyasi location, or a delivery location, with its own 5-character id. A rak's `gudang` is a gudang. `customer_lokasi` is optional.
+There is no virtual stock lokasi. A lokasi is the gudang, a rak, a toko, a konsinyasi location, a delivery location, or a lost-goods bin (`HILANG`), with its own 5-character id. There is exactly one gudang. `customer_lokasi` is optional.
 
 ## Uncertainties
 
@@ -76,14 +76,4 @@ There is no virtual stock lokasi. A lokasi is a gudang, a rak, a toko, a konsiny
 
 ## Discrepancies with the current code
 
-The model document does not describe the code. These are the places the code differs from the drafts.
-
-- `ReferenceDocument` allows only `PO`, `PB`, and `PE`. It has `dibuat` and no `update_terakhir`. Nothing checks that characters 4–5 of the id equal `document_type`.
-- The code model is `StockLokasi`, and its id is 3 characters. There is no `customer_lokasi` and no `gudang`. The model lists Gudang, Toko, Konsinyasi, and Delivery. This draft also has `RAK`. Migration `0001` still allows `VIRTUAL`, and `0002_seed_virtual_lokasi` inserts `SUP`, `CUS`, and `ADJ`.
-- `Stock.update_terakhir` is a datetime that updates on every save.
-- `StockLog` stores `doc_tipe` and `doc_nomor` instead of a reference-document foreign key. `qty` must be positive for every row.
-- `StockReservasi`, `BatalReservasi`, `ReservasiPacking`, and `BarangPindah` are absent. Document types `SR`, `BR`, `RP`, and `BP` are absent.
-- `PurchaseOrder` and `PenerimaanBarang` each have their own `user`.
-- `PenerimaanBarangEdit` has no `keterangan`.
-- Detail lines are not unique on header and barang.
-- `SalesOrder`, `KonsinyasiOrder`, `KonsinyasiPenjualan`, `TransferOrder`, `OnlineOrder`, `WorkOrder`, `DeliveryEdit`, and their detail models are absent.
+None known. The models match this draft (`backend/core/models/documents.py`). The flows that use these rules are not built yet; see [pembelian-flow.md](pembelian-flow.md) and [penjualan-flow.md](penjualan-flow.md).

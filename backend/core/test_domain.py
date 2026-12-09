@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from core.models import (
@@ -37,8 +37,8 @@ class DomainConstraintTests(TestCase):
             nama='Kertas',
             supplier_default=self.supplier,
         )
-        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='GUDANG')
-        self.other = LokasiStock.objects.create(id='GDG02', nama='Gudang 2', tipe='GUDANG')
+        self.gudang = LokasiStock.gudang()
+        self.other = LokasiStock.objects.create(id='RAK01', nama='Rak 1', tipe='RAK')
 
     def test_reference_document_identity_and_timestamp(self):
         doc = ReferenceDocument.buat('SO', self.user)
@@ -78,24 +78,30 @@ class DomainConstraintTests(TestCase):
         with self.assertRaises(ValidationError):
             PurchaseOrder.objects.create(dokumen=wrong, supplier=self.supplier)
 
-    def test_lokasi_gudang_rules(self):
-        toko = LokasiStock.objects.create(id='TOK01', nama='Toko', tipe='TOKO')
-        with self.assertRaises(ValidationError):
-            LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang=toko)
-        with self.assertRaises(ValidationError):
-            LokasiStock.objects.create(id='BAD01', nama='Bad', tipe='GUDANG', gudang=self.gudang)
-        LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang=self.gudang)
+    @override_settings(GUDANG_ID='GDG01')
+    def test_single_gudang_rules(self):
+        self.assertEqual(self.gudang.pk, 'GDG01')
+        self.assertEqual(self.gudang.tipe, 'GUDANG')
+        self.assertEqual(LokasiStock.objects.filter(tipe='GUDANG').count(), 1)
 
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                LokasiStock.objects.bulk_create([
-                    LokasiStock(id='RAK02', nama='Rak', tipe='RAK'),
-                ])
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                LokasiStock.objects.bulk_create([
-                    LokasiStock(id='BAD02', nama='Bad', tipe='TOKO', gudang=self.gudang),
-                ])
+        with self.assertRaises(ValidationError):
+            LokasiStock.objects.create(id='GDG02', nama='Gudang 2', tipe='GUDANG')
+        LokasiStock.objects.create(id='RAK02', nama='Rak 2', tipe='RAK')
+        LokasiStock.objects.create(id='HIL01', nama='Hilang', tipe='HILANG')
+
+        self.gudang.nama = 'Gudang utama'
+        self.gudang.save()
+        self.gudang.tipe = 'TOKO'
+        with self.assertRaises(ValidationError):
+            self.gudang.save()
+        self.gudang.tipe = 'GUDANG'
+        self.gudang.aktif = False
+        with self.assertRaises(ValidationError):
+            self.gudang.save()
+
+        LokasiStock.objects.filter(pk='GDG01').delete()
+        with self.assertRaises(LokasiStock.DoesNotExist):
+            LokasiStock.gudang()
 
     def test_barang_arrival_order_and_positive_qty(self):
         with self.assertRaises(IntegrityError):

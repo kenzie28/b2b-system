@@ -83,25 +83,25 @@ Stock check, cancel, checkout, load, agreement, and konsinyasi sale each show th
 
 ## Lokasi
 
-Computer stock of a barang is the sum of `Stock.qty` on rows a reserve can take, minus the open `qty_sisa` on those rows. An open claim is an `SR` with `qty_sisa` above 0. A reserve can take an active gudang other than `HIL01`, and each active rak whose `gudang` is that gudang. The gudang's own stock row is included. A missing row counts as 0. An inactive rak is outside the sum. An inactive gudang is outside the sum, and so is each rak of that gudang. `TOKO`, `KONSINYASI`, `DELIVERY`, and `HIL01` are outside the sum.
+Computer stock of a barang is the sum of `Stock.qty` on rows a reserve can take, minus the open `qty_sisa` on those rows. An open claim is an `SR` with `qty_sisa` above 0. A reserve can take the gudang's own stock row and each active rak. There is one gudang (`GDG01`). A missing row counts as 0. An inactive rak is outside the sum. `TOKO`, `KONSINYASI`, `DELIVERY`, and `HILANG` are outside the sum.
 
 
 | Id      | Tipe       | Role                                                                                    |
 | ------- | ---------- | --------------------------------------------------------------------------------------- |
-| `HIL01` | `GUDANG`   | Holding bin. A short pack does not move qty here                                        |
+| `HIL01` | `HILANG`   | Holding bin. A short pack does not move qty here                                        |
 | `DLV01` | `DELIVERY` | Quantity on the truck                                                                   |
 | `OUT01` | `DELIVERY` | Quantity the customer kept on a sale, a transfer, an online order, or a konsinyasi sale |
 
 
-A promise is an `SR` on the lokasi the goods are already on. `barang` on that claim is the work-order line's `barang` and is not stored on the claim. A lokasi the warehouse can sell from is an active gudang other than `HIL01`, such as `GDG01`, and each active rak whose `gudang` is that gudang. `HIL01`, `DLV01`, and `OUT01` are registered as stock lokasi before the first post. A post that needs one of them writes nothing when that row is missing, inactive, or the wrong `tipe`.
+A promise is an `SR` on the lokasi the goods are already on. `barang` on that claim is the work-order line's `barang` and is not stored on the claim. A lokasi the warehouse can sell from is the gudang (`GDG01`) or an active rak. `HIL01`, `DLV01`, and `OUT01` are registered as stock lokasi before the first post. A post that needs one of them writes nothing when that row is missing, inactive, or the wrong `tipe`.
 
 A konsinyasi order also needs exactly one active `LokasiStock` with `tipe` `KONSINYASI` and `customer_lokasi` equal to the order's `customer_lokasi`. That row is where that customer's stock is kept. The order save and the agreement post both require it.
 
 ```csv
-id,nama,tipe,gudang,customer_lokasi,aktif
-HIL01,Barang hilang,GUDANG,,,1
-DLV01,Dalam pengiriman,DELIVERY,,,1
-OUT01,Sudah diserahkan,DELIVERY,,,1
+id,nama,tipe,customer_lokasi,aktif
+HIL01,Barang hilang,HILANG,,1
+DLV01,Dalam pengiriman,DELIVERY,,1
+OUT01,Sudah diserahkan,DELIVERY,,1
 ```
 
 
@@ -270,13 +270,13 @@ A Reserve post updates each Ship line's `qty` to the promised qty, deletes Remov
 
 The work order's `order` is the order's `ReferenceDocument`. `tanggal` is the server date. `qty_ketemu` starts at 0. This flow creates one work order for an order.
 
-The stock rows this save claims are locked until the save finishes. For each line, walk active sellable gudang in `id` order. `HIL01` is not sellable. Inside a gudang, walk active rak whose `gudang` is that gudang, in `id` order, then the gudang's own stock row. Available on a row is `Stock.qty` minus the open `qty_sisa` on that row. A row with available 0 is skipped. Each take is the smaller of available and the qty still needed, and it is one `SR`: `work_order_detail` the new line, `lokasi` that lokasi, `qty` the take. `barang` is that line's `barang` and is not stored. The takes cover `qty_diminta`. The sum of `qty_sisa` on a line equals that line's `qty_diminta`. `Stock.qty` stays. There is no `StockLog`.
+The stock rows this save claims are locked until the save finishes. For each line, walk active rak in `id` order, then the gudang's own stock row. `HIL01` is not sellable. Available on a row is `Stock.qty` minus the open `qty_sisa` on that row. A row with available 0 is skipped. Each take is the smaller of available and the qty still needed, and it is one `SR`: `work_order_detail` the new line, `lokasi` that lokasi, `qty` the take. `barang` is that line's `barang` and is not stored. The takes cover `qty_diminta`. The sum of `qty_sisa` on a line equals that line's `qty_diminta`. `Stock.qty` stays. There is no `StockLog`.
 
 ## Cancel a claim
 
 Cancel is on a work order that has not been checked out. Every line's `qty_ketemu` is still 0.
 
-The grid lists each open claim: the `SR` id, the line's barang, the lokasi, and `qty_sisa`. When the lokasi is a rak, the grid also shows that rak's gudang. `barang` on the claim is the work-order line's `barang`. It is not a column on the `SR`. `qty` on the row is the qty taken at reserve.
+The grid lists each open claim: the `SR` id, the line's barang, the lokasi, and `qty_sisa`. `barang` on the claim is the work-order line's `barang`. It is not a column on the `SR`. `qty` on the row is the qty taken at reserve.
 
 The admin enters `qty` on one or more rows. A blank is skipped. Each filled value is an integer from 1 through that claim's `qty_sisa`.
 
@@ -292,7 +292,7 @@ When every line's `qty_diminta` is 0, the work order is closed. Checkout, print,
 
 A waiting order keeps its line qty. The purchase order is the resupply. The order reserves when every remaining line can ship.
 
-Any post that increases computer stock of a barang runs one retry in that same transaction, after those increases and before commit. The usual case is a penerimaan. A return onto a sellable row is the same kind of increase. A cancel of a claim increases computer stock without moving `Stock.qty`, and it runs this retry. A putaway moves quantity inside one gudang and does not retry.
+Any post that increases computer stock of a barang runs one retry in that same transaction, after those increases and before commit. The usual case is a penerimaan. A return onto a sellable row is the same kind of increase. A cancel of a claim increases computer stock without moving `Stock.qty`, and it runs this retry. A putaway moves quantity inside the warehouse and does not retry.
 
 The retry considers `SO`, `KO`, and `TO` with `min_qty_ditunggu` set and no work order, that were below some line's `min_qty` before this post's increases. It walks them by `tanggal`, then by document id. After the increases, an order whose every line has computer stock at or above `min_qty` is reserved:
 
@@ -478,10 +478,4 @@ The same order with `min_qty_ditunggu` on and computer stock 3 is below `min_qty
 
 ## Discrepancies with the current code
 
-The screens and the outbound models are not built. The code still matches the gaps in [document-flow.md](document-flow.md):
-
-- `ReferenceDocument` allows `PO`, `PB`, and `PE` only, and has no `update_terakhir`.
-- The code model is `StockLokasi`, and its id is 3 characters. `HIL01`, `DLV01`, and `OUT01` are not seeded. It has no `gudang` field and no `RAK` tipe. `StockReservasi`, `BatalReservasi`, `ReservasiPacking`, and `BarangPindah` are absent.
-- `SalesOrder`, `KonsinyasiOrder`, `TransferOrder`, `OnlineOrder`, `KonsinyasiPenjualan`, `WorkOrder`, `DeliveryEdit`, and their detail models are absent.
-- `StockLog` has no `reference_doc` foreign key, and `qty` must be positive.
-
+The screens are not built. The models exist in `backend/core/models/documents.py`. The sample data (`seed_test_data`) registers `HIL01`, `DLV01`, and `OUT01`. `PCK01` in the worked example is not in the sample data.

@@ -1,7 +1,9 @@
 import csv
 import io
 from collections import defaultdict
+from dataclasses import replace
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -154,53 +156,6 @@ def validate_batch(spec, raw_rows, *, row_meta=None, trusted_parents=(), exclude
                     'tanggal_terakhir_datang',
                     'Tanggal terakhir datang harus sama atau setelah tanggal pertama datang.',
                 )
-
-    if any(column.name == 'gudang' for column in spec.columns):
-        candidates = [
-            values.get('gudang')
-            for values in parsed
-            if values.get('gudang') not in (None, MISSING)
-        ]
-        accepted = set(
-            LokasiStock.objects.filter(
-                pk__in=candidates,
-                tipe=LokasiStock.Tipe.GUDANG,
-            ).values_list('pk', flat=True)
-        )
-        updating = exclude_pk is not None
-        for index, values in enumerate(parsed):
-            tipe = values.get('tipe')
-            gudang = values.get('gudang')
-            if tipe is MISSING or gudang is MISSING:
-                continue
-            if tipe == LokasiStock.Tipe.RAK:
-                if not gudang:
-                    message = (
-                        'Tipe tidak sesuai dengan gudang yang tersimpan.'
-                        if updating
-                        else 'Rak wajib memiliki gudang.'
-                    )
-                    add(index, 'gudang', message)
-                elif gudang not in accepted:
-                    message = (
-                        'Tipe tidak sesuai dengan gudang yang tersimpan.'
-                        if updating
-                        else f'Gudang {gudang} tidak ditemukan atau bukan GUDANG.'
-                    )
-                    add(index, 'gudang', message)
-            elif gudang:
-                message = (
-                    'Tipe tidak sesuai dengan gudang yang tersimpan.'
-                    if updating
-                    else 'Gudang diisi hanya jika tipe RAK.'
-                )
-                add(index, 'gudang', message)
-            if (
-                not row_field_errors[index]
-                and tipe == LokasiStock.Tipe.GUDANG
-                and values.get('id') not in (None, MISSING)
-            ):
-                accepted.add(values['id'])
 
     if spec.duplicate_fields:
         parent_name = spec.duplicate_fields[0]
@@ -443,6 +398,16 @@ def instance_to_raw(spec, instance):
     return raw
 
 
+def _with_choice(spec, name, value):
+    columns = tuple(
+        replace(column, choices=column.choices + (value,))
+        if column.name == name and value not in column.choices
+        else column
+        for column in spec.columns
+    )
+    return replace(spec, columns=columns)
+
+
 def update_record(spec, instance, raw):
     if not isinstance(raw, dict):
         return None, [field_error(ROW_INVALID)]
@@ -461,14 +426,15 @@ def update_record(spec, instance, raw):
             text = text.upper()
         if text != str(instance.pk):
             errors.append(field_error('Id tidak dapat diubah.', field='id'))
-    if 'gudang' in raw and any(column.locked_after_create for column in spec.columns):
-        sent, message = parse_column(
-            next(column for column in spec.columns if column.name == 'gudang'),
-            raw.get('gudang'),
-        )
-        stored = instance.gudang_id
-        if message or sent != stored:
-            errors.append(field_error('Gudang tidak dapat diubah.', field='gudang'))
+    is_gudang = spec.key == 'lokasi_stock' and instance.pk == settings.GUDANG_ID
+    if is_gudang:
+        if 'tipe' in raw and as_text(raw.get('tipe')).upper() != LokasiStock.Tipe.GUDANG:
+            errors.append(field_error('Tipe gudang tidak dapat diubah.', field='tipe'))
+        aktif_column = next(column for column in spec.columns if column.name == 'aktif')
+        if 'aktif' in raw and parse_column(aktif_column, raw.get('aktif'))[0] is False:
+            errors.append(field_error('Gudang tidak dapat dinonaktifkan.', field='aktif'))
+        # The stored GUDANG tipe is valid here, though not offered for new rows.
+        spec = _with_choice(spec, 'tipe', LokasiStock.Tipe.GUDANG)
 
     next_default_pic = MISSING
     if has_default_pic and 'default_pic' in raw:
@@ -499,7 +465,7 @@ def update_record(spec, instance, raw):
 
     merged = instance_to_raw(spec, instance)
     for key, value in raw.items():
-        if key in ('id', 'gudang', 'default_pic'):
+        if key in ('id', 'default_pic'):
             continue
         merged[key] = value
     single = [{'row': None, 'child': None, 'index': None}]
@@ -653,6 +619,7 @@ def serialize(spec, instance, *, detail=False):
                     link.tanggal_terakhir.isoformat() if link.tanggal_terakhir else None
                 ),
                 'hrg_beli_terakhir': f'{link.hrg_beli_terakhir:.2f}',
+                'hrg_beli_rata_rata': f'{link.hrg_beli_rata_rata:.2f}',
             }
             for link in instance.supplier_links.order_by('supplier_id')
         ]
