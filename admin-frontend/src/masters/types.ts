@@ -1,0 +1,65 @@
+export interface Column {
+  name: string
+  kind: string
+  required: boolean
+  max_length: number | null
+  length: number | null
+  default: string | null
+  choices: string[]
+  long_text: boolean
+  nullable: boolean
+  immutable: boolean
+  locked_after_create: boolean
+}
+
+export interface ChildSpec {
+  key: string
+  label: string
+  path: string
+  parent_field: string
+  form_key: string
+  columns: Column[]
+}
+
+export interface MasterSpec {
+  key: string
+  label: string
+  path: string
+  business_id: boolean
+  columns: Column[]
+  list_columns: string[]
+  filters: string[]
+  read_only: string[]
+  children: ChildSpec[]
+}
+
+export interface Schema {
+  today: string
+  masters: MasterSpec[]
+}
+
+export interface RowError {
+  row: number | null
+  field: string | null
+  message: string
+  child: string | null
+  index: number | null
+}
+
+export interface MasterRecord {
+  id: string | number
+  [key: string]: unknown
+}
+
+export interface ListResponse {
+  count: number
+  results: MasterRecord[]
+}
+
+export interface Preview {
+  data_rows: number
+  preview_rows: Array<Record<string, string>>
+  errors: RowError[]
+  can_confirm: boolean
+  detail?: string
+}

@@ -1,0 +1,11 @@
+.git
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/*.sqlite3
+**/node_modules
+**/dist
+**/staticfiles
+docker/.env
+**/.env

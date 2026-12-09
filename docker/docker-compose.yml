@@ -1,0 +1,180 @@
+# =============================================================================
+# B2B System — self-hosted Docker Compose stack
+# =============================================================================
+# Services:
+#   mysql          - MySQL 8, data persisted on the `b2b-system-db` volume
+#   redis          - Celery broker and result backend
+#   backend        - Django (gunicorn)
+#   celery         - Celery worker (no tasks registered yet)
+#   celery-beat    - Celery beat (empty schedule)
+#   admin-frontend - React SPA (nginx) — proxies /api → backend
+#   ensure-running - starts any stack container Docker left exited
+#
+# restart: always — dockerd starts the container again after a crash and
+# after the daemon itself restarts. An explicit stop is not started again by
+# that policy; ensure-running does that.
+#
+#   ./build.sh
+#   ./deploy.sh
+#
+# The admin frontend calls same-origin /api. nginx injects X-Api-Key from API_KEY.
+# Employee logins are checked server-to-server against hrd-system at
+# HRD_API_URL using HRD_API_KEY (see .env.example).
+# MySQL is not published on the host. Django USE_TZ stores UTC; the app
+# timezone is Asia/Jakarta.
+# =============================================================================
+
+name: docker-b2b-system
+
+x-backend-environment: &backend-environment
+  DB_ENGINE: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_NAME: ${DB_NAME:-b2b_system}
+  DB_USER: ${DB_USER:-admin}
+  DB_PASSWORD: ${DB_PASSWORD:-Bears0204}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY is required, run ./build.sh first}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+  TZ: Asia/Jakarta
+  API_KEY: ${API_KEY:?API_KEY is required, run ./build.sh first}
+  HRD_API_URL: ${HRD_API_URL:-http://host.docker.internal:8028/api}
+  HRD_API_KEY: ${HRD_API_KEY:-}
+  HRD_API_TIMEOUT: ${HRD_API_TIMEOUT:-10}
+  B2B_LOGIN_ALLOWLIST: ${B2B_LOGIN_ALLOWLIST:-}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5138,http://127.0.0.1:5138}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:5138,http://127.0.0.1:5138}
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/0
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  CONTAINER_ROLE: web
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-b2b_system}
+      MYSQL_USER: ${DB_USER:-admin}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-Bears0204}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-Bears0204}
+      TZ: Asia/Jakarta
+    volumes:
+      - b2b_system_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-Bears0204}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    image: docker-b2b-system-backend
+    build:
+      context: ..
+      dockerfile: docker/backend/Dockerfile
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *backend-environment
+    # Lets the default HRD_API_URL reach hrd-system's published port on this host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${BACKEND_PORT:-8038}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  celery:
+    image: docker-b2b-system-backend
+    pull_policy: never
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *backend-environment
+      CONTAINER_ROLE: worker
+    command: ["celery", "-A", "b2b_system", "worker", "--loglevel=info"]
+
+  celery-beat:
+    image: docker-b2b-system-backend
+    pull_policy: never
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *backend-environment
+      CONTAINER_ROLE: beat
+    command:
+      [
+        "celery",
+        "-A",
+        "b2b_system",
+        "beat",
+        "--loglevel=info",
+        "--schedule",
+        "/tmp/celerybeat-schedule",
+      ]
+
+  admin-frontend:
+    image: docker-b2b-system-admin-frontend
+    build:
+      context: ..
+      dockerfile: docker/admin-frontend/Dockerfile
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      API_KEY: ${API_KEY:?API_KEY is required, run ./build.sh first}
+    ports:
+      - "${FRONTEND_PORT:-5138}:80"
+
+  # nginx's image stops on SIGQUIT. Docker then treats that as a manual stop
+  # and will not start the container again until dockerd itself restarts.
+  # This sidecar starts exited containers in this Compose project only.
+  # ./deploy.sh --down stops it before removing the rest.
+  ensure-running:
+    image: docker:27-cli
+    restart: always
+    init: true
+    stop_grace_period: 5s
+    entrypoint: ["/bin/sh", "/ensure-running.sh"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./ensure-running.sh:/ensure-running.sh:ro
+
+volumes:
+  b2b_system_db:
+    name: b2b-system-db

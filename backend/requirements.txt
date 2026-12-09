@@ -1,0 +1,9 @@
+Django==5.2.8
+djangorestframework>=3.17
+django-cors-headers>=4.9
+gunicorn>=23.0
+pymysql>=1.1
+celery[redis]>=5.4,<6
+packaging>=24
+redis>=5.0
+tzdata>=2025.1

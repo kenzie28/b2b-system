@@ -1,0 +1,784 @@
+from datetime import datetime
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, models, transaction
+from django.db.models import Sum
+from django.db.models.functions import Substr
+from django.utils import timezone
+
+from .base import (
+    CorrectionReason,
+    JenisAlamat,
+    ends_differ,
+    money_field,
+    nonnegative_qty,
+    nonzero_qty,
+    percent_field,
+    positive_qty,
+)
+from .masters import Barang, LokasiCustomer, LokasiStock, OnlineStore, Supplier
+
+ORDER_DOCUMENT_TYPES = frozenset({'SO', 'TO', 'KO', 'OO'})
+EDIT_DOCUMENT_TYPES = frozenset({'PE', 'DE'})
+
+
+def document_pk(related_name):
+    return models.OneToOneField(
+        'ReferenceDocument',
+        on_delete=models.PROTECT,
+        primary_key=True,
+        related_name=related_name,
+    )
+
+
+class ReferenceDocument(models.Model):
+    class DocumentType(models.TextChoices):
+        PURCHASE_ORDER = 'PO', 'Purchase Order'
+        PENERIMAAN_BARANG = 'PB', 'Penerimaan Barang'
+        PENERIMAAN_BARANG_EDIT = 'PE', 'Penerimaan Barang Edit'
+        SALES_ORDER = 'SO', 'Sales Order'
+        KONSINYASI_ORDER = 'KO', 'Konsinyasi Order'
+        KONSINYASI_PENJUALAN = 'KP', 'Konsinyasi Penjualan'
+        TRANSFER_ORDER = 'TO', 'Transfer Order'
+        ONLINE_ORDER = 'OO', 'Online Order'
+        WORK_ORDER = 'WO', 'Work Order'
+        DELIVERY_EDIT = 'DE', 'Delivery Edit'
+        STOCK_RESERVASI = 'SR', 'Stock Reservasi'
+        BATAL_RESERVASI = 'BR', 'Batal Reservasi'
+        RESERVASI_PACKING = 'RP', 'Reservasi Packing'
+        BARANG_PINDAH = 'BP', 'Barang Pindah'
+
+    ID_PREFIX = 'A80'
+    MAX_USER_ID = 9_999_999
+    MAX_SERIAL = 99_999
+
+    # A80 + type(2) + yymmdd(6) + user id(7) + serial(5)
+    id = models.CharField(primary_key=True, max_length=23)
+    document_type = models.CharField(max_length=2, choices=DocumentType.choices)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='reference_documents',
+    )
+    dibuat = models.DateTimeField(default=timezone.now)
+    update_terakhir = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-dibuat']
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(document_type=Substr(models.F('id'), 4, 2)),
+                name='reference_document_type_matches_id',
+            ),
+        ]
+        verbose_name = 'reference document'
+        verbose_name_plural = 'reference documents'
+
+    def __str__(self):
+        return self.id
+
+    def save(self, *args, **kwargs):
+        self._validate_identity()
+        if not self._state.adding:
+            original = (
+                type(self).objects.filter(pk=self.pk).values_list('dibuat', flat=True).first()
+            )
+            if original is not None:
+                self.dibuat = original
+                update_fields = kwargs.get('update_fields')
+                if update_fields is not None:
+                    kwargs['update_fields'] = [field for field in update_fields if field != 'dibuat']
+        super().save(*args, **kwargs)
+
+    def _validate_identity(self):
+        if not isinstance(self.id, str) or len(self.id) != 23 or not self.id.startswith(self.ID_PREFIX):
+            raise ValidationError({'id': 'Id dokumen harus 23 karakter dan diawali A80.'})
+        type_code = self.id[3:5]
+        if self.document_type != type_code:
+            raise ValidationError({'document_type': 'Tipe dokumen harus sama dengan karakter 4–5 id.'})
+        if self.document_type not in self.DocumentType.values:
+            raise ValidationError({'document_type': 'Tipe dokumen tidak dikenal.'})
+        date_part, user_part, serial_part = self.id[5:11], self.id[11:18], self.id[18:23]
+        if not (date_part.isdigit() and user_part.isdigit() and serial_part.isdigit()):
+            raise ValidationError({'id': 'Id dokumen tidak sesuai pola.'})
+        try:
+            datetime.strptime(date_part, '%y%m%d')
+        except ValueError as exc:
+            raise ValidationError({'id': 'Tanggal pada id dokumen tidak valid.'}) from exc
+        if not self.user_id or int(user_part) != self.user_id:
+            raise ValidationError({'user': 'User tidak sesuai dengan id dokumen.'})
+        serial = int(serial_part)
+        if serial < 1 or serial > self.MAX_SERIAL:
+            raise ValidationError({'id': 'Serial id dokumen tidak valid.'})
+
+    @classmethod
+    def buat(cls, document_type, user, retries=5):
+        if document_type not in cls.DocumentType.values:
+            raise ValueError(f'Unknown document type: {document_type!r}')
+        if not user.pk or user.pk > cls.MAX_USER_ID:
+            raise ValueError(f'User id {user.pk} does not fit in 7 digits')
+
+        prefix = f'{cls.ID_PREFIX}{document_type}{timezone.localdate():%y%m%d}{user.pk:07d}'
+        for _ in range(retries):
+            last_id = (
+                cls.objects.filter(id__startswith=prefix)
+                .order_by('-id')
+                .values_list('id', flat=True)
+                .first()
+            )
+            serial = int(last_id[len(prefix):]) + 1 if last_id else 1
+            if serial > cls.MAX_SERIAL:
+                raise ValueError(f'Serial exhausted for prefix {prefix}')
+            try:
+                with transaction.atomic():
+                    return cls.objects.create(
+                        id=f'{prefix}{serial:05d}',
+                        document_type=document_type,
+                        user=user,
+                    )
+            except IntegrityError:
+                continue
+        raise IntegrityError(f'Could not allocate a serial for prefix {prefix}')
+
+
+class DocumentHeader(models.Model):
+    DOCUMENT_TYPE = ''
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not getattr(self, 'dokumen_id', None):
+            raise ValidationError({'dokumen': 'Dokumen wajib diisi.'})
+        if self.dokumen.document_type != self.DOCUMENT_TYPE:
+            raise ValidationError({'dokumen': f'Dokumen harus bertipe {self.DOCUMENT_TYPE}.'})
+        super().save(*args, **kwargs)
+        ReferenceDocument.objects.filter(pk=self.dokumen_id).update(update_terakhir=timezone.now())
+
+
+class OutboundOrder(DocumentHeader):
+    tanggal = models.DateField()
+    customer_lokasi = models.ForeignKey(LokasiCustomer, on_delete=models.PROTECT)
+    jenis_alamat = models.CharField(max_length=12, choices=JenisAlamat.choices)
+    min_qty_ditunggu = models.BooleanField(default=False)
+
+    class Meta:
+        abstract = True
+
+
+def _validate_order_link(order_id, order):
+    if not order_id:
+        raise ValidationError({'order': 'Order wajib diisi.'})
+    if order.document_type not in ORDER_DOCUMENT_TYPES:
+        raise ValidationError({'order': 'Order harus bertipe SO, TO, KO, atau OO.'})
+
+
+class PurchaseOrder(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.PURCHASE_ORDER
+
+    dokumen = document_pk('purchase_order')
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='purchase_orders')
+    tanggal = models.DateField(default=timezone.localdate)
+    dpp = money_field()
+    ppn = money_field()
+    batal = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = 'purchase order'
+        verbose_name_plural = 'purchase orders'
+
+    def __str__(self):
+        return self.pk
+
+    @property
+    def received(self):
+        try:
+            self.penerimaan
+        except PenerimaanBarang.DoesNotExist:
+            return False
+        return True
+
+
+class PurchaseOrderDetail(models.Model):
+    purchase_order = models.ForeignKey(
+        PurchaseOrder,
+        on_delete=models.CASCADE,
+        related_name='details',
+    )
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='purchase_order_lines')
+    qty = models.IntegerField()
+    dpp = money_field()
+    ppn = money_field()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['purchase_order', 'barang'],
+                name='purchase_order_detail_barang_unique',
+            ),
+            positive_qty('qty', 'purchase_order_detail_qty_positive'),
+        ]
+
+    def __str__(self):
+        return f'{self.purchase_order_id} {self.barang_id}'
+
+
+class PenerimaanBarang(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.PENERIMAAN_BARANG
+
+    dokumen = document_pk('penerimaan_barang')
+    purchase_order = models.OneToOneField(
+        PurchaseOrder,
+        on_delete=models.PROTECT,
+        related_name='penerimaan',
+    )
+    dpp_final = money_field()
+    ppn_final = money_field()
+
+    class Meta:
+        verbose_name = 'penerimaan barang'
+        verbose_name_plural = 'penerimaan barang'
+
+    def __str__(self):
+        return self.pk
+
+
+class PenerimaanBarangDetail(models.Model):
+    penerimaan = models.ForeignKey(
+        PenerimaanBarang,
+        on_delete=models.CASCADE,
+        related_name='details',
+    )
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='penerimaan_lines')
+    qty = models.IntegerField()
+    dpp = money_field()
+    ppn = money_field()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['penerimaan', 'barang'],
+                name='penerimaan_barang_detail_barang_unique',
+            ),
+            positive_qty('qty', 'penerimaan_barang_detail_qty_positive'),
+        ]
+
+    def __str__(self):
+        return f'{self.penerimaan_id} {self.barang_id}'
+
+
+class PenerimaanBarangEdit(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.PENERIMAAN_BARANG_EDIT
+
+    dokumen = document_pk('penerimaan_barang_edit')
+    purchase_order = models.ForeignKey(
+        PurchaseOrder,
+        on_delete=models.PROTECT,
+        related_name='edits',
+    )
+    tanggal_edit = models.DateField(default=timezone.localdate)
+    keterangan = models.CharField(max_length=20, choices=CorrectionReason.choices)
+
+    class Meta:
+        verbose_name = 'penerimaan barang edit'
+        verbose_name_plural = 'penerimaan barang edits'
+
+    def __str__(self):
+        return self.pk
+
+
+class PenerimaanBarangEditDetail(models.Model):
+    edit = models.ForeignKey(
+        PenerimaanBarangEdit,
+        on_delete=models.CASCADE,
+        related_name='details',
+    )
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='penerimaan_edit_lines')
+    qty_delta = models.IntegerField()
+    dpp_terbaru = money_field()
+    ppn_terbaru = money_field()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['edit', 'barang'],
+                name='penerimaan_barang_edit_detail_barang_unique',
+            ),
+            nonzero_qty('qty_delta', 'penerimaan_barang_edit_detail_qty_delta_nonzero'),
+        ]
+
+    def __str__(self):
+        return f'{self.edit_id} {self.barang_id}'
+
+
+class SalesOrder(OutboundOrder):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.SALES_ORDER
+
+    dokumen = document_pk('sales_order')
+
+    class Meta:
+        verbose_name = 'sales order'
+        verbose_name_plural = 'sales orders'
+
+    def __str__(self):
+        return self.pk
+
+
+class SalesOrderDetail(models.Model):
+    sales_order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name='details')
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='sales_order_lines')
+    qty = models.IntegerField()
+    min_qty = models.IntegerField()
+    msrp = money_field()
+    diskon = percent_field()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['sales_order', 'barang'], name='sales_order_detail_barang_unique'),
+            nonnegative_qty('qty', 'sales_order_detail_qty_nonnegative'),
+            nonnegative_qty('min_qty', 'sales_order_detail_min_qty_nonnegative'),
+        ]
+
+    def __str__(self):
+        return f'{self.sales_order_id} {self.barang_id}'
+
+
+class KonsinyasiOrder(OutboundOrder):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.KONSINYASI_ORDER
+
+    dokumen = document_pk('konsinyasi_order')
+
+    class Meta:
+        verbose_name = 'konsinyasi order'
+        verbose_name_plural = 'konsinyasi orders'
+
+    def __str__(self):
+        return self.pk
+
+
+class KonsinyasiOrderDetail(models.Model):
+    konsinyasi_order = models.ForeignKey(
+        KonsinyasiOrder,
+        on_delete=models.CASCADE,
+        related_name='details',
+    )
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='konsinyasi_order_lines')
+    qty = models.IntegerField()
+    min_qty = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['konsinyasi_order', 'barang'],
+                name='konsinyasi_order_detail_barang_unique',
+            ),
+            nonnegative_qty('qty', 'konsinyasi_order_detail_qty_nonnegative'),
+            nonnegative_qty('min_qty', 'konsinyasi_order_detail_min_qty_nonnegative'),
+        ]
+
+    def __str__(self):
+        return f'{self.konsinyasi_order_id} {self.barang_id}'
+
+
+class TransferOrder(OutboundOrder):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.TRANSFER_ORDER
+
+    dokumen = document_pk('transfer_order')
+
+    class Meta:
+        verbose_name = 'transfer order'
+        verbose_name_plural = 'transfer orders'
+
+    def __str__(self):
+        return self.pk
+
+
+class TransferOrderDetail(models.Model):
+    transfer_order = models.ForeignKey(
+        TransferOrder,
+        on_delete=models.CASCADE,
+        related_name='details',
+    )
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='transfer_order_lines')
+    qty = models.IntegerField()
+    min_qty = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['transfer_order', 'barang'],
+                name='transfer_order_detail_barang_unique',
+            ),
+            nonnegative_qty('qty', 'transfer_order_detail_qty_nonnegative'),
+            nonnegative_qty('min_qty', 'transfer_order_detail_min_qty_nonnegative'),
+        ]
+
+    def __str__(self):
+        return f'{self.transfer_order_id} {self.barang_id}'
+
+
+class OnlineOrder(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.ONLINE_ORDER
+
+    dokumen = document_pk('online_order')
+    tanggal = models.DateField()
+    online_store = models.ForeignKey(OnlineStore, on_delete=models.PROTECT, related_name='orders')
+
+    class Meta:
+        verbose_name = 'online order'
+        verbose_name_plural = 'online orders'
+
+    def __str__(self):
+        return self.pk
+
+
+class OnlineOrderDetail(models.Model):
+    online_order = models.ForeignKey(OnlineOrder, on_delete=models.CASCADE, related_name='details')
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='online_order_lines')
+    qty = models.IntegerField()
+    hrg_jual = money_field()
+    diskon_nominal = money_field()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['online_order', 'barang'], name='online_order_detail_barang_unique'),
+            nonnegative_qty('qty', 'online_order_detail_qty_nonnegative'),
+        ]
+
+    def __str__(self):
+        return f'{self.online_order_id} {self.barang_id}'
+
+
+class KonsinyasiPenjualan(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.KONSINYASI_PENJUALAN
+
+    dokumen = document_pk('konsinyasi_penjualan')
+    periode = models.DateField()
+    lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='konsinyasi_penjualan')
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(periode__day=1),
+                name='konsinyasi_penjualan_periode_first',
+            ),
+        ]
+        verbose_name = 'konsinyasi penjualan'
+        verbose_name_plural = 'konsinyasi penjualan'
+
+    def __str__(self):
+        return self.pk
+
+    def save(self, *args, **kwargs):
+        if self.periode is None or self.periode.day != 1:
+            raise ValidationError({'periode': 'Periode harus tanggal 1.'})
+        super().save(*args, **kwargs)
+
+
+class KonsinyasiPenjualanDetail(models.Model):
+    konsinyasi_penjualan = models.ForeignKey(
+        KonsinyasiPenjualan,
+        on_delete=models.CASCADE,
+        related_name='details',
+    )
+    barang = models.ForeignKey(
+        Barang,
+        on_delete=models.PROTECT,
+        related_name='konsinyasi_penjualan_lines',
+    )
+    qty = models.IntegerField()
+    hrg_jual = money_field()
+    diskon_persentase = percent_field()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['konsinyasi_penjualan', 'barang'],
+                name='konsinyasi_penjualan_detail_barang_unique',
+            ),
+            nonnegative_qty('qty', 'konsinyasi_penjualan_detail_qty_nonnegative'),
+        ]
+
+    def __str__(self):
+        return f'{self.konsinyasi_penjualan_id} {self.barang_id}'
+
+
+class WorkOrder(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.WORK_ORDER
+
+    dokumen = document_pk('work_order')
+    order = models.ForeignKey(
+        ReferenceDocument,
+        on_delete=models.PROTECT,
+        related_name='work_orders',
+    )
+    tanggal = models.DateField()
+
+    class Meta:
+        verbose_name = 'work order'
+        verbose_name_plural = 'work orders'
+
+    def __str__(self):
+        return self.pk
+
+    def save(self, *args, **kwargs):
+        _validate_order_link(self.order_id, self.order if self.order_id else None)
+        super().save(*args, **kwargs)
+
+
+class WorkOrderDetail(models.Model):
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='details')
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='work_order_lines')
+    qty_diminta = models.IntegerField()
+    qty_ketemu = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['work_order', 'barang'], name='work_order_detail_barang_unique'),
+            nonnegative_qty('qty_diminta', 'work_order_detail_qty_diminta_nonnegative'),
+            nonnegative_qty('qty_ketemu', 'work_order_detail_qty_ketemu_nonnegative'),
+        ]
+
+    def __str__(self):
+        return f'{self.work_order_id} {self.barang_id}'
+
+
+class DeliveryEdit(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.DELIVERY_EDIT
+
+    dokumen = document_pk('delivery_edit')
+    order = models.ForeignKey(
+        ReferenceDocument,
+        on_delete=models.PROTECT,
+        related_name='delivery_edits',
+    )
+    tanggal = models.DateField()
+    alasan = models.CharField(max_length=20, choices=CorrectionReason.choices)
+
+    class Meta:
+        verbose_name = 'delivery edit'
+        verbose_name_plural = 'delivery edits'
+
+    def __str__(self):
+        return self.pk
+
+    def save(self, *args, **kwargs):
+        _validate_order_link(self.order_id, self.order if self.order_id else None)
+        super().save(*args, **kwargs)
+
+
+class DeliveryEditDetail(models.Model):
+    delivery_edit = models.ForeignKey(DeliveryEdit, on_delete=models.CASCADE, related_name='details')
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='delivery_edit_lines')
+    qty_asli = models.IntegerField()
+    qty_selisih = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['delivery_edit', 'barang'],
+                name='delivery_edit_detail_barang_unique',
+            ),
+            nonnegative_qty('qty_asli', 'delivery_edit_detail_qty_asli_nonnegative'),
+        ]
+
+    def __str__(self):
+        return f'{self.delivery_edit_id} {self.barang_id}'
+
+    @property
+    def qty_final(self):
+        return self.qty_asli + self.qty_selisih
+
+
+class Stock(models.Model):
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='stock_rows')
+    lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='stock_rows')
+    qty = models.IntegerField(default=0)
+    update_terakhir = models.DateField(default=timezone.localdate)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['barang', 'lokasi'], name='stock_barang_lokasi_unique'),
+            nonnegative_qty('qty', 'stock_qty_nonnegative'),
+        ]
+        verbose_name = 'stock'
+        verbose_name_plural = 'stock'
+
+    def __str__(self):
+        return f'{self.barang_id} @ {self.lokasi_id}'
+
+
+class StockReservasi(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.STOCK_RESERVASI
+
+    dokumen = document_pk('stock_reservasi')
+    work_order_detail = models.ForeignKey(
+        WorkOrderDetail,
+        on_delete=models.PROTECT,
+        related_name='claims',
+    )
+    lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='claims')
+    qty = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['work_order_detail', 'lokasi'],
+                name='stock_reservasi_line_lokasi_unique',
+            ),
+            positive_qty('qty', 'stock_reservasi_qty_positive'),
+        ]
+        verbose_name = 'stock reservasi'
+        verbose_name_plural = 'stock reservasi'
+
+    def __str__(self):
+        return self.pk
+
+    @property
+    def qty_sisa(self):
+        batal = self.batal.aggregate(total=Sum('qty'))['total'] or 0
+        packed = self.packing.aggregate(total=Sum('qty'))['total'] or 0
+        return self.qty - batal - packed
+
+
+class BatalReservasi(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.BATAL_RESERVASI
+
+    dokumen = document_pk('batal_reservasi')
+    stock_reservasi = models.ForeignKey(
+        StockReservasi,
+        on_delete=models.PROTECT,
+        related_name='batal',
+    )
+    qty = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            positive_qty('qty', 'batal_reservasi_qty_positive'),
+        ]
+        verbose_name = 'batal reservasi'
+        verbose_name_plural = 'batal reservasi'
+
+    def __str__(self):
+        return self.pk
+
+
+class ReservasiPacking(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.RESERVASI_PACKING
+
+    dokumen = document_pk('reservasi_packing')
+    stock_reservasi = models.ForeignKey(
+        StockReservasi,
+        on_delete=models.PROTECT,
+        related_name='packing',
+    )
+    lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='packing')
+    qty = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            nonnegative_qty('qty', 'reservasi_packing_qty_nonnegative'),
+        ]
+        verbose_name = 'reservasi packing'
+        verbose_name_plural = 'reservasi packing'
+
+    def __str__(self):
+        return self.pk
+
+
+class BarangPindah(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.BARANG_PINDAH
+
+    dokumen = document_pk('barang_pindah')
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='pindah')
+    dari = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='pindah_out')
+    ke = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='pindah_in')
+    qty = models.IntegerField()
+
+    class Meta:
+        constraints = [
+            positive_qty('qty', 'barang_pindah_qty_positive'),
+            ends_differ('barang_pindah_ends_differ'),
+        ]
+        verbose_name = 'barang pindah'
+        verbose_name_plural = 'barang pindah'
+
+    def __str__(self):
+        return self.pk
+
+    def save(self, *args, **kwargs):
+        if self.dari_id and self.dari_id == self.ke_id:
+            raise ValidationError({'ke': 'Lokasi awal dan tujuan harus berbeda.'})
+        super().save(*args, **kwargs)
+
+
+class StockOpname(models.Model):
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='opname')
+    lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='opname')
+    tanggal = models.DateField(default=timezone.localdate)
+    qty_komputer = models.IntegerField()
+    qty_fisik = models.IntegerField()
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='stock_opname',
+    )
+    keterangan = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            nonnegative_qty('qty_komputer', 'stock_opname_qty_komputer_nonnegative'),
+            nonnegative_qty('qty_fisik', 'stock_opname_qty_fisik_nonnegative'),
+        ]
+        verbose_name = 'stock opname'
+        verbose_name_plural = 'stock opname'
+
+    def __str__(self):
+        return f'{self.barang_id} @ {self.lokasi_id} {self.tanggal}'
+
+    @property
+    def selisih(self):
+        return self.qty_fisik - self.qty_komputer
+
+
+class StockLog(models.Model):
+    tanggal = models.DateTimeField(db_index=True)
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='stock_logs')
+    dari = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='logs_out')
+    ke = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='logs_in')
+    reference_doc = models.ForeignKey(
+        ReferenceDocument,
+        on_delete=models.PROTECT,
+        related_name='stock_logs',
+    )
+    qty = models.IntegerField()
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='stock_logs',
+    )
+
+    class Meta:
+        constraints = [
+            nonzero_qty('qty', 'stock_log_qty_nonzero'),
+            ends_differ('stock_log_ends_differ'),
+        ]
+        verbose_name = 'stock log'
+        verbose_name_plural = 'stock logs'
+
+    def __str__(self):
+        return f'{self.barang_id} {self.dari_id}->{self.ke_id} {self.qty}'
+
+    def save(self, *args, **kwargs):
+        if self.dari_id and self.dari_id == self.ke_id:
+            raise ValidationError({'ke': 'Lokasi awal dan tujuan harus berbeda.'})
+        if self.qty == 0:
+            raise ValidationError({'qty': 'Qty tidak boleh nol.'})
+        if not self.reference_doc_id:
+            raise ValidationError({'reference_doc': 'Dokumen wajib diisi.'})
+        if self.qty < 0 and self.reference_doc.document_type not in EDIT_DOCUMENT_TYPES:
+            raise ValidationError({'qty': 'Qty negatif hanya untuk dokumen PE atau DE.'})
+        super().save(*args, **kwargs)

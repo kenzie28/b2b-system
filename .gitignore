@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.sqlite3
+db.sqlite3
+.env
+.venv/
+venv/
+*.egg-info/
+.idea/
+.vscode/
+node_modules/
+scripts/.cache/
+dist/
+staticfiles/

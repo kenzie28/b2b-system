@@ -1,0 +1,251 @@
+from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
+from django.test import TestCase
+from django.utils import timezone
+
+from core.models import (
+    BatalReservasi,
+    Barang,
+    DeliveryEdit,
+    DeliveryEditDetail,
+    KonsinyasiPenjualan,
+    LokasiStock,
+    PenerimaanBarang,
+    PurchaseOrder,
+    PurchaseOrderDetail,
+    ReferenceDocument,
+    ReservasiPacking,
+    StockLog,
+    StockOpname,
+    StockReservasi,
+    Supplier,
+    WorkOrder,
+    WorkOrderDetail,
+)
+
+
+class DomainConstraintTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='domain-user')
+        self.supplier = Supplier.objects.create(id='SUP1', nama='Sumber')
+        self.barang = Barang.objects.create(
+            id='0000001',
+            nama='Kertas',
+            supplier_default=self.supplier,
+        )
+        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='GUDANG')
+        self.other = LokasiStock.objects.create(id='GDG02', nama='Gudang 2', tipe='GUDANG')
+
+    def test_reference_document_identity_and_timestamp(self):
+        doc = ReferenceDocument.buat('SO', self.user)
+        self.assertEqual(doc.document_type, 'SO')
+        self.assertEqual(doc.id[3:5], 'SO')
+        self.assertEqual(int(doc.id[11:18]), self.user.pk)
+
+        original = doc.dibuat
+        doc.dibuat = original + timedelta(days=3)
+        doc.save()
+        doc.refresh_from_db()
+        self.assertEqual(doc.dibuat, original)
+
+        doc.document_type = 'PO'
+        with self.assertRaises(ValidationError):
+            doc.save()
+
+        mismatched = ReferenceDocument(
+            id=f'A80SO{timezone.localdate():%y%m%d}{self.user.pk:07d}00099',
+            document_type='PO',
+            user=self.user,
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ReferenceDocument.objects.bulk_create([mismatched])
+
+    def test_header_type_and_update_terakhir(self):
+        doc = ReferenceDocument.buat('PO', self.user)
+        past = timezone.now() - timedelta(days=2)
+        ReferenceDocument.objects.filter(pk=doc.pk).update(update_terakhir=past, dibuat=past)
+        PurchaseOrder.objects.create(dokumen=doc, supplier=self.supplier)
+        doc.refresh_from_db()
+        self.assertGreater(doc.update_terakhir, past)
+        self.assertEqual(doc.dibuat, past)
+
+        wrong = ReferenceDocument.buat('SO', self.user)
+        with self.assertRaises(ValidationError):
+            PurchaseOrder.objects.create(dokumen=wrong, supplier=self.supplier)
+
+    def test_lokasi_gudang_rules(self):
+        toko = LokasiStock.objects.create(id='TOK01', nama='Toko', tipe='TOKO')
+        with self.assertRaises(ValidationError):
+            LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang=toko)
+        with self.assertRaises(ValidationError):
+            LokasiStock.objects.create(id='BAD01', nama='Bad', tipe='GUDANG', gudang=self.gudang)
+        LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang=self.gudang)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LokasiStock.objects.bulk_create([
+                    LokasiStock(id='RAK02', nama='Rak', tipe='RAK'),
+                ])
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LokasiStock.objects.bulk_create([
+                    LokasiStock(id='BAD02', nama='Bad', tipe='TOKO', gudang=self.gudang),
+                ])
+
+    def test_barang_arrival_order_and_positive_qty(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Barang.objects.bulk_create([
+                    Barang(
+                        id='0000002',
+                        nama='Salah',
+                        supplier_default=self.supplier,
+                        tanggal_pertama_datang=date(2026, 2, 2),
+                        tanggal_terakhir_datang=date(2026, 1, 1),
+                    ),
+                ])
+        order = ReferenceDocument.buat('PO', self.user)
+        purchase = PurchaseOrder.objects.create(dokumen=order, supplier=self.supplier)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                PurchaseOrderDetail.objects.create(
+                    purchase_order=purchase,
+                    barang=self.barang,
+                    qty=0,
+                )
+
+    def test_computed_properties_and_claim_protect(self):
+        order = ReferenceDocument.buat('SO', self.user)
+        work = WorkOrder.objects.create(
+            dokumen=ReferenceDocument.buat('WO', self.user),
+            order=order,
+            tanggal=timezone.localdate(),
+        )
+        line = WorkOrderDetail.objects.create(
+            work_order=work,
+            barang=self.barang,
+            qty_diminta=5,
+            qty_ketemu=0,
+        )
+        claim = StockReservasi.objects.create(
+            dokumen=ReferenceDocument.buat('SR', self.user),
+            work_order_detail=line,
+            lokasi=self.gudang,
+            qty=5,
+        )
+        self.assertEqual(claim.qty_sisa, 5)
+        BatalReservasi.objects.create(
+            dokumen=ReferenceDocument.buat('BR', self.user),
+            stock_reservasi=claim,
+            qty=2,
+        )
+        packing = LokasiStock.objects.create(id='DLV02', nama='Pack', tipe='DELIVERY')
+        ReservasiPacking.objects.create(
+            dokumen=ReferenceDocument.buat('RP', self.user),
+            stock_reservasi=claim,
+            lokasi=packing,
+            qty=1,
+        )
+        claim.refresh_from_db()
+        self.assertEqual(claim.qty_sisa, 2)
+        with self.assertRaises(ProtectedError):
+            line.delete()
+
+        purchase_doc = ReferenceDocument.buat('PO', self.user)
+        purchase = PurchaseOrder.objects.create(dokumen=purchase_doc, supplier=self.supplier)
+        self.assertFalse(purchase.received)
+        PenerimaanBarang.objects.create(
+            dokumen=ReferenceDocument.buat('PB', self.user),
+            purchase_order=purchase,
+        )
+        purchase.refresh_from_db()
+        self.assertTrue(purchase.received)
+
+        edit = DeliveryEdit.objects.create(
+            dokumen=ReferenceDocument.buat('DE', self.user),
+            order=order,
+            tanggal=timezone.localdate(),
+            alasan='SALAH_KIRIM',
+        )
+        detail = DeliveryEditDetail.objects.create(
+            delivery_edit=edit,
+            barang=self.barang,
+            qty_asli=4,
+            qty_selisih=-1,
+        )
+        self.assertEqual(detail.qty_final, 3)
+        opname = StockOpname.objects.create(
+            barang=self.barang,
+            lokasi=self.gudang,
+            qty_komputer=8,
+            qty_fisik=5,
+            user=self.user,
+        )
+        self.assertEqual(opname.selisih, -3)
+
+        with self.assertRaises(ValidationError):
+            WorkOrder.objects.create(
+                dokumen=ReferenceDocument.buat('WO', self.user),
+                order=purchase_doc,
+                tanggal=timezone.localdate(),
+            )
+        with self.assertRaises(ValidationError):
+            KonsinyasiPenjualan.objects.create(
+                dokumen=ReferenceDocument.buat('KP', self.user),
+                periode=date(2026, 1, 2),
+                lokasi=self.gudang,
+            )
+
+    def test_stock_log_sign(self):
+        purchase = ReferenceDocument.buat('PO', self.user)
+        with self.assertRaises(ValidationError):
+            StockLog.objects.create(
+                tanggal=timezone.now(),
+                barang=self.barang,
+                dari=self.gudang,
+                ke=self.other,
+                reference_doc=purchase,
+                qty=-1,
+                user=self.user,
+            )
+        edit = ReferenceDocument.buat('PE', self.user)
+        StockLog.objects.create(
+            tanggal=timezone.now(),
+            barang=self.barang,
+            dari=self.gudang,
+            ke=self.other,
+            reference_doc=edit,
+            qty=-1,
+            user=self.user,
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                StockLog.objects.bulk_create([
+                    StockLog(
+                        tanggal=timezone.now(),
+                        barang=self.barang,
+                        dari=self.gudang,
+                        ke=self.other,
+                        reference_doc=purchase,
+                        qty=0,
+                        user=self.user,
+                    ),
+                ])
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                StockLog.objects.bulk_create([
+                    StockLog(
+                        tanggal=timezone.now(),
+                        barang=self.barang,
+                        dari=self.gudang,
+                        ke=self.gudang,
+                        reference_doc=purchase,
+                        qty=1,
+                        user=self.user,
+                    ),
+                ])
