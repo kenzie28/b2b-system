@@ -8,6 +8,7 @@ from core.models import (
     LokasiCustomer,
     LokasiStock,
     OnlineStore,
+    Stock,
     Supplier,
     SupplierPIC,
 )
@@ -129,7 +130,16 @@ LOKASI = (
     {'id': 'RAK01', 'nama': 'Rak A1', 'tipe': 'RAK', 'gudang': 'GDG01'},
     {'id': 'RAK02', 'nama': 'Rak B2', 'tipe': 'RAK', 'gudang': 'GDG02'},
     {'id': 'KNS01', 'nama': 'Konsinyasi Senja', 'tipe': 'KONSINYASI'},
-    {'id': 'DLV01', 'nama': 'Delivery Utama', 'tipe': 'DELIVERY'},
+    {'id': 'DLV01', 'nama': 'Dalam pengiriman', 'tipe': 'DELIVERY'},
+    {'id': 'HIL01', 'nama': 'Barang hilang', 'tipe': 'GUDANG'},
+    {'id': 'OUT01', 'nama': 'Sudah diserahkan', 'tipe': 'DELIVERY'},
+    {'id': 'PCK01', 'nama': 'Area packing', 'tipe': 'DELIVERY'},
+)
+
+SAMPLE_STOCK = (
+    ('0001001', 'GDG01', 20),
+    ('0001001', 'RAK01', 5),
+    ('0001002', 'GDG02', 8),
 )
 
 STORES = (
@@ -142,6 +152,11 @@ class Command(BaseCommand):
     help = 'Insert sample supplier, customer, barang, stock lokasi, and online store rows.'
 
     def add_arguments(self, parser):
+        parser.add_argument(
+            '--stock',
+            action='store_true',
+            help='Also set sample Stock rows for the sample barang (written directly, no stock log).',
+        )
         parser.add_argument(
             '--reset',
             action='store_true',
@@ -162,6 +177,8 @@ class Command(BaseCommand):
             self.ensure_simple(SPECS['lokasi_stock'], raw)
         for raw in STORES:
             self.ensure_simple(SPECS['online_store'], raw)
+        if options.get('stock'):
+            self.ensure_stock()
         self.stdout.write(self.style.SUCCESS('Test data is ready.'))
 
     def ensure_supplier(self, raw):
@@ -226,6 +243,14 @@ class Command(BaseCommand):
             },
         )
 
+    def ensure_stock(self):
+        for barang_id, lokasi_id, qty in SAMPLE_STOCK:
+            row, created = Stock.objects.get_or_create(
+                barang_id=barang_id, lokasi_id=lokasi_id, defaults={'qty': qty}
+            )
+            label = 'created' if created else 'kept'
+            self.stdout.write(f'{label} stock {barang_id} @ {lokasi_id} = {row.qty}')
+
     def ensure_simple(self, spec, raw):
         pk = raw['id'].upper() if spec.columns[0].kind == 'alnum_id' else raw['id']
         if spec.model.objects.filter(pk=pk).exists():
@@ -256,9 +281,11 @@ class Command(BaseCommand):
     def reset(self):
         Customer.objects.filter(pk__in=[row['id'] for row in CUSTOMERS]).update(default_pic=None)
         Supplier.objects.filter(pk__in=[row['id'] for row in SUPPLIERS]).update(default_pic=None)
+        sample_barang = [row['id'] for row in BARANG]
         steps = (
+            ('stock', Stock.objects.filter(barang_id__in=sample_barang)),
             ('barang', Barang.objects.filter(pk__in=[row['id'] for row in BARANG])),
-            ('stock lokasi', LokasiStock.objects.filter(pk__in=('RAK01', 'RAK02', 'TOK01', 'KNS01', 'DLV01'))),
+            ('stock lokasi', LokasiStock.objects.filter(pk__in=('RAK01', 'RAK02', 'TOK01', 'KNS01', 'DLV01', 'HIL01', 'OUT01', 'PCK01'))),
             ('stock lokasi', LokasiStock.objects.filter(pk__in=('GDG01', 'GDG02'))),
             ('lokasi customer', LokasiCustomer.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer PIC', CustomerPIC.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),

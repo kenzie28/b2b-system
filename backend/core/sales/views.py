@@ -1,0 +1,386 @@
+from django.db.models import Q
+from django.http import HttpResponse
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.response import Response
+
+from core.models import KonsinyasiPenjualan, PendingMasterFile, ReferenceDocument
+from core.registration.parsing import decode_csv, field_error
+from core.registration.views import MAX_UPLOAD_BYTES, MasterPagination, master_api
+
+from . import csv_import, fulfillment, konsinyasi, orders, reserve
+from .state import STATES
+from .stock import PostError, computer_stock
+
+
+def _csv_response(filename, text):
+    response = HttpResponse(text, content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+def _error(exc):
+    return Response(exc.body(), status=exc.status)
+
+
+def _data(request):
+    return request.data if isinstance(request.data, dict) else {}
+
+
+# Orders ------------------------------------------------------------------------------
+
+def _order_summary(kind, order, stock_cache):
+    lines = orders.details_of(kind, order)
+    missing = [line.barang_id for line in lines if line.barang_id not in stock_cache]
+    if missing:
+        stock_cache.update(computer_stock(missing))
+    state, work_order = reserve.order_overview(kind, order, lines, stock_cache)
+    data = orders.serialize_header(kind, order)
+    wo_lines = {}
+    if work_order is not None:
+        wo_lines = {d.barang_id: d for d in work_order.details.all()}
+
+    def line_json(line):
+        item = {**orders.serialize_line(kind, line), 'computer_stock': stock_cache.get(line.barang_id, 0)}
+        if work_order is not None:
+            detail = wo_lines.get(line.barang_id)
+            item['qty_work_order'] = detail.qty_diminta if detail else 0
+            item['qty_ketemu'] = detail.qty_ketemu if detail else 0
+            item['selisih'] = item['qty_work_order'] - line.qty
+        return item
+
+    data.update({
+        'state': state,
+        'work_order': work_order.pk if work_order else None,
+        'lines': [line_json(line) for line in lines],
+    })
+    return data
+
+
+@master_api(['GET', 'POST'])
+def order_collection(request):
+    if request.method == 'POST':
+        data = _data(request)
+        kind = orders.KINDS.get(str(data.get('type') or '').upper())
+        if kind is None:
+            return Response({'detail': 'Tipe order harus SO, KO, TO, atau OO.'}, status=400)
+        try:
+            order = orders.create_order(kind, data.get('header'), data.get('lines'), request.user)
+        except PostError as exc:
+            return _error(exc)
+        return Response(_order_summary(kind, order, {}), status=status.HTTP_201_CREATED)
+
+    qs = ReferenceDocument.objects.filter(document_type__in=('SO', 'KO', 'TO', 'OO'))
+    code = (request.query_params.get('type') or '').upper()
+    if code in orders.KINDS:
+        qs = qs.filter(document_type=code)
+    query = (request.query_params.get('q') or '').strip()
+    if query:
+        qs = qs.filter(
+            Q(pk__icontains=query)
+            | Q(sales_order__customer_lokasi__customer__nama__icontains=query)
+            | Q(konsinyasi_order__customer_lokasi__customer__nama__icontains=query)
+            | Q(transfer_order__customer_lokasi__customer__nama__icontains=query)
+            | Q(online_order__online_store__name__icontains=query)
+        )
+    wanted_state = (request.query_params.get('state') or '').upper()
+    stock_cache = {}
+    if wanted_state in STATES:
+        # State is derived, so filter in Python.
+        items = []
+        for doc_id in qs.order_by('-dibuat').values_list('pk', flat=True):
+            kind, order = orders.load_order(doc_id)
+            summary = _order_summary(kind, order, stock_cache)
+            if summary['state'] == wanted_state:
+                items.append(summary)
+        paginator = MasterPagination()
+        page = paginator.paginate_queryset(items, request)
+        return paginator.get_paginated_response(page)
+    paginator = MasterPagination()
+    page = paginator.paginate_queryset(list(qs.order_by('-dibuat').values_list('pk', flat=True)), request)
+    items = []
+    for doc_id in page:
+        kind, order = orders.load_order(doc_id)
+        items.append(_order_summary(kind, order, stock_cache))
+    return paginator.get_paginated_response(items)
+
+
+@master_api(['GET', 'PUT', 'DELETE'])
+def order_detail(request, pk):
+    kind, order = orders.load_order(pk)
+    if order is None:
+        return Response({'detail': 'Order tidak ditemukan.'}, status=404)
+    try:
+        if request.method == 'PUT':
+            data = _data(request)
+            order = orders.update_order(pk, data.get('header'), data.get('lines'))
+        elif request.method == 'DELETE':
+            orders.delete_order(pk)
+            return Response({'detail': 'Order dihapus.'})
+    except PostError as exc:
+        return _error(exc)
+    kind, order = orders.load_order(pk)
+    return Response(_order_summary(kind, order, {}))
+
+
+@master_api(['PATCH'])
+def order_alamat(request, pk):
+    try:
+        orders.update_jenis_alamat(pk, str(_data(request).get('jenis_alamat') or ''))
+    except PostError as exc:
+        return _error(exc)
+    kind, order = orders.load_order(pk)
+    return Response(_order_summary(kind, order, {}))
+
+
+@master_api(['POST'])
+def stock_check_preview(request, pk):
+    try:
+        return Response(reserve.preview_stock_check(pk, _data(request).get('promised')))
+    except PostError as exc:
+        return _error(exc)
+
+
+@master_api(['POST'])
+def stock_check_post(request, pk):
+    data = _data(request)
+    try:
+        plan, result = reserve.post_stock_check(pk, request.user, data.get('promised'), data.get('expected_stock'))
+    except PostError as exc:
+        return _error(exc)
+    return Response({'plan': plan, **result}, status=status.HTTP_201_CREATED)
+
+
+# Order CSV ----------------------------------------------------------------------------
+
+def _file_kind(request):
+    code = (request.query_params.get('type') or '').upper()
+    return code if code in orders.KINDS else None
+
+
+@master_api(['GET'])
+def order_template(request):
+    code = _file_kind(request)
+    if code is None:
+        return Response({'detail': 'Tipe order harus SO, KO, TO, atau OO.'}, status=400)
+    return _csv_response(f'order-{code}.csv', csv_import.template_csv(csv_import.order_file_spec(code)))
+
+
+def _read_upload(request):
+    upload = request.FILES.get('file')
+    if upload is None:
+        return None, Response({'detail': 'File wajib diisi.', 'errors': [field_error('File wajib diisi.', field='file')]}, status=400)
+    raw = upload.read()
+    if len(raw) > MAX_UPLOAD_BYTES:
+        return None, Response({'detail': 'File terlalu besar.', 'errors': [field_error('File terlalu besar.')]}, status=400)
+    text, errors = decode_csv(raw)
+    if errors:
+        return None, Response({'detail': errors[0]['message'], 'errors': errors}, status=400)
+    return text, None
+
+
+def _store(user, key, text):
+    PendingMasterFile.objects.update_or_create(
+        user=user, model_key=key, defaults={'body': text, 'created_at': timezone.now()}
+    )
+
+
+def _pending(user, key):
+    return PendingMasterFile.objects.filter(user=user, model_key=key).first()
+
+
+@master_api(['POST', 'DELETE'])
+def order_import(request):
+    code = _file_kind(request)
+    if code is None:
+        return Response({'detail': 'Tipe order harus SO, KO, TO, atau OO.'}, status=400)
+    key = csv_import.order_file_spec(code).key
+    if request.method == 'DELETE':
+        PendingMasterFile.objects.filter(user=request.user, model_key=key).delete()
+        return Response({'detail': 'File dibatalkan.'})
+    text, failure = _read_upload(request)
+    if failure:
+        return failure
+    _store(request.user, key, text)
+    preview, _ = csv_import.inspect_orders(code, text)
+    return Response(preview)
+
+
+@master_api(['POST'])
+def order_import_confirm(request):
+    code = _file_kind(request)
+    if code is None:
+        return Response({'detail': 'Tipe order harus SO, KO, TO, atau OO.'}, status=400)
+    pending = _pending(request.user, csv_import.order_file_spec(code).key)
+    if pending is None:
+        return Response({'detail': 'File unggahan tidak ditemukan.'}, status=404)
+    created, failure = csv_import.confirm_orders(code, pending.body, request.user)
+    if failure:
+        return Response(failure, status=400)
+    pending.delete()
+    return Response({'created': created}, status=status.HTTP_201_CREATED)
+
+
+@master_api(['POST'])
+def grid_csv(request):
+    grid = str(request.query_params.get('grid') or '')
+    text, failure = _read_upload(request)
+    if failure:
+        return failure
+    try:
+        return Response(csv_import.grid_rows(grid, text))
+    except PostError as exc:
+        return _error(exc)
+
+
+# Work orders ---------------------------------------------------------------------
+
+def _wo_call(func, *args, created=False, **kwargs):
+    try:
+        result = func(*args, **kwargs)
+    except PostError as exc:
+        return _error(exc)
+    return Response(result, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+@master_api(['GET'])
+def work_order_detail(request, pk):
+    return _wo_call(fulfillment.work_order_detail, pk)
+
+
+@master_api(['POST'])
+def cancel_preview(request, pk):
+    return _wo_call(fulfillment.preview_cancel, pk, _data(request).get('entries'))
+
+
+@master_api(['POST'])
+def cancel_post(request, pk):
+    return _wo_call(fulfillment.post_cancel, pk, request.user, _data(request).get('entries'), created=True)
+
+
+@master_api(['POST'])
+def checkout_preview(request, pk):
+    data = _data(request)
+    return _wo_call(fulfillment.preview_checkout, pk, data.get('lokasi'), data.get('entries'))
+
+
+@master_api(['POST'])
+def checkout_post(request, pk):
+    data = _data(request)
+    return _wo_call(fulfillment.post_checkout, pk, request.user, data.get('lokasi'), data.get('entries'), created=True)
+
+
+@master_api(['GET'])
+def print_view(request, pk):
+    return _wo_call(fulfillment.print_data, pk)
+
+
+@master_api(['GET', 'POST'])
+def load_view(request, pk):
+    if request.method == 'GET':
+        return _wo_call(fulfillment.preview_load, pk)
+    return _wo_call(fulfillment.post_load, pk, request.user, created=True)
+
+
+@master_api(['POST'])
+def agreement_preview(request, pk):
+    data = _data(request)
+    return _wo_call(fulfillment.preview_agreement, pk, data.get('entries'), data.get('alasan'), data.get('tanggal'))
+
+
+@master_api(['POST'])
+def agreement_post(request, pk):
+    data = _data(request)
+    return _wo_call(
+        fulfillment.post_agreement, pk, request.user, data.get('entries'), data.get('alasan'), data.get('tanggal'),
+        created=True,
+    )
+
+
+@master_api(['GET'])
+def faktur_view(request, pk):
+    try:
+        result = fulfillment.faktur_csv(pk)
+    except PostError as exc:
+        return _error(exc)
+    if result is None:
+        return Response({'detail': 'Tidak ada file faktur untuk work order ini.'}, status=404)
+    return _csv_response(*result)
+
+
+# Konsinyasi penjualan ---------------------------------------------------------------
+
+@master_api(['GET', 'POST'])
+def kp_collection(request):
+    if request.method == 'POST':
+        data = _data(request)
+        try:
+            doc_id = konsinyasi.create_from_form(data.get('header'), data.get('lines'), request.user)
+        except PostError as exc:
+            return _error(exc)
+        return Response(konsinyasi.serialize(konsinyasi.load(doc_id), detail=True), status=201)
+    qs = KonsinyasiPenjualan.objects.select_related('dokumen__user', 'lokasi', 'lokasi__customer_lokasi')
+    lokasi = (request.query_params.get('lokasi') or '').strip().upper()
+    if lokasi:
+        qs = qs.filter(lokasi_id=lokasi)
+    paginator = MasterPagination()
+    page = paginator.paginate_queryset(qs.order_by('-periode', '-pk'), request)
+    return paginator.get_paginated_response([konsinyasi.serialize(item) for item in page])
+
+
+@master_api(['POST'])
+def kp_preview(request):
+    data = _data(request)
+    group, errors = konsinyasi.validate_form(data.get('header'), data.get('lines'))
+    return Response({
+        'lines': konsinyasi.preview_lines(group),
+        'errors': errors,
+        'can_post': not errors,
+    })
+
+
+@master_api(['GET'])
+def kp_detail(request, pk):
+    try:
+        return Response(konsinyasi.serialize(konsinyasi.load(pk), detail=True))
+    except PostError as exc:
+        return _error(exc)
+
+
+@master_api(['GET'])
+def kp_download(request, pk):
+    try:
+        return _csv_response(*konsinyasi.download_csv(pk))
+    except PostError as exc:
+        return _error(exc)
+
+
+@master_api(['GET'])
+def kp_template(request):
+    return _csv_response('konsinyasi-penjualan.csv', csv_import.template_csv(csv_import.KP_SPEC))
+
+
+@master_api(['POST', 'DELETE'])
+def kp_import(request):
+    key = csv_import.KP_SPEC.key
+    if request.method == 'DELETE':
+        PendingMasterFile.objects.filter(user=request.user, model_key=key).delete()
+        return Response({'detail': 'File dibatalkan.'})
+    text, failure = _read_upload(request)
+    if failure:
+        return failure
+    _store(request.user, key, text)
+    preview, _ = csv_import.inspect_konsinyasi(text)
+    return Response(preview)
+
+
+@master_api(['POST'])
+def kp_import_confirm(request):
+    pending = _pending(request.user, csv_import.KP_SPEC.key)
+    if pending is None:
+        return Response({'detail': 'File unggahan tidak ditemukan.'}, status=404)
+    created, failure = csv_import.confirm_konsinyasi(pending.body, request.user)
+    if failure:
+        return Response(failure, status=400)
+    pending.delete()
+    return Response({'created': created}, status=status.HTTP_201_CREATED)

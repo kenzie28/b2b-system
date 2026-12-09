@@ -476,12 +476,18 @@ The same order with `min_qty_ditunggu` on and computer stock 3 is below `min_qty
 
 
 
-## Discrepancies with the current code
+## Decisions taken while building (2026-12)
 
-The screens and the outbound models are not built. The code still matches the gaps in [document-flow.md](document-flow.md):
+These override the text above where they differ.
 
-- `ReferenceDocument` allows `PO`, `PB`, and `PE` only, and has no `update_terakhir`.
-- The code model is `StockLokasi`, and its id is 3 characters. `HIL01`, `DLV01`, and `OUT01` are not seeded. It has no `gudang` field and no `RAK` tipe. `StockReservasi`, `BatalReservasi`, `ReservasiPacking`, and `BarangPindah` are absent.
-- `SalesOrder`, `KonsinyasiOrder`, `TransferOrder`, `OnlineOrder`, `KonsinyasiPenjualan`, `WorkOrder`, `DeliveryEdit`, and their detail models are absent.
-- `StockLog` has no `reference_doc` foreign key, and `qty` must be positive.
+- The order keeps its lines as entered. The stock check does not rewrite the order line `qty` and does not delete Remove lines. The work order carries the promised qty as `qty_diminta`, and a Remove line is left out of the work order. The order screen shows the ordered qty, the work-order qty, and the selisih. The waiting retry follows the same rule.
+- The stock check does not create purchase orders for now. A short line shows the shortfall as Short. A Hold writes nothing; the order is Waiting until the retry reserves it. Setting `SALES_CREATE_PURCHASE_ORDERS=1` turns the purchase-order step back on.
+- Receiving and putaway are not built yet. Today the waiting retry runs after a cancel of a claim. It is in `core/sales/reserve.py` (`waiting_candidates` before the increase, `run_waiting_retry` after) for a receiving post to call later.
+- When one increase could release several waiting orders, computer stock is read again for each order, so the oldest order (by `tanggal`, then id) takes stock first.
+- A konsinyasi order is refused at save, at the stock check, and at agreement when its lokasi does not have exactly one active konsinyasi stock lokasi.
+- Short units at agreement go back to the gudang they were picked from, not to the packing lokasi. A pick from a rak returns to that rak's gudang row; a pick from the gudang row returns there. The return log is on the delivery edit with `dari` that gudang, `ke` `DLV01`, and a negative qty. The units are sellable again, so the agreement post runs the waiting retry.
+- The faktur and the konsinyasi-sale file can be downloaded again later. They are rebuilt from the saved rows.
 
+## Code
+
+The backend is `backend/core/sales/` under `/api/sales/`. The screens are `admin-frontend/src/sales/`. `seed_test_data --stock` registers `HIL01`, `OUT01`, `PCK01` and writes sample stock rows for local testing.

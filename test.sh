@@ -12,8 +12,8 @@
 # MySQL and does not see these rows.
 #
 # --reset deletes only the sample ids (SUP1, SUP2, OFF1, CUST01, CUST02,
-# 0001001-0001003, GDG01, GDG02, RAK01, RAK02, TOK01, KNS01, DLV01, 01, 02)
-# and their PIC and lokasi rows.
+# 0001001-0001003, GDG01, GDG02, RAK01, RAK02, TOK01, KNS01, DLV01, HIL01,
+# OUT01, PCK01, 01, 02), their PIC and lokasi rows, and the sample barang stock rows.
 
 set -euo pipefail
 
