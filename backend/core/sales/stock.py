@@ -27,7 +27,11 @@ from core.models import (
 HIL01 = 'HIL01'
 DLV01 = 'DLV01'
 OUT01 = 'OUT01'
-SPECIAL_LOKASI = frozenset({HIL01, DLV01, OUT01})
+# Damaged stock waiting for a decision (docs/gudang-flow.md). Registered like HIL01.
+RSK01 = 'RSK01'
+SPECIAL_LOKASI = frozenset({HIL01, DLV01, OUT01, RSK01})
+# Gudang-tipe holding bins that are never sold from.
+NOT_SELLABLE = frozenset({HIL01, RSK01})
 
 
 class PostError(Exception):
@@ -106,12 +110,12 @@ def open_sisa_by_row(barang_ids):
 def sellable_walk():
     """Lokasi ids a reserve can take, in the reserve walk order.
 
-    Active gudang other than HIL01 in id order. Inside each, its active rak in
+    Active gudang other than HIL01 and RSK01 in id order. Inside each, its active rak in
     id order, then the gudang's own row.
     """
     gudang_ids = list(
         LokasiStock.objects.filter(tipe=LokasiStock.Tipe.GUDANG, aktif=True)
-        .exclude(pk=HIL01)
+        .exclude(pk__in=NOT_SELLABLE)
         .order_by('pk')
         .values_list('pk', flat=True)
     )

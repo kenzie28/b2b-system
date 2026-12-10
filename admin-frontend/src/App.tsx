@@ -10,13 +10,20 @@ import LoginPage from './pages/LoginPage.tsx'
 import PurchaseDetailPage from './purchasing/PurchaseDetailPage.tsx'
 import PurchaseFormPage from './purchasing/PurchaseFormPage.tsx'
 import PurchaseListPage from './purchasing/PurchaseListPage.tsx'
-import PutawayPage from './purchasing/PutawayPage.tsx'
 import { KonsinyasiDetailPage, KonsinyasiFormPage, KonsinyasiListPage } from './sales/KonsinyasiPages.tsx'
 import OrderDetailPage from './sales/OrderDetailPage.tsx'
 import OrderFormPage from './sales/OrderFormPage.tsx'
 import OrderListPage from './sales/OrderListPage.tsx'
 import PrintPage from './sales/PrintPage.tsx'
 import WorkOrderPage from './sales/WorkOrderPage.tsx'
+import BarcodeGandaPage from './gudang/BarcodeGandaPage.tsx'
+import BelumDiRakPage from './gudang/BelumDiRakPage.tsx'
+import CetakBarcodePage from './gudang/CetakBarcodePage.tsx'
+import LabelPrintPage from './gudang/LabelPrintPage.tsx'
+import PindahPage from './gudang/PindahPage.tsx'
+import StockLokasiPage from './gudang/StockLokasiPage.tsx'
+import OpnameGate from './opname/OpnameGate.tsx'
+import TugasOpnamePage from './opname/TugasOpnamePage.tsx'
 
 const MASTER_PATHS = ['suppliers', 'customers', 'barang', 'lokasi-stock', 'online-stores']
 
@@ -30,6 +37,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <PrintPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/barcode-label/:id"
+        element={
+          <ProtectedRoute>
+            <LabelPrintPage />
           </ProtectedRoute>
         }
       />
@@ -50,7 +65,22 @@ export default function App() {
         <Route path="/purchase-orders/new" element={<PurchaseFormPage />} />
         <Route path="/purchase-orders/:id/edit" element={<PurchaseFormPage />} />
         <Route path="/purchase-orders/:id" element={<PurchaseDetailPage />} />
-        <Route path="/putaway" element={<PutawayPage />} />
+        <Route path="/putaway" element={<Navigate to="/pindah-barang" replace />} />
+        <Route path="/pindah-barang" element={<PindahPage />} />
+        <Route path="/belum-di-rak" element={<BelumDiRakPage />} />
+        <Route path="/stock-per-lokasi" element={<StockLokasiPage />} />
+        <Route path="/cetak-barcode" element={<CetakBarcodePage />} />
+        <Route path="/cetak-barcode/:id" element={<CetakBarcodePage />} />
+        <Route path="/barcode-ganda" element={<BarcodeGandaPage />} />
+        <Route
+          path="/opname/tugas"
+          element={
+            <OpnameGate>
+              <TugasOpnamePage />
+            </OpnameGate>
+          }
+        />
+        <Route path="/opname" element={<Navigate to="/opname/tugas" replace />} />
         <Route path="/konsinyasi-penjualan" element={<KonsinyasiListPage />} />
         <Route path="/konsinyasi-penjualan/new" element={<KonsinyasiFormPage />} />
         <Route path="/konsinyasi-penjualan/:id" element={<KonsinyasiDetailPage />} />

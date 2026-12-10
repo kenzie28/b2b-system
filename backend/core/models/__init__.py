@@ -37,6 +37,7 @@ from .documents import (
     WorkOrder,
     WorkOrderDetail,
 )
+from .gudang import BarcodeHistori, Kunci, OpnameAkses, TugasOpname
 from .imports import PendingMasterFile
 from .masters import (
     Barang,
@@ -53,6 +54,7 @@ from .masters import (
 __all__ = [
     'BatalReservasi',
     'Barang',
+    'BarcodeHistori',
     'BarangPindah',
     'BarangSupplier',
     'CorrectionReason',
@@ -61,6 +63,7 @@ __all__ = [
     'DeliveryEdit',
     'DeliveryEditDetail',
     'JenisAlamat',
+    'Kunci',
     'KonsinyasiOrder',
     'KonsinyasiOrderDetail',
     'KonsinyasiPenjualan',
@@ -70,6 +73,7 @@ __all__ = [
     'OnlineOrder',
     'OnlineOrderDetail',
     'OnlineStore',
+    'OpnameAkses',
     'PIC',
     'Partner',
     'PenerimaanBarang',
@@ -91,6 +95,7 @@ __all__ = [
     'SupplierPIC',
     'TransferOrder',
     'TransferOrderDetail',
+    'TugasOpname',
     'UpperCaseCharField',
     'WorkOrder',
     'WorkOrderDetail',

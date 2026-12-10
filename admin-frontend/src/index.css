@@ -353,3 +353,56 @@ body {
     display: none !important;
   }
 }
+
+/* Belum di rak: stock on the gudang floor for more than 24 hours. */
+.row-merah > td {
+  background: #fff1f0 !important;
+}
+
+.label-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.label-item {
+  width: 60mm;
+  padding: 2mm;
+  border: 1px dashed #bbb;
+  text-align: center;
+  font-size: 10px;
+  break-inside: avoid;
+}
+
+.label-item svg {
+  max-width: 100%;
+  height: auto;
+}
+
+@media print {
+  .label-item {
+    border: none;
+  }
+}
+
+.app-nav-heading {
+  margin: 12px 0 4px;
+  padding: 0 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
+.app-nav-badge {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #ff4d4f;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}

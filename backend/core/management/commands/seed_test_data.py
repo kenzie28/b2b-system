@@ -132,6 +132,7 @@ LOKASI = (
     {'id': 'KNS01', 'nama': 'Konsinyasi Senja', 'tipe': 'KONSINYASI'},
     {'id': 'DLV01', 'nama': 'Dalam pengiriman', 'tipe': 'DELIVERY'},
     {'id': 'HIL01', 'nama': 'Barang hilang', 'tipe': 'GUDANG'},
+    {'id': 'RSK01', 'nama': 'Barang rusak', 'tipe': 'GUDANG'},
     {'id': 'OUT01', 'nama': 'Sudah diserahkan', 'tipe': 'DELIVERY'},
     {'id': 'PCK01', 'nama': 'Area packing', 'tipe': 'DELIVERY'},
 )
@@ -285,7 +286,7 @@ class Command(BaseCommand):
         steps = (
             ('stock', Stock.objects.filter(barang_id__in=sample_barang)),
             ('barang', Barang.objects.filter(pk__in=[row['id'] for row in BARANG])),
-            ('stock lokasi', LokasiStock.objects.filter(pk__in=('RAK01', 'RAK02', 'TOK01', 'KNS01', 'DLV01', 'HIL01', 'OUT01', 'PCK01'))),
+            ('stock lokasi', LokasiStock.objects.filter(pk__in=('RAK01', 'RAK02', 'TOK01', 'KNS01', 'DLV01', 'HIL01', 'RSK01', 'OUT01', 'PCK01'))),
             ('stock lokasi', LokasiStock.objects.filter(pk__in=('GDG01', 'GDG02'))),
             ('lokasi customer', LokasiCustomer.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer PIC', CustomerPIC.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),

@@ -113,7 +113,7 @@ Example: `A80PO251207000123400001`.
 | Field                     | Notes                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `id`                      | Primary key. `CharField`, exactly 7 digits. Not auto-increment.                         |
-| `barcode`                 | Unique. Blank allowed.                                                                  |
+| `barcode`                 | Indexed, not unique. Blank allowed. Cetak Barcode never creates a duplicate ([gudang-flow.md](gudang-flow.md)). |
 | `nama`                    |                                                                                         |
 | `satuan`                  | Default `PCS`.                                                                          |
 | `tanggal_didaftar`        | Date. Defaults to today.                                                                |
@@ -169,6 +169,7 @@ When `tipe` is `RAK`, `gudang` is set and that lokasi's `tipe` is `GUDANG`. When
 | `lokasi`          | FK `LokasiStock`    |
 | `qty`             | Integer, default 0. |
 | `update_terakhir` | Date.               |
+| `masuk_sejak`     | Datetime, null allowed. Set when qty goes from 0 to above 0, cleared at 0. See [gudang-flow.md](gudang-flow.md). |
 
 
 Unique on `(barang, lokasi)`. The gudang's row is the quantity at that gudang. A rak's row is the quantity on that shelf. Toko, konsinyasi, delivery, and the holding bins are their own lokasi.
@@ -233,7 +234,7 @@ When the missing qty is above 0, the same save writes one `BatalReservasi`. `sto
 
 ### BarangPindah
 
-One move of one barang from one stock row to another. The row is a reference document of type `BP`. `dari` is the initial stock row. `ke` is the final stock row. A putaway writes it so the `StockLog` for that move has a `reference_doc`.
+One move of one barang from one stock row to another. The row is a reference document of type `BP`. `dari` is the initial stock row. `ke` is the final stock row. A putaway, and every move on Pindah barang ([gudang-flow.md](gudang-flow.md)), writes it so the `StockLog` for that move has a `reference_doc`.
 
 
 | Field     | Notes                                                   |
@@ -261,6 +262,7 @@ Not a `ReferenceDocument`.
 | `qty_fisik`    | Integer. Counted quantity.            |
 | `user`         | FK user, null allowed.                |
 | `keterangan`   | Text, blank allowed.                  |
+| `tugas`        | FK `TugasOpname`, null allowed.       |
 
 
 `selisih` is `qty_fisik - qty_komputer`, computed, not stored. The count is that lokasi. The opname written by a `ReservasiPacking` sets `Stock.qty` on that lokasi to its `qty_fisik`. A count entered on its own does not change `Stock.qty`.
@@ -282,6 +284,10 @@ Not a `ReferenceDocument`.
 `dari` and `ke` differ. Every log has a `reference_doc`. A putaway log's `reference_doc` is a `BarangPindah`: `dari` is that gudang and `ke` is the rak. The log's `barang`, ends, and `qty` match that `BarangPindah`.
 
 Applying a log changes the stock row `(barang, dari)` by the opposite of `qty`, and the stock row `(barang, ke)` by `qty`. A missing row is created when the change increases it.
+
+### Warehouse admin
+
+`BarcodeHistori`, `TugasOpname`, `OpnameAkses`, and `Kunci` support the in-warehouse screens. None is a `ReferenceDocument`. Fields are in [gudang-flow.md](gudang-flow.md#models).
 
 ### Supplier
 

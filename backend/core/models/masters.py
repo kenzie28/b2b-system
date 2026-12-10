@@ -120,7 +120,8 @@ class BarangSupplier(models.Model):
 
 class Barang(models.Model):
     id = models.CharField(primary_key=True, max_length=7, validators=[numeric_id(7)])
-    barcode = models.CharField(max_length=50, unique=True, null=True, blank=True)
+    # Not unique: a legacy import may bring clashing codes. Cetak Barcode never creates one.
+    barcode = models.CharField(max_length=50, null=True, blank=True, db_index=True)
     nama = models.CharField(max_length=200)
     satuan = models.CharField(max_length=10, default='PCS')
     tanggal_didaftar = models.DateField(default=timezone.localdate)

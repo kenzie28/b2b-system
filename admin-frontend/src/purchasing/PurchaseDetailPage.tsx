@@ -270,7 +270,17 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
     if (!text) {
       return
     }
-    const line = (po.lines ?? []).find((item) => item.barcode === text || item.barang === text)
+    const byId = (po.lines ?? []).find((item) => item.barang === text)
+    const byBarcode = (po.lines ?? []).filter((item) => item.barcode === text)
+    if (!byId && byBarcode.length > 1) {
+      // A shared barcode (see Barcode ganda): never guess which line was scanned.
+      setErrors([{
+        row: null, field: null, child: null, index: null,
+        message: `Barcode ${text} belongs to ${byBarcode.map((item) => item.barang).join(', ')}. Type the barang id instead.`,
+      }])
+      return
+    }
+    const line = byId ?? byBarcode[0]
     if (!line) {
       setErrors([{ row: null, field: null, child: null, index: null, message: `Barcode ${text} is not on this purchase order.` }])
       return
