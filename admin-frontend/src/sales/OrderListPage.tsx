@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, App as AntApp, Button, Checkbox, Input, Pagination, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App as AntApp, Button, Checkbox, Input, Pagination, Segmented, Space, Table, Tag, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
@@ -9,14 +9,13 @@ import { ORDER_TYPES, STATE_COLORS, STATE_LABELS, errorsOf, listOrders } from '.
 import type { Order, OrderType } from './api.ts'
 
 const ALL_TYPES = ORDER_TYPES.map((item) => item.code as string)
-const ALL_STATES = Object.keys(STATE_LABELS)
 
 /** All orders, or one type's orders when `fixedType` is set (the per-type pages under Penjualan). */
 export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) {
   const { message } = AntApp.useApp()
   const [page, setPage] = useState(1)
   const [types, setTypes] = useState<string[]>(fixedType ? [fixedType] : ALL_TYPES)
-  const [states, setStates] = useState<string[]>(ALL_STATES)
+  const [state, setState] = useState('ALL')
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [rows, setRows] = useState<Order[]>([])
@@ -28,7 +27,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
 
   useEffect(() => {
     let cancelled = false
-    if (types.length === 0 || states.length === 0) {
+    if (types.length === 0) {
       setRows([])
       setTotal(0)
       setErrors([])
@@ -39,7 +38,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
       page,
       // Everything checked means no filter.
       type: !fixedType && types.length === ALL_TYPES.length ? undefined : types.join(','),
-      state: states.length === ALL_STATES.length ? undefined : states.join(','),
+      state: state === 'ALL' ? undefined : state,
       q: query,
     })
       .then((data) => {
@@ -54,7 +53,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
     return () => {
       cancelled = true
     }
-  }, [page, types, states, query, tick])
+  }, [page, types, state, query, tick])
 
   return (
     <div className="page-card">
@@ -83,14 +82,16 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
           </div>
         )}
         <div>
-          <Typography.Text strong style={{ marginRight: 12 }}>State</Typography.Text>
-          <Checkbox.Group
-            value={states}
-            options={Object.entries(STATE_LABELS).map(([value, label]) => ({ value, label }))}
+          <Segmented
+            value={state}
             onChange={(value) => {
-              setStates(value as string[])
+              setState(String(value))
               setPage(1)
             }}
+            options={[
+              ...Object.entries(STATE_LABELS).map(([value, label]) => ({ value, label })),
+              { value: 'ALL', label: 'All' },
+            ]}
           />
         </div>
       </div>
