@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:10
 description: Supplier (4-char id) and SupplierPIC; default_pic must belong to the supplier
 ---
@@ -21,7 +21,7 @@ A vendor that purchase orders go to. Code: `Supplier`, `SupplierPIC`.
 - id `UpperCaseCharField` 4, `alnum_id(4)`; Partner fields (nama, npwp, alamat, termin_hari, aktif …). `backend/core/models/masters.py:10`, `backend/core/models/base.py:47`
 - default_pic FK nullable + ownership check in `save()`. `backend/core/models/masters.py:12`, `backend/core/models/masters.py:25`
 - `SupplierPIC` FK supplier PROTECT, `related_name='pics'`. `backend/core/models/masters.py:34`
-- Registry specs `supplier`, `supplier_pic`. `backend/core/registration/registry.py:99`
+- Registry specs `supplier`, `supplier_pic`. `backend/core/registration/registry.py:100`
 
 ## Connected to
 

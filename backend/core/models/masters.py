@@ -177,13 +177,11 @@ class LokasiStock(models.Model):
 
     There is one gudang. Its floor is the LANTAI row settings.GUDANG_ID (stock that has no
     rak yet); its shelves are RAK rows. Rusak and lost stock is not a lokasi: see
-    BarangRusak and BarangLost.
+    BarangRusak and BarangLost. A konsinyasi store is not a lokasi either: see KonsinyasiLokasi.
     """
 
     class Tipe(models.TextChoices):
         RAK = 'RAK', 'Rak'
-        TOKO = 'TOKO', 'Toko'
-        KONSINYASI = 'KONSINYASI', 'Konsinyasi'
         DELIVERY = 'DELIVERY', 'Delivery'
         LANTAI = 'LANTAI', 'Lantai'
         PACKING = 'PACKING', 'Packing'
@@ -191,19 +189,37 @@ class LokasiStock(models.Model):
     id = UpperCaseCharField(primary_key=True, max_length=5, validators=[alnum_id(5)])
     nama = models.CharField(max_length=100)
     tipe = models.CharField(max_length=10, choices=Tipe.choices, default=Tipe.RAK)
-    customer_lokasi = models.ForeignKey(
-        LokasiCustomer,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name='stock_lokasi',
-    )
     aktif = models.BooleanField(default=True)
 
     class Meta:
         ordering = ['id']
         verbose_name = 'lokasi stock'
         verbose_name_plural = 'lokasi stock'
+
+    def __str__(self):
+        return f'{self.pk} - {self.nama}'
+
+
+class KonsinyasiLokasi(models.Model):
+    """A consignment store. Map: map/objects/masters/konsinyasi-lokasi.md.
+
+    Not a LokasiStock: its stock is KonsinyasiStock, kept apart from the gudang's Stock.
+    A KO goes to the one active KonsinyasiLokasi of its lokasi customer.
+    """
+
+    id = UpperCaseCharField(primary_key=True, max_length=5, validators=[alnum_id(5)])
+    nama = models.CharField(max_length=100)
+    customer_lokasi = models.ForeignKey(
+        LokasiCustomer,
+        on_delete=models.PROTECT,
+        related_name='konsinyasi_lokasi',
+    )
+    aktif = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'konsinyasi lokasi'
+        verbose_name_plural = 'konsinyasi lokasi'
 
     def __str__(self):
         return f'{self.pk} - {self.nama}'

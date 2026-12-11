@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:766
 description: Append-only log: one row per stock move, dari → ke, referencing a document
 ---
@@ -19,8 +19,8 @@ Each row says "qty of barang went from dari to ke because of this document, by t
 ## Shape
 
 - tanggal (indexed), barang, dari, ke, reference_doc, qty ≠ 0, user; dari ≠ ke. `backend/core/models/documents.py:766`
-- Negative only for PE / DE. `backend/core/models/documents.py:801`
-- Writer: `post_log`. `backend/core/sales/stock.py:223`
+- Negative only for PE / DE. `backend/core/models/documents.py:904`
+- Writer: `post_log`. `backend/core/sales/stock.py:221`
 - Read for WO state. `backend/core/sales/state.py:29`, `backend/core/sales/state.py:33`
 
 ## Connected to
@@ -28,7 +28,7 @@ Each row says "qty of barang went from dari to ke because of this document, by t
 - **owns:** none
 - **owned-by:** [reference-document](../documents/reference-document.md)
 - **joins:** [stock](stock.md), [barang](../masters/barang.md), [lokasi-stock](../masters/lokasi-stock.md)
-- **looks-like-but-is-not:** [barang-pindah](barang-pindah.md); a BP is one kind of document a log can reference
+- **looks-like-but-is-not:** [barang-pindah](barang-pindah.md); a BP is one kind of document a log can reference; KonsinyasiStockLog ([konsinyasi-lokasi](../masters/konsinyasi-lokasi.md)), the log of consignment-store stock
 
 ## If you change this
 

@@ -152,7 +152,7 @@ def build_plan(kind, order, lines, promised=None, walk=None):
     if kind.customer and not order.customer_lokasi.customer.aktif:
         blocked_reason = 'Customer tidak aktif.'
     elif kind.code == 'KO' and konsinyasi_lokasi_for(order.customer_lokasi_id) is None:
-        blocked_reason = 'Lokasi customer harus memiliki tepat satu stock lokasi KONSINYASI yang aktif.'
+        blocked_reason = 'Lokasi customer harus memiliki tepat satu konsinyasi lokasi yang aktif.'
     elif outcome is None:
         blocked_reason = 'Semua baris akan dihapus. Ubah order terlebih dahulu.'
     elif outcome == HOLD and not purchases:

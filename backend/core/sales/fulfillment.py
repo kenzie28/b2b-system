@@ -43,7 +43,9 @@ from .stock import (
     PostError,
     claims_with_sisa,
     konsinyasi_lokasi_for,
+    konsinyasi_qty,
     lock_barang,
+    post_konsinyasi,
     post_log,
     require_lokasi,
     round_money,
@@ -447,13 +449,49 @@ def post_load(wo_id, user):
 # Agreement ------------------------------------------------------------------------
 
 def _destination(kind, order):
+    """(OUT01, the KO's KonsinyasiLokasi or None). Every delivered order leaves the gudang to OUT01."""
+    konsinyasi = None
     if kind.code == 'KO':
-        lokasi = konsinyasi_lokasi_for(order.customer_lokasi_id)
-        if lokasi is None:
-            raise PostError('Lokasi customer harus memiliki tepat satu stock lokasi KONSINYASI yang aktif.')
-        return lokasi.pk
+        konsinyasi = konsinyasi_lokasi_for(order.customer_lokasi_id)
+        if konsinyasi is None:
+            raise PostError('Lokasi customer harus memiliki tepat satu konsinyasi lokasi yang aktif.')
     require_lokasi(OUT01, LokasiStock.Tipe.DELIVERY)
-    return OUT01
+    return OUT01, konsinyasi
+
+
+def _post_moves(moves, *, konsinyasi, reference, user, when, keterangan):
+    """Apply planned moves. A move's ``konsinyasi`` qty (signed) also changes the KO's KonsinyasiStock."""
+    for move in moves:
+        if move['kind'] == RUSAK:
+            write_off(
+                BarangRusak,
+                barang_id=move['barang'],
+                lokasi_id=move['dari'],
+                qty=move['qty'],
+                user=user,
+                sumber=reference,
+                keterangan=keterangan,
+                when=when,
+            )
+        else:
+            post_log(
+                barang_id=move['barang'],
+                dari_id=move['dari'],
+                ke_id=move['ke'],
+                qty=move['qty'],
+                reference_doc=reference,
+                user=user,
+                when=when,
+            )
+        if move.get('konsinyasi'):
+            post_konsinyasi(
+                barang_id=move['barang'],
+                lokasi_id=konsinyasi.pk,
+                qty=move['konsinyasi'],
+                reference_doc=reference,
+                user=user,
+                when=when,
+            )
 
 
 def _penalty_users(work_order):
@@ -545,8 +583,11 @@ def _agreement_plan(work_order, raw_entries, alasan, tanggal_text):
     return kind, order, loaded, rows, differs, tanggal, errors
 
 
-def _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan=None):
-    """Planned moves for the agreement: returns (or rusak), extras, and exits."""
+def _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan=None, konsinyasi=None):
+    """Planned moves for the agreement: returns (or rusak), extras, and exits.
+
+    For a KO (``konsinyasi`` given) what reaches the customer also lands in KonsinyasiStock.
+    """
     # Short units go back to the one gudang's lantai (settings.GUDANG_ID), also when
     # they were picked from a rak: putting them back on a rak is a Pindah barang.
     # With alasan Barang Rusak they leave the truck into a BarangRusak instead.
@@ -592,26 +633,41 @@ def _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan
                 ))
             else:
                 for lokasi_id, take in slices:
-                    moves.append({'kind': 'EXTRA', 'barang': line.barang_id, 'dari': lokasi_id, 'ke': destination, 'qty': take})
+                    moves.append(_arrive({
+                        'kind': 'EXTRA', 'barang': line.barang_id, 'dari': lokasi_id, 'ke': destination, 'qty': take,
+                    }, konsinyasi))
         if from_truck > 0:
-            moves.append({'kind': 'EXIT', 'barang': line.barang_id, 'dari': DLV01, 'ke': destination, 'qty': from_truck})
+            moves.append(_arrive({
+                'kind': 'EXIT', 'barang': line.barang_id, 'dari': DLV01, 'ke': destination, 'qty': from_truck,
+            }, konsinyasi))
     return moves, errors
+
+
+def _arrive(move, konsinyasi, qty=None):
+    """Mark a move whose units reach (qty > 0) or leave (qty < 0) the KO's konsinyasi store."""
+    if konsinyasi is not None:
+        move['konsinyasi'] = move['qty'] if qty is None else qty
+    return move
 
 
 def preview_agreement(wo_id, raw_entries, alasan=None, tanggal=None):
     work_order = load_work_order(wo_id)
     kind, order, loaded, rows, differs, tanggal_value, errors = _agreement_plan(work_order, raw_entries, alasan, tanggal)
     moves = []
+    konsinyasi = None
     try:
-        destination = _destination(kind, order)
+        destination, konsinyasi = _destination(kind, order)
     except PostError as exc:
         destination = None
         errors.append(field_error(exc.message))
     if destination:
-        moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, sellable_walk(), alasan)
+        moves, move_errors = _plan_moves(
+            work_order, kind, order, loaded, rows, destination, sellable_walk(), alasan, konsinyasi,
+        )
         errors.extend(move_errors)
     return {
         'rows': rows,
+        'konsinyasi': konsinyasi.pk if konsinyasi else None,
         'delivery_edit': differs,
         'tanggal': tanggal_value.isoformat() if tanggal_value else None,
         'moves': moves,
@@ -632,9 +688,9 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
         if DeliveryEdit.objects.filter(order_id=work_order.order_id).exists():
             raise PostError('Delivery edit untuk work order ini sudah ada.', status=409)
         require_lokasi(DLV01, LokasiStock.Tipe.DELIVERY)
-        destination = _destination(kind, order)
+        destination, konsinyasi = _destination(kind, order)
         walk = sellable_walk()
-        moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan)
+        moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan, konsinyasi)
         errors.extend(move_errors)
         if errors:
             raise PostError('Agreement tidak dapat disimpan.', errors=errors, payload={'rows': rows})
@@ -658,29 +714,10 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
                 for row in rows
             ])
             reference = de_doc
-        when = timezone.now()
-        for move in moves:
-            if move['kind'] == RUSAK:
-                write_off(
-                    BarangRusak,
-                    barang_id=move['barang'],
-                    lokasi_id=move['dari'],
-                    qty=move['qty'],
-                    user=user,
-                    sumber=reference,
-                    keterangan=f'Agreement {work_order.pk}',
-                    when=when,
-                )
-                continue
-            post_log(
-                barang_id=move['barang'],
-                dari_id=move['dari'],
-                ke_id=move['ke'],
-                qty=move['qty'],
-                reference_doc=reference,
-                user=user,
-                when=when,
-            )
+        _post_moves(
+            moves, konsinyasi=konsinyasi, reference=reference, user=user, when=timezone.now(),
+            keterangan=f'Agreement {work_order.pk}',
+        )
         retried = run_waiting_retry(candidates, user)
         return {
             'work_orders_created': retried,
@@ -766,8 +803,9 @@ def faktur_csv(wo_id):
 #
 # A closed order that reached the customer can be corrected any number of times.
 # Each DE starts from the current delivered qty (after every earlier DE).
-# Fewer units: they come back from the destination (OUT01, or the konsinyasi lokasi
-# for a KO) to the gudang floor for Salah Kirim, or into a Barang Rusak (BR) for Barang Rusak.
+# Fewer units: they come back from the destination (OUT01) to the gudang floor for Salah Kirim,
+# or into a Barang Rusak (BR) for Barang Rusak. For a KO they must still be in the
+# KonsinyasiStock of its store, which goes down too.
 # More units: taken from sellable stock along the reserve walk, as an agreement extra.
 
 
@@ -829,27 +867,32 @@ def _delivery_edit_plan(work_order, raw_entries, alasan, tanggal_text):
 
 
 def _delivery_edit_moves(kind, order, rows, alasan, walk):
-    destination = _destination(kind, order)
+    destination, konsinyasi = _destination(kind, order)
     # RUSAK is not a lokasi: the returned units become an open BarangRusak.
     back_to = settings.GUDANG_ID if alasan == CorrectionReason.SALAH_KIRIM else RUSAK
     moves, errors = [], []
     for row in rows:
         selisih = row['qty_selisih']
         if selisih < 0:
-            available = stock_qty(row['barang'], destination)
+            if konsinyasi is not None:
+                where, available = konsinyasi.pk, konsinyasi_qty(row['barang'], konsinyasi.pk)
+            else:
+                where, available = destination, stock_qty(row['barang'], destination)
             if available < -selisih:
                 errors.append(field_error(
-                    f"{row['barang']}: hanya {available} di {destination} yang bisa dikembalikan.", field='qty_final',
+                    f"{row['barang']}: hanya {available} di {where} yang bisa dikembalikan.", field='qty_final',
                 ))
                 continue
             if back_to == RUSAK:
                 # A BR on the DE takes the units off the destination.
-                moves.append({'kind': RUSAK, 'barang': row['barang'], 'dari': destination, 'ke': RUSAK, 'qty': -selisih})
+                moves.append(_arrive({
+                    'kind': RUSAK, 'barang': row['barang'], 'dari': destination, 'ke': RUSAK, 'qty': -selisih,
+                }, konsinyasi, selisih))
             else:
                 # Negative log on the DE: the destination loses the units, back_to gains them.
-                moves.append({
+                moves.append(_arrive({
                     'kind': 'RETURN', 'barang': row['barang'], 'dari': back_to, 'ke': destination, 'qty': selisih,
-                })
+                }, konsinyasi))
         elif selisih > 0:
             slices = take_slices(row['barang'], selisih, walk)
             if slices is None:
@@ -858,18 +901,23 @@ def _delivery_edit_moves(kind, order, rows, alasan, walk):
                 ))
                 continue
             for lokasi_id, take in slices:
-                moves.append({'kind': 'EXTRA', 'barang': row['barang'], 'dari': lokasi_id, 'ke': destination, 'qty': take})
-    return destination, back_to, moves, errors
+                moves.append(_arrive({
+                    'kind': 'EXTRA', 'barang': row['barang'], 'dari': lokasi_id, 'ke': destination, 'qty': take,
+                }, konsinyasi))
+    return destination, konsinyasi, back_to, moves, errors
 
 
 def preview_delivery_edit(wo_id, raw_entries, alasan=None, tanggal=None):
     work_order = load_work_order(wo_id)
     kind, order, rows, tanggal_value, errors = _delivery_edit_plan(work_order, raw_entries, alasan, tanggal)
-    destination, back_to, moves, move_errors = _delivery_edit_moves(kind, order, rows, alasan, sellable_walk())
+    destination, konsinyasi, back_to, moves, move_errors = _delivery_edit_moves(
+        kind, order, rows, alasan, sellable_walk(),
+    )
     errors = errors + move_errors
     return {
         'rows': rows,
         'destination': destination,
+        'konsinyasi': konsinyasi.pk if konsinyasi else None,
         'back_to': back_to,
         'moves': moves,
         'tanggal': tanggal_value.isoformat() if tanggal_value else None,
@@ -886,7 +934,7 @@ def post_delivery_edit(wo_id, user, raw_entries, alasan=None, tanggal=None):
         if alasan == CorrectionReason.SALAH_KIRIM:
             require_lokasi(settings.GUDANG_ID, LokasiStock.Tipe.LANTAI)
         walk = sellable_walk()
-        destination, back_to, moves, move_errors = _delivery_edit_moves(kind, order, rows, alasan, walk)
+        destination, konsinyasi, back_to, moves, move_errors = _delivery_edit_moves(kind, order, rows, alasan, walk)
         errors = errors + move_errors
         if errors:
             raise PostError('Delivery edit tidak dapat disimpan.', errors=errors)
@@ -904,29 +952,10 @@ def post_delivery_edit(wo_id, user, raw_entries, alasan=None, tanggal=None):
             for row in rows
             if row['qty_selisih']
         ])
-        when = timezone.now()
-        for move in moves:
-            if move['kind'] == RUSAK:
-                write_off(
-                    BarangRusak,
-                    barang_id=move['barang'],
-                    lokasi_id=move['dari'],
-                    qty=move['qty'],
-                    user=user,
-                    sumber=doc,
-                    keterangan=f'Delivery Edit {doc.pk}',
-                    when=when,
-                )
-                continue
-            post_log(
-                barang_id=move['barang'],
-                dari_id=move['dari'],
-                ke_id=move['ke'],
-                qty=move['qty'],
-                reference_doc=doc,
-                user=user,
-                when=when,
-            )
+        _post_moves(
+            moves, konsinyasi=konsinyasi, reference=doc, user=user, when=timezone.now(),
+            keterangan=f'Delivery Edit {doc.pk}',
+        )
         touch(work_order.pk)
         retried = run_waiting_retry(candidates, user)
         return {

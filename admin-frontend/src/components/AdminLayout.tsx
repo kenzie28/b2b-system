@@ -46,6 +46,7 @@ const NAV: NavItem[] = [
   { label: 'Customer', to: '/customers' },
   { label: 'Barang', to: '/barang' },
   { label: 'Stock Lokasi', to: '/lokasi-stock' },
+  { label: 'Konsinyasi Lokasi', to: '/konsinyasi-lokasi' },
   { label: 'Online Store', to: '/online-stores' },
   {
     label: 'Settings',

@@ -94,7 +94,7 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
               <Button onClick={() => setCsvPath(child.path)}>{child.label} Upload</Button>
             </span>
           ))}
-          {(master.path === 'customers' || master.path === 'lokasi-stock') && (
+          {(master.path === 'customers' || master.path === 'konsinyasi-lokasi') && (
             <Button
               onClick={() =>
                 void downloadCsv('/api/masters/customer-lokasi/reference/', 'customer-lokasi-reference.csv')

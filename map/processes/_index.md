@@ -2,8 +2,8 @@
 # Processes
 
 - [Cetak Barcode](cetak-barcode.md) - Give a barang a barcode no other barang has (typed or generated EAN-13), record it, print labels; Barcode ganda lists clashes (verified)
-- [Fulfillment: cancel, checkout, load, agreement, faktur](fulfillment.md) - WO: cancel claims (RB) -> checkout to a PACKING lokasi (RP; RB + opname + Barang Lost for shortages) -> load to DLV01 -> agreement to OUT01 / konsinyasi (DE if qty differs) -> faktur CSV (verified)
-- [Konsinyasi penjualan](konsinyasi-penjualan.md) - Monthly sales per KONSINYASI lokasi, from form or CSV -> one KP per (periode, lokasi) -> StockLog lokasi -> OUT01 (verified)
+- [Fulfillment: cancel, checkout, load, agreement, faktur](fulfillment.md) - WO: cancel claims (RB) -> checkout to a PACKING lokasi (RP; RB + opname + Barang Lost for shortages) -> load to DLV01 -> agreement to OUT01, plus KonsinyasiStock for a KO (DE if qty differs) -> faktur CSV (verified)
+- [Konsinyasi penjualan](konsinyasi-penjualan.md) - Monthly sales per KonsinyasiLokasi, from form or CSV -> one KP per (periode, lokasi) -> KonsinyasiStock down (verified)
 - [Master registration](master-registration.md) - Create/update masters: one record with children, several rows, or CSV upload -> preview -> confirm; all-or-nothing (verified)
 - [Order CSV intake](order-csv-intake.md) - New SO/KO/TO/OO only from CSV: upload -> stored -> preview grouped by grup -> confirm inserts every order or none (verified)
 - [Pembelian: PO, receive, correct](pembelian.md) - PO create/edit/cancel while OPEN -> one PB raises gudang stock and prices -> PEs correct it later (verified)

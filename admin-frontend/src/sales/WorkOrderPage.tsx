@@ -425,7 +425,7 @@ export default function WorkOrderPage() {
                 rowKey="__key"
                 pagination={false}
                 dataSource={agreement.moves.map((row, index) => ({ ...row, __key: String(index) }))}
-                columns={['kind', 'barang', 'dari', 'ke', 'qty'].map((name) => ({ title: titleCase(name), dataIndex: name }))}
+                columns={['kind', 'barang', 'dari', 'ke', 'qty', 'konsinyasi'].map((name) => ({ title: titleCase(name), dataIndex: name }))}
               />
               {agreement.delivery_edit && (
                 <Alert

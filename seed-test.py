@@ -8,7 +8,7 @@ Everything goes through the same service functions the API uses, so stock logs,
 work orders and states are real. Only the local SQLite database is touched.
 
 What you get (ids are printed at the end):
-- Masters: suppliers, customers with PICs and lokasi, barang, stock lokasi, online stores.
+- Masters: suppliers, customers with PICs and lokasi, barang, stock lokasi, konsinyasi lokasi KNS01, online stores.
 - Pembelian: a received PO, a received PO with a Penerimaan Edit, an open PO, a cancelled PO.
 - Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and on the lantai (GDG01),
   Barang Rusak marked and partly back on the rak, and Barang Lost from a short checkout.
@@ -101,7 +101,7 @@ class Seeder:
     # Masters -------------------------------------------------------------------------
 
     def masters(self):
-        from core.models import LokasiCustomer, LokasiStock
+        from core.models import LokasiCustomer
         from core.registration.registry import SPECS
         from core.registration.services import create_record
 
@@ -121,10 +121,9 @@ class Seeder:
             if errors:
                 raise SystemExit(f'barang {raw["id"]}: {errors}')
 
-        # Customer lokasi ids for the CSVs, and KNS01 as the konsinyasi lokasi of Blok B.
+        # Customer lokasi ids for the CSVs. The seed command made KNS01 the konsinyasi lokasi of Blok B.
         self.lokasi_a = LokasiCustomer.objects.get(customer_id='CUST01', nama_pic='Ani').pk
         self.lokasi_b = LokasiCustomer.objects.get(customer_id='CUST01', nama_pic='Dedi').pk
-        LokasiStock.objects.filter(pk='KNS01').update(customer_lokasi_id=self.lokasi_b)
         self.note('Customer lokasi (CSV ids)', f'{self.lokasi_a} = Toko Maju Blok A, {self.lokasi_b} = Blok B (konsinyasi KNS01)')
 
     # Pembelian -----------------------------------------------------------------------
@@ -378,7 +377,7 @@ class Seeder:
     def advance_other_types(self, orders):
         for (code, state), order_id in orders.items():
             wo = self.advance(order_id, state)
-            extra = ' (stock now at KNS01)' if (code, state) == ('KO', 'CLOSED') else ''
+            extra = ' (stock now in KonsinyasiStock of KNS01)' if (code, state) == ('KO', 'CLOSED') else ''
             self.note(f'{code} {self.LABELS[state]}{extra}', order_id + (f' (WO {wo})' if wo else ''))
 
     def konsinyasi_penjualan(self):

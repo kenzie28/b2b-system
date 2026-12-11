@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:43
 description: Customer (6-char id, limit_kredit) and CustomerPIC
 ---
@@ -21,7 +21,7 @@ Same Partner base and default_pic ownership check as [supplier](supplier.md). Or
 - id `UpperCaseCharField` 6, `alnum_id(6)`; `limit_kredit` money. `backend/core/models/masters.py:43`
 - default_pic ownership check in `save()`. `backend/core/models/masters.py:59`
 - `CustomerPIC` FK customer PROTECT. `backend/core/models/masters.py:68`
-- Registry specs `customer`, `customer_pic`, `customer_lokasi` (child). `backend/core/registration/registry.py:99`
+- Registry specs `customer`, `customer_pic`, `customer_lokasi` (child). `backend/core/registration/registry.py:100`
 
 ## Connected to
 

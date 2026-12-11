@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 194de78
-entity: backend/core/models/documents.py:624
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:626
 description: SR / RB / RP: claim stock at a lokasi for a WO line; cancel part of a claim; pack it to a packing area
 ---
 
@@ -18,12 +18,12 @@ A claim reserves qty on one row without moving it, so picking can happen later a
 
 ## Shape
 
-- SR: work_order_detail FK, lokasi FK, qty > 0, unique (line, lokasi); `qty_sisa`. `backend/core/models/documents.py:624`
-- BR: stock_reservasi FK, qty > 0. `backend/core/models/documents.py:657`
-- RP: stock_reservasi FK, lokasi FK (packing area), qty ≥ 0. `backend/core/models/documents.py:679`
+- SR: work_order_detail FK, lokasi FK, qty > 0, unique (line, lokasi); `qty_sisa`. `backend/core/models/documents.py:626`
+- BR: stock_reservasi FK, qty > 0. `backend/core/models/documents.py:659`
+- RP: stock_reservasi FK, lokasi FK (packing area), qty ≥ 0. `backend/core/models/documents.py:681`
 - SR written per walk slice. `backend/core/sales/reserve.py:208`
-- Open claims in SQL. `backend/core/sales/stock.py:85`, `backend/core/sales/stock.py:97`
-- Checkout and cancel. `backend/core/sales/fulfillment.py:296`, `backend/core/sales/fulfillment.py:196`
+- Open claims in SQL. `backend/core/sales/stock.py:89`, `backend/core/sales/stock.py:101`
+- Checkout and cancel. `backend/core/sales/fulfillment.py:298`, `backend/core/sales/fulfillment.py:198`
 
 ## Connected to
 

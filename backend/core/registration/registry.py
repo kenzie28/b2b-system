@@ -4,6 +4,7 @@ from core.models import (
     Barang,
     Customer,
     CustomerPIC,
+    KonsinyasiLokasi,
     LokasiCustomer,
     LokasiStock,
     OnlineStore,
@@ -212,17 +213,26 @@ SPECS = {
             _col('id', 'alnum_id', required=True, length=5, max_length=5, immutable=True),
             _col('nama', 'text', required=True, max_length=100),
             _col('tipe', 'choice', default='RAK', choices=tuple(LokasiStock.Tipe.values)),
-            _col(
-                'customer_lokasi',
-                'lokasi_customer',
-                model_field='customer_lokasi_id',
-                nullable=True,
-            ),
             _col('aktif', 'boolean', default='1'),
         ),
         search_fields=('id', 'nama'),
         filters=('aktif', 'tipe'),
         list_columns=('id', 'nama', 'tipe', 'aktif'),
+    ),
+    'konsinyasi_lokasi': Spec(
+        key='konsinyasi_lokasi',
+        label='Konsinyasi Lokasi',
+        path='konsinyasi-lokasi',
+        model=KonsinyasiLokasi,
+        columns=(
+            _col('id', 'alnum_id', required=True, length=5, max_length=5, immutable=True),
+            _col('nama', 'text', required=True, max_length=100),
+            _col('customer_lokasi', 'lokasi_customer', required=True, model_field='customer_lokasi_id'),
+            _col('aktif', 'boolean', default='1'),
+        ),
+        search_fields=('id', 'nama'),
+        filters=('aktif',),
+        list_columns=('id', 'nama', 'customer_lokasi', 'aktif'),
         select_related=('customer_lokasi',),
     ),
     'online_store': Spec(
@@ -240,7 +250,7 @@ SPECS = {
     ),
 }
 
-MASTER_KEYS = ('supplier', 'customer', 'barang', 'lokasi_stock', 'online_store')
+MASTER_KEYS = ('supplier', 'customer', 'barang', 'lokasi_stock', 'konsinyasi_lokasi', 'online_store')
 
 
 def get_spec(key):

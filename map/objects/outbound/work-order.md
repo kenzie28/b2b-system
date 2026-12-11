@@ -3,8 +3,8 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-11 de84361
-entity: backend/core/models/documents.py:506
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:508
 description: Picking list for one order, made by the stock check; its state is derived from SR/BR/RP and logs
 ---
 
@@ -14,15 +14,15 @@ The picking list for one order. Code: `WorkOrder`, `WorkOrderDetail`.
 
 ## Why this shape
 
-The order keeps its lines as entered; the WO carries what was promised (`qty_diminta`) and what was found (`qty_ketemu`), so short or removed lines never rewrite the order. Each line's claims are [reservasi](../stock/reservasi.md) rows. State is derived (`work_order_state`): PICKING until checkout; READY after checkout until load; IN_DELIVERY after load (StockLog to `DLV01` under the WO id); CLOSED after the agreement, a DE, a checkout that found nothing, or cancelling every line. At the agreement, stock goes from `DLV01` to `OUT01`, or for a KO to the customer's KONSINYASI lokasi. A waiting retry (after a receipt, a cancel, a return or an incoming Pindah barang) can create WOs automatically.
+The order keeps its lines as entered; the WO carries what was promised (`qty_diminta`) and what was found (`qty_ketemu`), so short or removed lines never rewrite the order. Each line's claims are [reservasi](../stock/reservasi.md) rows. State is derived (`work_order_state`): PICKING until checkout; READY after checkout until load; IN_DELIVERY after load (StockLog to `DLV01` under the WO id); CLOSED after the agreement, a DE, a checkout that found nothing, or cancelling every line. At the agreement, stock goes from `DLV01` to `OUT01`; for a KO it also lands in the KonsinyasiStock of the customer's [KonsinyasiLokasi](../masters/konsinyasi-lokasi.md). A waiting retry (after a receipt, a cancel, a return or an incoming Pindah barang) can create WOs automatically.
 
 ## Shape
 
-- Header: dokumen PK, order FK → ReferenceDocument (SO/TO/KO/OO only), tanggal. `backend/core/models/documents.py:506`
-- Lines: unique per barang, qty_diminta, qty_ketemu ≥ 0. `backend/core/models/documents.py:529`
+- Header: dokumen PK, order FK → ReferenceDocument (SO/TO/KO/OO only), tanggal. `backend/core/models/documents.py:508`
+- Lines: unique per barang, qty_diminta, qty_ketemu ≥ 0. `backend/core/models/documents.py:531`
 - Created by `create_work_order` inside `post_stock_check`. `backend/core/sales/reserve.py:208`, `backend/core/sales/reserve.py:238`
 - State. `backend/core/sales/state.py:43`
-- Steps: cancel, checkout, load, agreement, faktur. `backend/core/sales/fulfillment.py:196`, `backend/core/sales/fulfillment.py:296`, `backend/core/sales/fulfillment.py:415`, `backend/core/sales/fulfillment.py:613`, `backend/core/sales/fulfillment.py:686`
+- Steps: cancel, checkout, load, agreement, faktur. `backend/core/sales/fulfillment.py:198`, `backend/core/sales/fulfillment.py:298`, `backend/core/sales/fulfillment.py:417`, `backend/core/sales/fulfillment.py:668`, `backend/core/sales/fulfillment.py:723`
 - Waiting retry. `backend/core/sales/reserve.py:314`
 
 ## Connected to

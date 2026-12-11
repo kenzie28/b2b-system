@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 194de78
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:730
 description: BR / BL: stock that left every lokasi as rusak or lost; an open balance per barang that kembali puts back
 ---
@@ -23,7 +23,7 @@ The document is the trail: like PB receipts, a write-off changes the [stock](sto
 | Gudang → mark rusak / mark lost | BR / BL | LANTAI, RAK (also inactive), PACKING; qty ≤ stock minus open claims (and minus packed qty waiting for its load) | empty |
 | Gudang → kembali | BR / BL, qty < 0 | LANTAI or an active RAK; qty ≤ open balance | empty |
 | Agreement, alasan Barang Rusak: the short units | BR | `DLV01` (they come off the truck) | the agreement's DE |
-| Delivery Edit after close, alasan Barang Rusak | BR | the destination the units came back from (OUT01 or the KONSINYASI lokasi) | the DE |
+| Delivery Edit after close, alasan Barang Rusak | BR | OUT01, where the units came back from (for a KO, its KonsinyasiStock goes down too) | the DE |
 | Checkout, qty not found | BL | the claim's lokasi | the WO |
 
 Checkout still writes its RB and [stock-opname](stock-opname.md) row as before; the BL is what lowers the stock row. At the agreement, Salah Kirim short units still go back to the lantai; Barang Rusak short units become a BR (owner, 2026-12-11) and do not run the waiting retry.
@@ -33,10 +33,10 @@ The document codes: BR is Barang Rusak. Batal Reservasi used BR before; it was r
 ## Shape
 
 - dokumen PK, barang, lokasi, qty ≠ 0, sumber FK ReferenceDocument (nullable), keterangan ≤ 200. `backend/core/models/documents.py:730`, `backend/core/models/documents.py:758`, `backend/core/models/documents.py:769`
-- `write_off`, `write_off_balance` (the posting primitive; callers hold `lock_barang`). `backend/core/sales/stock.py:265`, `backend/core/sales/stock.py:274`
+- `write_off`, `write_off_balance` (the posting primitive; callers hold `lock_barang`). `backend/core/sales/stock.py:301`, `backend/core/sales/stock.py:310`
 - Gudang `catat`, `kembali`, `saldo`. `backend/core/gudang/writeoff.py:72`, `backend/core/gudang/writeoff.py:107`, `backend/core/gudang/writeoff.py:147`
 - API `/api/gudang/rusak/`, `/api/gudang/lost/` (GET list + `saldo`, POST mark), `…/kembali/`. `backend/core/gudang/views.py:134`, `backend/core/gudang/views.py:155`
-- Agreement, DE and checkout writers. `backend/core/sales/fulfillment.py:548`, `backend/core/sales/fulfillment.py:831`, `backend/core/sales/fulfillment.py:334`
+- Agreement, DE and checkout writers. `backend/core/sales/fulfillment.py:586`, `backend/core/sales/fulfillment.py:869`, `backend/core/sales/fulfillment.py:336`
 
 ## Connected to
 

@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 194de78
-entity: backend/core/models/documents.py:593
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:595
 description: Qty per (barang, lokasi); computer stock = sellable rows minus open claims
 ---
 
@@ -22,22 +22,22 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 |---|---|---|
 | PB receive and PE increase (`_increase`) | the PB / PE is the trail | `backend/core/purchasing/service.py:428` |
 | PE decrease on the lantai | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:479` |
-| `write_off`: mark / kembali rusak or lost, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:274` |
+| `write_off`: mark / kembali rusak or lost, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:310` |
 
 ## Shape
 
 - barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:595`
 - `masuk_sejak` kept in `save()`. `backend/core/models/documents.py:613`
-- `lock_barang`. `backend/core/sales/stock.py:60`
-- `_change_row`, `post_log`, `set_stock_qty`, `write_off`. `backend/core/sales/stock.py:200`, `backend/core/sales/stock.py:216`, `backend/core/sales/stock.py:242`, `backend/core/sales/stock.py:274`
-- Sellable walk and computer stock. `backend/core/sales/stock.py:111`, `backend/core/sales/stock.py:149`
+- `lock_barang`. `backend/core/sales/stock.py:64`
+- `_change_row`, `post_log`, `set_stock_qty`, `write_off`. `backend/core/sales/stock.py:198`, `backend/core/sales/stock.py:214`, `backend/core/sales/stock.py:240`, `backend/core/sales/stock.py:310`
+- Sellable walk and computer stock. `backend/core/sales/stock.py:114`, `backend/core/sales/stock.py:152`
 
 ## Connected to
 
 - **owns:** none
 - **owned-by:** [barang](../masters/barang.md) × [lokasi-stock](../masters/lokasi-stock.md)
 - **joins:** [stock-log](stock-log.md), [reservasi](reservasi.md) (claims reduce what is available, not qty)
-- **looks-like-but-is-not:** available qty; a claim does not lower `Stock.qty`, it lowers availability
+- **looks-like-but-is-not:** available qty; a claim does not lower `Stock.qty`, it lowers availability; KonsinyasiStock ([konsinyasi-lokasi](../masters/konsinyasi-lokasi.md)), which holds stock at consignment stores after it left the gudang to OUT01
 
 ## If you change this
 

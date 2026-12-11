@@ -10,6 +10,7 @@ type Preview = {
   moves: Record<string, unknown>[]
   destination: string
   back_to: string
+  konsinyasi: string | null
   errors: RowError[]
   can_post: boolean
 }
@@ -100,14 +101,15 @@ export default function DeliveryEditCard({
       {preview && (
         <>
           <Typography.Paragraph style={{ marginTop: 8 }}>
-            Customer side: {preview.destination}. Returns go to {preview.back_to}.
+            Customer side: {preview.destination}
+            {preview.konsinyasi ? ` (stock konsinyasi ${preview.konsinyasi})` : ''}. Returns go to {preview.back_to}.
           </Typography.Paragraph>
           <Table
             size="small"
             rowKey="__key"
             pagination={false}
             dataSource={preview.moves.map((row, index) => ({ ...row, __key: String(index) }))}
-            columns={['kind', 'barang', 'dari', 'ke', 'qty'].map((name) => ({ title: titleCase(name), dataIndex: name }))}
+            columns={['kind', 'barang', 'dari', 'ke', 'qty', 'konsinyasi'].map((name) => ({ title: titleCase(name), dataIndex: name }))}
           />
           {!preview.can_post && <Alert style={{ marginTop: 8 }} type="warning" showIcon title="Fix The Marked Rows First" />}
         </>

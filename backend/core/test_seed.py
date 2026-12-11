@@ -4,6 +4,7 @@ from django.test import TestCase
 from core.models import (
     Barang,
     Customer,
+    KonsinyasiLokasi,
     LokasiCustomer,
     LokasiStock,
     OnlineStore,
@@ -38,8 +39,8 @@ class SeedTestDataTests(TestCase):
         self.assertEqual(rak.tipe, 'RAK')
         self.assertEqual(LokasiStock.objects.get(pk='GDG01').tipe, 'LANTAI')
         self.assertEqual(LokasiStock.objects.get(pk='PCK01').tipe, 'PACKING')
-        toko = LokasiStock.objects.get(pk='TOK01')
-        self.assertEqual(toko.customer_lokasi.nama_pic, 'Ani')
+        self.assertFalse(LokasiStock.objects.filter(pk__in=['TOK01', 'KNS01']).exists())
+        self.assertEqual(KonsinyasiLokasi.objects.get(pk='KNS01').customer_lokasi.nama_pic, 'Dedi')
         self.assertEqual(OnlineStore.objects.get(pk='01').platform, 'SHOPEE')
         self.assertEqual(LokasiCustomer.objects.filter(customer_id='CUST01').count(), 2)
 

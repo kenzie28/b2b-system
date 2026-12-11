@@ -12,7 +12,10 @@ from core.models import (
     BarangRusak,
     Customer,
     DeliveryEdit,
+    KonsinyasiLokasi,
     KonsinyasiPenjualan,
+    KonsinyasiStock,
+    KonsinyasiStockLog,
     LokasiCustomer,
     LokasiStock,
     OnlineStore,
@@ -37,6 +40,10 @@ def qty(barang, lokasi):
     return Stock.objects.filter(barang_id=barang, lokasi_id=lokasi).values_list('qty', flat=True).first() or 0
 
 
+def kqty(barang, lokasi):
+    return KonsinyasiStock.objects.filter(barang_id=barang, lokasi_id=lokasi).values_list('qty', flat=True).first() or 0
+
+
 class SalesFixture(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username='1000001')
@@ -58,8 +65,8 @@ class SalesFixture(TestCase):
             ('PCK01', 'PACKING'),
         ):
             LokasiStock.objects.create(id=pk, nama=pk, tipe=tipe)
-        self.konsinyasi = LokasiStock.objects.create(
-            id='KNS01', nama='Konsinyasi', tipe='KONSINYASI', customer_lokasi=self.lokasi_customer,
+        self.konsinyasi = KonsinyasiLokasi.objects.create(
+            id='KNS01', nama='Konsinyasi', customer_lokasi=self.lokasi_customer,
         )
         Stock.objects.create(barang=self.barang, lokasi_id='GDG01', qty=6)
 
@@ -349,10 +356,32 @@ class CheckoutAndAgreementTests(SalesFixture):
         fulfillment.post_load(work_order.pk, self.user)
         with self.assertRaises(PostError):
             fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 10}, 'BARANG_RUSAK')
+        preview = fulfillment.preview_agreement(work_order.pk, {'0001234': 5}, 'BARANG_RUSAK')
+        self.assertEqual(preview['konsinyasi'], 'KNS01')
+        self.assertEqual(sum(move.get('konsinyasi', 0) for move in preview['moves']), 5)
         fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 5}, 'BARANG_RUSAK')
-        self.assertEqual(qty('0001234', 'KNS01'), 5)
+        # The gudang's stock leaves to OUT01; the store's KonsinyasiStock follows it.
+        self.assertEqual(qty('0001234', 'OUT01'), 5)
+        self.assertEqual(kqty('0001234', 'KNS01'), 5)
         self.assertEqual(qty('0001234', 'GDG01'), 1)
         self.assertIsNone(fulfillment.faktur_csv(work_order.pk))
+
+        # Delivery edit after close: returns must still be at the store.
+        with self.assertRaises(PostError):
+            Stock.objects.filter(barang=self.barang, lokasi_id='OUT01').update(qty=50)
+            KonsinyasiStock.objects.filter(barang=self.barang).update(qty=1)
+            fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 3}, 'SALAH_KIRIM')
+        Stock.objects.filter(barang=self.barang, lokasi_id='OUT01').update(qty=5)
+        KonsinyasiStock.objects.filter(barang=self.barang).update(qty=5)
+        result = fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 3}, 'SALAH_KIRIM')
+        self.assertEqual((qty('0001234', 'OUT01'), kqty('0001234', 'KNS01'), qty('0001234', 'GDG01')), (3, 3, 3))
+        result = fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 2}, 'BARANG_RUSAK')
+        rusak = BarangRusak.objects.get(sumber_id=result['delivery_edit'])
+        self.assertEqual((rusak.lokasi_id, rusak.qty), ('OUT01', 1))
+        self.assertEqual((qty('0001234', 'OUT01'), kqty('0001234', 'KNS01')), (2, 2))
+        self.assertEqual(
+            list(KonsinyasiStockLog.objects.order_by('pk').values_list('qty', flat=True)), [2, 3, -2, -1],
+        )
 
     def test_matching_agreement_has_no_delivery_edit(self):
         _, work_order, claim = self.reserved()
@@ -492,14 +521,17 @@ class DeliveryEditAfterCloseTests(SalesFixture):
 
 class KonsinyasiPenjualanTests(SalesFixture):
     def test_post_and_reject_duplicate_month(self):
-        Stock.objects.create(barang=self.barang, lokasi=self.konsinyasi, qty=5)
+        KonsinyasiStock.objects.create(barang=self.barang, lokasi=self.konsinyasi, qty=5)
         doc_id = konsinyasi.create_from_form(
             {'periode': '2026-11', 'lokasi': 'KNS01'},
             [{'barang': '0001234', 'qty': '2', 'diskon_persentase': '10'}],
             self.user,
         )
-        self.assertEqual(qty('0001234', 'KNS01'), 3)
-        self.assertEqual(qty('0001234', 'OUT01'), 2)
+        self.assertEqual(kqty('0001234', 'KNS01'), 3)
+        log = KonsinyasiStockLog.objects.get(reference_doc_id=doc_id)
+        self.assertEqual((log.lokasi_id, log.qty), ('KNS01', -2))
+        # The gudang's Stock is not touched: it sent the units to OUT01 at the KO agreement.
+        self.assertFalse(StockLog.objects.filter(reference_doc_id=doc_id).exists())
         filename, text = konsinyasi.download_csv(doc_id)
         self.assertTrue(text.strip().endswith('108000.00'))
         with self.assertRaises(PostError):

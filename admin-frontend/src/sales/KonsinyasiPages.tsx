@@ -131,7 +131,7 @@ export function KonsinyasiFormPage() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    listMasters('lokasi-stock', { tipe: 'KONSINYASI', aktif: '1', pageSize: 100 })
+    listMasters('konsinyasi-lokasi', { aktif: '1', pageSize: 100 })
       .then((data) => setLokasiOptions(data.results))
       .catch(() => undefined)
   }, [])
@@ -201,10 +201,10 @@ export function KonsinyasiFormPage() {
             { title: 'Diskon %', dataIndex: 'diskon_persentase' },
             { title: 'Nilai', dataIndex: 'nilai' },
             {
-              title: 'Log',
+              title: 'Stock Konsinyasi',
               render: (_: unknown, row: Record<string, unknown>) => {
-                const log = row.log as Record<string, unknown>
-                return `${String(log.dari)} → ${String(log.ke)} ${String(log.qty ?? '')}`
+                const change = row.konsinyasi as Record<string, unknown>
+                return `${String(change.lokasi)} ${String(change.qty ?? '')}`
               },
             },
           ]}

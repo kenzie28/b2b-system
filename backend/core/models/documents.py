@@ -17,7 +17,7 @@ from .base import (
     percent_field,
     positive_qty,
 )
-from .masters import Barang, LokasiCustomer, LokasiStock, OnlineStore, Supplier
+from .masters import Barang, KonsinyasiLokasi, LokasiCustomer, LokasiStock, OnlineStore, Supplier
 
 ORDER_DOCUMENT_TYPES = frozenset({'SO', 'TO', 'KO', 'OO'})
 EDIT_DOCUMENT_TYPES = frozenset({'PE', 'DE'})
@@ -456,7 +456,7 @@ class KonsinyasiPenjualan(DocumentHeader):
 
     dokumen = document_pk('konsinyasi_penjualan')
     periode = models.DateField()
-    lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='konsinyasi_penjualan')
+    lokasi = models.ForeignKey(KonsinyasiLokasi, on_delete=models.PROTECT, related_name='konsinyasi_penjualan')
 
     class Meta:
         constraints = [
@@ -813,6 +813,57 @@ class StockOpname(models.Model):
     @property
     def selisih(self):
         return self.qty_fisik - self.qty_komputer
+
+
+class KonsinyasiStock(models.Model):
+    """Stock at a konsinyasi store: ours until a KP reports it sold.
+
+    Kept apart from Stock: the gudang's StockLog has already sent these units to OUT01.
+    Changed only through post_konsinyasi, which writes a KonsinyasiStockLog.
+    """
+
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='konsinyasi_stock_rows')
+    lokasi = models.ForeignKey(KonsinyasiLokasi, on_delete=models.PROTECT, related_name='stock_rows')
+    qty = models.IntegerField(default=0)
+    update_terakhir = models.DateField(default=timezone.localdate)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['barang', 'lokasi'], name='konsinyasi_stock_barang_lokasi_unique'),
+            nonnegative_qty('qty', 'konsinyasi_stock_qty_nonnegative'),
+        ]
+        verbose_name = 'konsinyasi stock'
+        verbose_name_plural = 'konsinyasi stock'
+
+    def __str__(self):
+        return f'{self.barang_id} @ {self.lokasi_id}'
+
+
+class KonsinyasiStockLog(models.Model):
+    """One change to KonsinyasiStock. qty > 0 arrives (KO, DE extra); qty < 0 leaves (KP, DE return)."""
+
+    tanggal = models.DateTimeField(db_index=True)
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='konsinyasi_stock_logs')
+    lokasi = models.ForeignKey(KonsinyasiLokasi, on_delete=models.PROTECT, related_name='logs')
+    reference_doc = models.ForeignKey(
+        ReferenceDocument,
+        on_delete=models.PROTECT,
+        related_name='konsinyasi_stock_logs',
+    )
+    qty = models.IntegerField()
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='konsinyasi_stock_logs',
+    )
+
+    class Meta:
+        constraints = [nonzero_qty('qty', 'konsinyasi_stock_log_qty_nonzero')]
+        verbose_name = 'konsinyasi stock log'
+        verbose_name_plural = 'konsinyasi stock logs'
+
+    def __str__(self):
+        return f'{self.barang_id} @ {self.lokasi_id} {self.qty}'
 
 
 class StockLog(models.Model):

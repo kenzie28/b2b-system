@@ -27,7 +27,7 @@ import OpnameGate from './opname/OpnameGate.tsx'
 import TugasOpnamePage from './opname/TugasOpnamePage.tsx'
 import SystemControlsPage from './system/SystemControlsPage.tsx'
 
-const MASTER_PATHS = ['suppliers', 'customers', 'barang', 'lokasi-stock', 'online-stores']
+const MASTER_PATHS = ['suppliers', 'customers', 'barang', 'lokasi-stock', 'konsinyasi-lokasi', 'online-stores']
 
 export default function App() {
   return (

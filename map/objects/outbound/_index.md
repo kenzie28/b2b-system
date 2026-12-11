@@ -2,7 +2,7 @@
 # Outbound
 
 - [DeliveryEdit (DE)](delivery-edit.md) - Written by the agreement when a qty differs, and any number of times later on a closed, delivered order (verified)
-- [KonsinyasiPenjualan (KP)](konsinyasi-penjualan.md) - Monthly consignment sales report per KONSINYASI lokasi; moves sold qty to OUT01 (verified)
+- [KonsinyasiPenjualan (KP)](konsinyasi-penjualan.md) - Monthly consignment sales report per KonsinyasiLokasi; takes sold qty off its KonsinyasiStock (verified)
 - [OnlineOrder (OO)](online-order.md) - Online store order; created only from CSV; no customer, no min_qty (verified)
 - [SalesOrder, KonsinyasiOrder, TransferOrder](outbound-orders.md) - SO / KO / TO: customer orders on OutboundOrder; created only from CSV; state is derived (verified)
 - [WorkOrder (WO)](work-order.md) - Picking list for one order, made by the stock check; its state is derived from SR/BR/RP and logs (verified)

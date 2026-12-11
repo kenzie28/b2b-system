@@ -18,7 +18,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | Word | Meaning | Code |
 |---|---|---|
 | Barang | item / SKU, 7-digit id | `Barang` |
-| Lokasi stock | a stock place. One gudang: its lantai (floor, `settings.GUDANG_ID`, default `GDG01`), rak (shelf), packing; outside it toko, konsinyasi, delivery | `LokasiStock` |
+| Lokasi stock | a stock place. One gudang: its lantai (floor, `settings.GUDANG_ID`, default `GDG01`), rak (shelf), packing; outside it delivery (DLV01 truck, OUT01 handed over, after which a store's stock is not tracked) | `LokasiStock` |
 | Lantai | the gudang floor: stock that has no rak yet | `LokasiStock` tipe LANTAI |
 | BR / BL | Barang Rusak / Barang Lost: stock that left every lokasi, and can come back (kembali) | `BarangRusak`, `BarangLost` |
 | Lokasi customer | a customer's store + ship-to address | `LokasiCustomer` |
@@ -28,6 +28,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | PE | correction of a receipt (Salah Kirim / Barang Rusak) | `PenerimaanBarangEdit` |
 | Penjualan | sales (outbound); sidebar group "Penjualan" | SO, KO, TO, OO, WO, DE, KP |
 | Konsinyasi | consignment: KO sends stock, KP reports monthly sales | `KonsinyasiOrder`, `KonsinyasiPenjualan` |
+| Konsinyasi lokasi | a consignment store (not a lokasi stock) and the stock still ours there | `KonsinyasiLokasi`, `KonsinyasiStock` |
 | WO | work order: the picking list for one order | `WorkOrder` |
 | SR / RB / RP | claim stock / cancel a claim / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |
 | BP / Pindah barang | move stock between lokasi | `BarangPindah` |

@@ -1,4 +1,4 @@
-"""Konsinyasi penjualan: a month of sales from stock already at a konsinyasi lokasi."""
+"""Konsinyasi penjualan: a month of sales from the KonsinyasiStock of one konsinyasi lokasi."""
 
 import csv
 import io
@@ -10,15 +10,15 @@ from django.db import transaction
 
 from core.models import (
     Barang,
+    KonsinyasiLokasi,
     KonsinyasiPenjualan,
     KonsinyasiPenjualanDetail,
-    LokasiStock,
     ReferenceDocument,
 )
 from core.registration.parsing import as_text
 
 from .orders import MAX_FORM_LINES, _Errors, parse_date, parse_money, parse_percent
-from .stock import OUT01, PostError, lock_barang, post_log, require_lokasi, round_money, stock_qty
+from .stock import PostError, konsinyasi_qty, lock_barang, post_konsinyasi, round_money
 
 KP_LINE_FIELDS = ('barang', 'qty', 'hrg_jual', 'diskon_persentase')
 
@@ -44,9 +44,9 @@ def _parse_lokasi(text, errors, row=None):
     if text == '':
         errors.add('Wajib diisi.', 'lokasi', row=row)
         return None
-    lokasi = LokasiStock.objects.select_related('customer_lokasi').filter(pk=text).first()
-    if lokasi is None or not lokasi.aktif or lokasi.tipe != LokasiStock.Tipe.KONSINYASI:
-        errors.add('Lokasi harus stock lokasi KONSINYASI yang aktif.', 'lokasi', row=row)
+    lokasi = KonsinyasiLokasi.objects.select_related('customer_lokasi').filter(pk=text).first()
+    if lokasi is None or not lokasi.aktif:
+        errors.add('Lokasi harus konsinyasi lokasi yang aktif.', 'lokasi', row=row)
         return None
     return lokasi
 
@@ -101,7 +101,7 @@ def _parse_line(raw, errors, row=None, index=None, cache=None):
 
 
 def _check_group(periode, lokasi, lines, errors, rows=None):
-    """Pair not yet posted, barang unique, qty within Stock.qty at the lokasi."""
+    """Pair not yet posted, barang unique, qty within KonsinyasiStock at the lokasi."""
     rows = rows or [None] * len(lines)
     if KonsinyasiPenjualan.objects.filter(periode=periode, lokasi=lokasi).exists():
         errors.add(
@@ -119,7 +119,7 @@ def _check_group(periode, lokasi, lines, errors, rows=None):
             continue
         seen.add(barang.pk)
         if line['qty'] is not None:
-            available = stock_qty(barang.pk, lokasi.pk)
+            available = konsinyasi_qty(barang.pk, lokasi.pk)
             if line['qty'] > available:
                 errors.add(
                     f'Qty melebihi stock {available} di {lokasi.pk}.',
@@ -182,7 +182,7 @@ def preview_lines(group):
             'hrg_jual': format(line['hrg_jual'], 'f') if line['hrg_jual'] is not None else None,
             'diskon_persentase': format(line['diskon_persentase'], 'f') if line['diskon_persentase'] is not None else None,
             'nilai': nilai,
-            'log': {'dari': group['lokasi'].pk if group['lokasi'] else None, 'ke': OUT01, 'qty': line['qty']},
+            'konsinyasi': {'lokasi': group['lokasi'].pk if group['lokasi'] else None, 'qty': -line['qty'] if line['qty'] else None},
         })
     return result
 
@@ -194,10 +194,9 @@ def _nilai(qty, hrg_jual, diskon):
 def post_groups(groups, user):
     """Insert one document per (periode, lokasi). One transaction for all groups."""
     with transaction.atomic():
-        require_lokasi(OUT01, LokasiStock.Tipe.DELIVERY)
         lokasi_ids = sorted({group['lokasi'].pk for group in groups})
         # Serialize posts per konsinyasi lokasi so the one-per-month check holds.
-        list(LokasiStock.objects.select_for_update().filter(pk__in=lokasi_ids).order_by('pk'))
+        list(KonsinyasiLokasi.objects.select_for_update().filter(pk__in=lokasi_ids).order_by('pk'))
         lock_barang([line['barang'].pk for group in groups for line in group['lines']])
         errors = _Errors()
         for group in groups:
@@ -216,11 +215,12 @@ def post_groups(groups, user):
                     hrg_jual=line['hrg_jual'],
                     diskon_persentase=line['diskon_persentase'],
                 )
-                post_log(
+                # Sold: the units leave the store's KonsinyasiStock. The gudang's Stock
+                # already sent them to OUT01 at the KO agreement.
+                post_konsinyasi(
                     barang_id=line['barang'].pk,
-                    dari_id=group['lokasi'].pk,
-                    ke_id=OUT01,
-                    qty=line['qty'],
+                    lokasi_id=group['lokasi'].pk,
+                    qty=-line['qty'],
                     reference_doc=doc,
                     user=user,
                 )
@@ -252,7 +252,7 @@ def serialize(header, *, detail=False):
         'periode': header.periode.isoformat(),
         'lokasi': header.lokasi_id,
         'lokasi_nama': header.lokasi.nama,
-        'customer': header.lokasi.customer_lokasi.customer_id if header.lokasi.customer_lokasi_id else None,
+        'customer': header.lokasi.customer_lokasi.customer_id,
         'user': header.dokumen.user.username,
         'dibuat': header.dokumen.dibuat.isoformat(),
     }
@@ -276,7 +276,7 @@ def download_csv(doc_id):
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator='\n')
     writer.writerow(['periode', 'lokasi', 'customer', 'barang', 'nama', 'qty', 'hrg_jual', 'diskon_persentase', 'nilai'])
-    customer = header.lokasi.customer_lokasi.customer_id if header.lokasi.customer_lokasi_id else ''
+    customer = header.lokasi.customer_lokasi.customer_id
     for line in header.details.select_related('barang').order_by('barang_id'):
         writer.writerow([
             header.periode.isoformat(),

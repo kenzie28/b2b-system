@@ -19,6 +19,9 @@ from core.models import (
     Barang,
     BarangLost,
     BarangRusak,
+    KonsinyasiLokasi,
+    KonsinyasiStock,
+    KonsinyasiStockLog,
     LokasiStock,
     ReferenceDocument,
     ReservasiBatal,
@@ -185,13 +188,8 @@ def require_lokasi(lokasi_id, tipe):
 
 
 def konsinyasi_lokasi_for(customer_lokasi_id):
-    rows = list(
-        LokasiStock.objects.filter(
-            tipe=LokasiStock.Tipe.KONSINYASI,
-            aktif=True,
-            customer_lokasi_id=customer_lokasi_id,
-        )[:2]
-    )
+    """The one active KonsinyasiLokasi of a lokasi customer, or None (none, or more than one)."""
+    rows = list(KonsinyasiLokasi.objects.filter(aktif=True, customer_lokasi_id=customer_lokasi_id)[:2])
     return rows[0] if len(rows) == 1 else None
 
 
@@ -254,6 +252,44 @@ def stock_qty(barang_id, lokasi_id):
     return (
         Stock.objects.filter(barang_id=barang_id, lokasi_id=lokasi_id).values_list('qty', flat=True).first()
         or 0
+    )
+
+
+# Konsinyasi stock -------------------------------------------------------------------
+#
+# Stock at a konsinyasi store is not a lokasi (map/objects/masters/konsinyasi-lokasi.md).
+# For the gudang it left to OUT01 at the KO agreement; KonsinyasiStock follows it from there.
+
+def konsinyasi_qty(barang_id, lokasi_id):
+    return (
+        KonsinyasiStock.objects.filter(barang_id=barang_id, lokasi_id=lokasi_id).values_list('qty', flat=True).first()
+        or 0
+    )
+
+
+def post_konsinyasi(*, barang_id, lokasi_id, qty, reference_doc, user, when=None):
+    """Write one KonsinyasiStockLog and apply it: qty > 0 arrives, qty < 0 leaves. Never below zero.
+
+    The caller holds lock_barang.
+    """
+    if qty == 0:
+        return None
+    when = when or timezone.now()
+    row = KonsinyasiStock.objects.select_for_update().filter(barang_id=barang_id, lokasi_id=lokasi_id).first()
+    if row is None:
+        row = KonsinyasiStock(barang_id=barang_id, lokasi_id=lokasi_id, qty=0)
+    if row.qty + qty < 0:
+        raise PostError(f'Stock konsinyasi {barang_id} di {lokasi_id} tidak cukup.')
+    row.qty += qty
+    row.update_terakhir = timezone.localdate(when)
+    row.save()
+    return KonsinyasiStockLog.objects.create(
+        tanggal=when,
+        barang_id=barang_id,
+        lokasi_id=lokasi_id,
+        reference_doc=reference_doc,
+        qty=qty,
+        user=user,
     )
 
 

@@ -3,8 +3,8 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-11 de84361
-entity: backend/core/models/masters.py:235
+verified: 2026-12-12 PENDING
+entity: backend/core/models/masters.py:228
 description: OnlineStore (2-digit id) on TIKTOK or SHOPEE; OO orders point here
 ---
 
@@ -18,7 +18,7 @@ Online orders have no customer company or ship-to on file; the store is the coun
 
 ## Shape
 
-- id `numeric_id(2)`, name, platform. `backend/core/models/masters.py:235`
+- id `numeric_id(2)`, name, platform. `backend/core/models/masters.py:228`
 - OO header FK PROTECT. `backend/core/models/documents.py:425`
 
 ## Connected to

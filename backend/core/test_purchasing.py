@@ -237,11 +237,11 @@ class ReceiveTests(PurchaseFixture):
         self.assertEqual(service.po_status(po), 'OPEN')
 
     def test_always_received_into_the_one_gudang(self):
-        LokasiStock.objects.create(id='TOK01', nama='Toko', tipe='TOKO')
+        LokasiStock.objects.create(id='PCK01', nama='Packing', tipe='PACKING')
         po = self.make_po()
         # A lokasi sent by a client is ignored: there is only one gudang.
-        service.receive(po.pk, {'lokasi': 'TOK01', 'lines': [{'barang': '0001234', 'qty': '3'}]}, self.user)
-        self.assertEqual((qty('0001234', 'GDG01'), qty('0001234', 'TOK01')), (3, 0))
+        service.receive(po.pk, {'lokasi': 'PCK01', 'lines': [{'barang': '0001234', 'qty': '3'}]}, self.user)
+        self.assertEqual((qty('0001234', 'GDG01'), qty('0001234', 'PCK01')), (3, 0))
 
     @override_settings(GUDANG_ID='GDG09')
     def test_missing_gudang_writes_nothing(self):
@@ -400,10 +400,10 @@ class PutawayTests(PurchaseFixture):
     def test_rejections(self):
         Stock.objects.create(barang=self.barang, lokasi=self.gudang, qty=5)
         LokasiStock.objects.create(id='RAK02', nama='R2', tipe='RAK', aktif=False)
-        LokasiStock.objects.create(id='TOK01', nama='Toko', tipe='TOKO')
+        LokasiStock.objects.create(id='PCK01', nama='Packing', tipe='PACKING')
         for raw in (
             {'rak': 'RAK02', 'barang': '0001234', 'qty': '1'},
-            {'rak': 'TOK01', 'barang': '0001234', 'qty': '1'},
+            {'rak': 'PCK01', 'barang': '0001234', 'qty': '1'},
             {'rak': 'RAK01', 'barang': '0001234', 'qty': '6'},
             {'rak': 'RAK01', 'barang': '0001234', 'qty': '0'},
         ):

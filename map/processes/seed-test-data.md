@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 865c149 + seed-test.py
+verified: 2026-12-12 PENDING
 universe: live
 description: manage.py seed_test_data [--reset] for sample masters; ./seed-test.py for documents in every flow and state
 consumes: [../objects/platform/master-registry.md]
@@ -25,10 +25,10 @@ Seeding masters through the services keeps sample data valid when rules change: 
 ## Steps
 
 1. `./dev.sh` or `./test.sh --seed` → `python3 manage.py seed_test_data`. `dev.sh:101`
-2. `handle` → suppliers, customers, toko, simple masters. `backend/core/management/commands/seed_test_data.py:167`
-3. `insert` / `insert_rows` → registration services. `backend/core/management/commands/seed_test_data.py:262`
-4. `ensure_stock` → `Stock.objects.get_or_create`. `backend/core/management/commands/seed_test_data.py:247`
-5. `--reset` deletes in dependency order. `backend/core/management/commands/seed_test_data.py:282`
+2. `handle` → suppliers, customers, simple masters, konsinyasi lokasi KNS01 (Blok B). `backend/core/management/commands/seed_test_data.py:167`
+3. `insert` / `insert_rows` → registration services. `backend/core/management/commands/seed_test_data.py:258`
+4. `ensure_stock` → `Stock.objects.get_or_create`. `backend/core/management/commands/seed_test_data.py:243`
+5. `--reset` deletes in dependency order. `backend/core/management/commands/seed_test_data.py:278`
 6. `./seed-test.py` → `Seeder.run`. Kept working by `SeedTestScriptTests`, which also checks every type × state and every PO status is present. `backend/core/test_seed.py`
 
 ## If you change this

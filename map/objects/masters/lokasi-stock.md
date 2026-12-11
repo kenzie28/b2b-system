@@ -3,14 +3,14 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-11 194de78
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:175
-description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, TOKO, KONSINYASI, DELIVERY (DLV01, OUT01)
+description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---
 
 # LokasiStock
 
-A place where stock can sit. Code: `LokasiStock`, 5-char id, `tipe` in RAK, TOKO, KONSINYASI, DELIVERY, LANTAI, PACKING.
+A place where stock can sit. Code: `LokasiStock`, 5-char id, `tipe` in RAK, DELIVERY, LANTAI, PACKING.
 
 ## Why this shape
 
@@ -20,22 +20,23 @@ Every quantity is a [stock](../stock/stock.md) row keyed by (barang, lokasi), so
 
 **Decision (owner, 2026-12-11): rusak and lost are not lokasi.** The old HIL01 (lost) and RSK01 (damaged) rows are gone. Rusak and lost stock is a [Barang Rusak / Barang Lost](../stock/barang-rusak-lost.md) document: it takes qty off a lokasi into an open balance and can be put back.
 
+**Decision (owner, 2026-12-12): no TOKO or KONSINYASI tipe.** After a TO is handed over (`OUT01`), this system stops tracking that stock. A store's stock may come back into scope later, and the owner will design that then. A consignment store is a [KonsinyasiLokasi](konsinyasi-lokasi.md), with its own KonsinyasiStock. The `customer_lokasi` FK that only these tipes used is gone.
+
 Code relies on these ids and tipes:
 
 | Id / tipe | Role | Named in |
 |---|---|---|
 | `settings.GUDANG_ID` (default `GDG01`), tipe LANTAI | the gudang floor; every receipt lands here; Belum di rak | `backend/b2b_system/settings.py:199` |
-| tipe RAK | shelves of the one gudang; sellable when active | `backend/core/sales/stock.py:111` |
-| tipe PACKING (e.g. `PCK01`) | packing areas; checkout moves picks here | `backend/core/sales/fulfillment.py:226` |
-| `DLV01`, tipe DELIVERY | on the truck (load) | `backend/core/sales/stock.py:33` |
-| `OUT01`, tipe DELIVERY | handed to the customer | `backend/core/sales/stock.py:33` |
-| tipe KONSINYASI | one per konsinyasi customer lokasi (`customer_lokasi`) | `backend/core/sales/stock.py:187` |
+| tipe RAK | shelves of the one gudang; sellable when active | `backend/core/sales/stock.py:114` |
+| tipe PACKING (e.g. `PCK01`) | packing areas; checkout moves picks here | `backend/core/sales/fulfillment.py:228` |
+| `DLV01`, tipe DELIVERY | on the truck (load) | `backend/core/sales/stock.py:36` |
+| `OUT01`, tipe DELIVERY | handed to the customer | `backend/core/sales/stock.py:36` |
 
 Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. No migration creates the LANTAI row: only the seed registers `GDG01`.
 
 ## Shape
 
-- id, nama, tipe (default RAK), customer_lokasi FK (KONSINYASI), aktif. `backend/core/models/masters.py:175`
+- id, nama, tipe (default RAK), aktif. `backend/core/models/masters.py:175`
 - Registration: LANTAI only for `settings.GUDANG_ID`; refuses to deactivate a RAK that still holds stock. `backend/core/registration/services.py:159`, `backend/core/registration/services.py:477`
 - Warehouse roles for Pindah barang and Rusak / Lost: LANTAI, RAK, RAK_NONAKTIF, PACKING. `backend/core/gudang/service.py:81`
 
@@ -43,13 +44,13 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 
 - **owns:** none
 - **owned-by:** none
-- **joins:** [stock](../stock/stock.md), [stock-log](../stock/stock-log.md), [barang-pindah](../stock/barang-pindah.md), [barang-rusak-lost](../stock/barang-rusak-lost.md), [reservasi](../stock/reservasi.md), [tugas-opname](../gudang/tugas-opname.md), [konsinyasi-penjualan](../outbound/konsinyasi-penjualan.md), [lokasi-customer](lokasi-customer.md)
-- **looks-like-but-is-not:** [lokasi-customer](lokasi-customer.md)
+- **joins:** [stock](../stock/stock.md), [stock-log](../stock/stock-log.md), [barang-pindah](../stock/barang-pindah.md), [barang-rusak-lost](../stock/barang-rusak-lost.md), [reservasi](../stock/reservasi.md), [tugas-opname](../gudang/tugas-opname.md)
+- **looks-like-but-is-not:** [lokasi-customer](lokasi-customer.md), [konsinyasi-lokasi](konsinyasi-lokasi.md)
 
 ## If you change this
 
-- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `sellable_walk` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:504`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `KonsinyasiPages.tsx` KONSINYASI, `TugasOpnamePage.tsx` LANTAI)
-- **Does not hit:** [lokasi-customer](lokasi-customer.md) rows, except through KONSINYASI links
+- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `sellable_walk` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:504`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `TugasOpnamePage.tsx` LANTAI)
+- **Does not hit:** [lokasi-customer](lokasi-customer.md), [konsinyasi-lokasi](konsinyasi-lokasi.md)
 
 ## Surfaces
 

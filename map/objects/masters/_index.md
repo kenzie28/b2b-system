@@ -3,8 +3,9 @@
 
 - [Barang and BarangSupplier](barang.md) - Barang (7-digit item) and per-supplier price history written by receipts (verified)
 - [Customer and CustomerPIC](customer.md) - Customer (6-char id, limit_kredit) and CustomerPIC (verified)
+- [KonsinyasiLokasi and KonsinyasiStock](konsinyasi-lokasi.md) - A consignment store (not a LokasiStock), with its own KonsinyasiStock and KonsinyasiStockLog; KO fills it, KP and DE empty it (verified)
 - [LokasiCustomer](lokasi-customer.md) - A customer store + ship-to address; SO/KO/TO point here (verified)
-- [LokasiStock](lokasi-stock.md) - Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, TOKO, KONSINYASI, DELIVERY (DLV01, OUT01) (verified)
+- [LokasiStock](lokasi-stock.md) - Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01) (verified)
 - [OnlineStore](online-store.md) - OnlineStore (2-digit id) on TIKTOK or SHOPEE; OO orders point here (verified)
 - [Partner base and model helpers](partner-base.md) - Abstract Partner and PIC, UpperCaseCharField, qty constraint helpers, CorrectionReason, JenisAlamat (verified)
 - [Supplier and SupplierPIC](supplier.md) - Supplier (4-char id) and SupplierPIC; default_pic must belong to the supplier (verified)

@@ -9,6 +9,7 @@ from core import hrd
 from core.models import (
     Barang,
     Customer,
+    KonsinyasiLokasi,
     LokasiCustomer,
     LokasiStock,
     PendingMasterFile,
@@ -197,10 +198,21 @@ class RegistrationApiTests(TestCase):
             {'rows': [
                 {'id': 'gdg01', 'nama': 'Gudang', 'tipe': 'LANTAI'},
                 {'id': 'RAK01', 'nama': 'Rak'},
-                {'id': 'TOK01', 'nama': 'Toko', 'tipe': 'TOKO', 'customer_lokasi': str(lokasi_id)},
             ]},
         )
         self.assertEqual(created.status_code, 201, created.content)
+        konsinyasi = self._post(
+            '/api/masters/konsinyasi-lokasi/bulk/',
+            {'rows': [{'id': 'kns01', 'nama': 'Konsinyasi', 'customer_lokasi': str(lokasi_id)}]},
+        )
+        self.assertEqual(konsinyasi.status_code, 201, konsinyasi.content)
+        paths = [master['path'] for master in self.client.get('/api/masters/schema/').json()['masters']]
+        self.assertIn('konsinyasi-lokasi', paths)
+        self.assertEqual(KonsinyasiLokasi.objects.get(pk='KNS01').customer_lokasi_id, lokasi_id)
+        no_toko = self._post('/api/masters/konsinyasi-lokasi/bulk/', {'rows': [{'id': 'KNS02', 'nama': 'K'}]})
+        self.assertEqual(no_toko.status_code, 400)
+        old_tipe = self._post('/api/masters/lokasi-stock/bulk/', {'rows': [{'id': 'TOK01', 'nama': 'T', 'tipe': 'TOKO'}]})
+        self.assertEqual(old_tipe.status_code, 400)
         self.assertEqual(LokasiStock.objects.get(pk='RAK01').tipe, 'RAK')  # the default tipe
 
         blocked = self._patch('/api/masters/lokasi-stock/RAK01/', {'tipe': 'LANTAI'})  # one gudang, one lantai

@@ -1,11 +1,11 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 universe: live
-description: Monthly sales per KONSINYASI lokasi, from form or CSV -> one KP per (periode, lokasi) -> StockLog lokasi -> OUT01
-consumes: [../objects/masters/lokasi-stock.md, ../objects/masters/barang.md, ../objects/stock/stock.md, ../objects/platform/pending-master-file.md]
-produces: [../objects/outbound/konsinyasi-penjualan.md, ../objects/stock/stock-log.md, ../objects/stock/stock.md]
+description: Monthly sales per KonsinyasiLokasi, from form or CSV -> one KP per (periode, lokasi) -> KonsinyasiStock down
+consumes: [../objects/masters/konsinyasi-lokasi.md, ../objects/masters/barang.md, ../objects/platform/pending-master-file.md]
+produces: [../objects/outbound/konsinyasi-penjualan.md, ../objects/masters/konsinyasi-lokasi.md]
 ---
 
 # Konsinyasi penjualan
@@ -14,11 +14,11 @@ Records what a consignment store sold in a month and takes it out of our stock t
 
 ## Input → Movement → Output
 
-The input is periode (1st of the month), a KONSINYASI lokasi and lines (barang, qty, hrg_jual, diskon %), from the form or a CSV of many groups. Each (periode, lokasi) must be new and qty may not exceed stock at the lokasi. Posting writes one KP per group and logs each line lokasi → `OUT01`, all in one transaction.
+The input is periode (1st of the month), a [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) and lines (barang, qty, hrg_jual, diskon %), from the form or a CSV of many groups. Each (periode, lokasi) must be new and qty may not exceed its KonsinyasiStock. Posting writes one KP per group and a negative KonsinyasiStockLog per line, all in one transaction. No StockLog: the units left the gudang to `OUT01` at the KO agreement.
 
 ## Why this shape
 
-Consigned stock stays ours until reported sold, so the KP is the moment it leaves. One KP per pair stops a month being reported twice. Rules follow the separate `konsinyasi` project; the KP id is the faktur number.
+Consigned stock stays ours until reported sold, so the KP is the moment it leaves the store's KonsinyasiStock. One KP per pair stops a month being reported twice. Rules follow the separate `konsinyasi` project; the KP id is the faktur number.
 
 ## Steps
 
@@ -31,8 +31,8 @@ Consigned stock stays ours until reported sold, so the KP is the moment it leave
 
 ## If you change this
 
-- **Hits:** `KonsinyasiPages.tsx`; `KONSINYASI_EXAMPLE`; `KP_SPEC`; stock at konsinyasi lokasi
-- **Does not hit:** work orders
+- **Hits:** `KonsinyasiPages.tsx`; `KONSINYASI_EXAMPLE`; `KP_SPEC`; KonsinyasiStock
+- **Does not hit:** work orders; `Stock` / `StockLog`
 
 ## Surfaces
 

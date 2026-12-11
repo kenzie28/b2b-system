@@ -5,6 +5,7 @@ from core.models import (
     Barang,
     Customer,
     CustomerPIC,
+    KonsinyasiLokasi,
     LokasiCustomer,
     LokasiStock,
     OnlineStore,
@@ -130,7 +131,6 @@ LOKASI = (
     {'id': 'RAK01', 'nama': 'Rak A1', 'tipe': 'RAK'},
     {'id': 'RAK02', 'nama': 'Rak B2', 'tipe': 'RAK'},
     {'id': 'PCK01', 'nama': 'Area packing', 'tipe': 'PACKING'},
-    {'id': 'KNS01', 'nama': 'Konsinyasi Senja', 'tipe': 'KONSINYASI'},
     {'id': 'DLV01', 'nama': 'Dalam pengiriman', 'tipe': 'DELIVERY'},
     {'id': 'OUT01', 'nama': 'Sudah diserahkan', 'tipe': 'DELIVERY'},
 )
@@ -148,7 +148,7 @@ STORES = (
 
 
 class Command(BaseCommand):
-    help = 'Insert sample supplier, customer, barang, stock lokasi, and online store rows.'
+    help = 'Insert sample supplier, customer, barang, stock lokasi, konsinyasi lokasi, and online store rows.'
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -171,9 +171,9 @@ class Command(BaseCommand):
             self.ensure_customer(raw)
         for raw in BARANG:
             self.ensure_simple(SPECS['barang'], raw)
-        self.ensure_toko()
         for raw in LOKASI:
             self.ensure_simple(SPECS['lokasi_stock'], raw)
+        self.ensure_konsinyasi()
         for raw in STORES:
             self.ensure_simple(SPECS['online_store'], raw)
         if options.get('stock'):
@@ -225,21 +225,17 @@ class Command(BaseCommand):
         if missing_lokasi:
             self.insert_rows(SPECS['customer_lokasi'], missing_lokasi)
 
-    def ensure_toko(self):
-        if LokasiStock.objects.filter(pk='TOK01').exists():
-            self.stdout.write('kept Stock lokasi TOK01')
+    def ensure_konsinyasi(self):
+        # KNS01 is the konsinyasi store at Toko Maju Blok B (lokasi customer of PIC Dedi).
+        if KonsinyasiLokasi.objects.filter(pk='KNS01').exists():
+            self.stdout.write('kept Konsinyasi Lokasi KNS01')
             return
-        lokasi = LokasiCustomer.objects.filter(customer_id='CUST01', nama_pic='Ani').first()
+        lokasi = LokasiCustomer.objects.filter(customer_id='CUST01', nama_pic='Dedi').first()
         if lokasi is None:
-            raise CommandError('Lokasi customer Ani for CUST01 was not created.')
+            raise CommandError('Lokasi customer Dedi for CUST01 was not created.')
         self.insert(
-            SPECS['lokasi_stock'],
-            {
-                'id': 'TOK01',
-                'nama': 'Toko Maju',
-                'tipe': 'TOKO',
-                'customer_lokasi': str(lokasi.pk),
-            },
+            SPECS['konsinyasi_lokasi'],
+            {'id': 'KNS01', 'nama': 'Konsinyasi Maju Blok B', 'customer_lokasi': str(lokasi.pk)},
         )
 
     def ensure_stock(self):
@@ -284,7 +280,8 @@ class Command(BaseCommand):
         steps = (
             ('stock', Stock.objects.filter(barang_id__in=sample_barang)),
             ('barang', Barang.objects.filter(pk__in=[row['id'] for row in BARANG])),
-            ('stock lokasi', LokasiStock.objects.filter(pk__in=[row['id'] for row in LOKASI] + ['TOK01'])),
+            ('stock lokasi', LokasiStock.objects.filter(pk__in=[row['id'] for row in LOKASI])),
+            ('konsinyasi lokasi', KonsinyasiLokasi.objects.filter(pk='KNS01')),
             ('lokasi customer', LokasiCustomer.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer PIC', CustomerPIC.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer', Customer.objects.filter(pk__in=[row['id'] for row in CUSTOMERS])),

@@ -55,7 +55,7 @@ class GudangFixture(TestCase):
             LokasiStock.objects.create(id=pk, nama=pk, tipe='RAK')
         LokasiStock.objects.create(id='RAK09', nama='Lama', tipe='RAK', aktif=False)
         for pk, tipe in (
-            ('DLV01', 'DELIVERY'), ('OUT01', 'DELIVERY'), ('PCK01', 'PACKING'), ('TOK01', 'TOKO'),
+            ('DLV01', 'DELIVERY'), ('OUT01', 'DELIVERY'), ('PCK01', 'PACKING'),
         ):
             LokasiStock.objects.create(id=pk, nama=pk, tipe=tipe)
 
@@ -122,7 +122,7 @@ class PindahTests(GudangFixture):
             ('0001234', 'GDG01', 'RAK09', 1),  # into an inactive rak
             ('0001234', 'GDG01', 'PCK01', 1),  # into packing
             ('0001234', 'GDG01', 'DLV01', 1),  # onto the truck
-            ('0001234', 'GDG01', 'TOK01', 1),  # out of the warehouse
+            ('0001234', 'GDG01', 'OUT01', 1),  # out of the warehouse
             ('0001234', 'DLV01', 'RAK01', 1),  # off the truck
             ('0001234', 'RAK01', 'RAK01', 1),  # same lokasi
             ('0001234', 'GDG01', 'GDG01', 1),  # gudang to gudang is not a move

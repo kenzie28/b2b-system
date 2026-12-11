@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 dfe67cf + delivery edit after close
+verified: 2026-12-12 PENDING
 universe: live
 description: After any post that adds sellable stock (receipt, cancel, agreement or delivery-edit returns, Pindah barang, Rusak / Lost kembali), give WAITING orders that are now covered a work order, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]
@@ -14,7 +14,7 @@ Releases waiting orders automatically when stock arrives. Not a screen: it runs 
 
 ## Input → Movement → Output
 
-Before a post adds sellable stock, it collects WAITING orders (`min_qty_ditunggu`, no WO, some line below `min_qty`) touching those barang. After the increase, each candidate, oldest `tanggal` first, gets a WO if every line now meets `min_qty` and the customer, barang and (for KO) konsinyasi lokasi are active. Promised qty is `min(qty, stock)`.
+Before a post adds sellable stock, it collects WAITING orders (`min_qty_ditunggu`, no WO, some line below `min_qty`) touching those barang. After the increase, each candidate, oldest `tanggal` first, gets a WO if every line now meets `min_qty` and the customer, barang and (for KO) [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) are active. Promised qty is `min(qty, stock)`.
 
 ## Why this shape
 
@@ -24,7 +24,7 @@ Candidates are collected before the increase so only orders that were short are 
 
 1. `waiting_candidates`. `backend/core/sales/reserve.py:282`
 2. `run_waiting_retry` → `create_work_order`. `backend/core/sales/reserve.py:314`
-3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:484`); WO cancel (`backend/core/sales/fulfillment.py:200`); agreement Salah Kirim returns (`backend/core/sales/fulfillment.py:642`); Salah Kirim returns on a delivery edit after close (`backend/core/sales/fulfillment.py:893`); Pindah barang into a sellable role (`backend/core/gudang/service.py:186`); Rusak / Lost kembali (`backend/core/gudang/writeoff.py:121`)
+3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:484`); WO cancel (`backend/core/sales/fulfillment.py:202`); agreement Salah Kirim returns (`backend/core/sales/fulfillment.py:698`); Salah Kirim returns on a delivery edit after close (`backend/core/sales/fulfillment.py:941`); Pindah barang into a sellable role (`backend/core/gudang/service.py:186`); Rusak / Lost kembali (`backend/core/gudang/writeoff.py:121`)
 
 ## If you change this
 

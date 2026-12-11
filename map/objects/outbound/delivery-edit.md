@@ -3,8 +3,8 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-11 dfe67cf + delivery edit after close
-entity: backend/core/models/documents.py:546
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:548
 description: Written by the agreement when a qty differs, and any number of times later on a closed, delivered order
 ---
 
@@ -16,13 +16,13 @@ A correction after delivery. Code: `DeliveryEdit`, `DeliveryEditDetail`.
 
 At the agreement step the user enters `qty_diterima` per loaded line. If any line differs from `qty_ketemu`, a DE is written (reason Salah Kirim or Barang Rusak) and becomes the reference for the agreement's StockLogs; short units go back to the lantai for Salah Kirim (and can release waiting orders), or leave `DLV01` into a [Barang Rusak](../stock/barang-rusak-lost.md) for Barang Rusak (owner, 2026-12-11). With no difference, no DE is written and the WO is the reference. A DE closes the WO. `qty_final = qty_asli + qty_selisih`.
 
-**After close** (owner, 2026-12-11): a closed order that was delivered can get more DEs, any number. Each starts from the current qty (`current_delivered`). Fewer units come back from the customer side (OUT01, or the konsinyasi lokasi for a KO) to the lantai for Salah Kirim, or into a [Barang Rusak](../stock/barang-rusak-lost.md) (BR, sumber the DE) for Barang Rusak; more units come from sellable stock. Only changed lines are stored. The faktur then uses the current qty and the latest DE.
+**After close** (owner, 2026-12-11): a closed order that was delivered can get more DEs, any number. Each starts from the current qty (`current_delivered`). Fewer units come back from the customer side (OUT01; for a KO they must also be in the KonsinyasiStock of its [KonsinyasiLokasi](../masters/konsinyasi-lokasi.md), which goes down) to the lantai for Salah Kirim, or into a [Barang Rusak](../stock/barang-rusak-lost.md) (BR, sumber the DE) for Barang Rusak; more units come from sellable stock. Only changed lines are stored. The faktur then uses the current qty and the latest DE.
 
 ## Shape
 
-- Header: dokumen PK, order FK (SO/TO/KO/OO), tanggal, alasan. `backend/core/models/documents.py:546`
-- Lines: unique per barang, qty_asli ≥ 0, qty_selisih signed. `backend/core/models/documents.py:570`
-- `_agreement_plan`, `post_agreement`. `backend/core/sales/fulfillment.py:506`, `backend/core/sales/fulfillment.py:624`
+- Header: dokumen PK, order FK (SO/TO/KO/OO), tanggal, alasan. `backend/core/models/documents.py:548`
+- Lines: unique per barang, qty_asli ≥ 0, qty_selisih signed. `backend/core/models/documents.py:572`
+- `_agreement_plan`, `post_agreement`. `backend/core/sales/fulfillment.py:544`, `backend/core/sales/fulfillment.py:680`
 - Handed-off test. `backend/core/sales/state.py:33`
 - After close: `current_delivered`, `can_delivery_edit`, `post_delivery_edit`. `backend/core/sales/fulfillment.py`
 

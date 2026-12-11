@@ -3,8 +3,8 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-11 de84361
-entity: backend/core/registration/registry.py:99
+verified: 2026-12-12 PENDING
+entity: backend/core/registration/registry.py:100
 description: One Spec per master; drives routes, validation, CSV templates and the generated admin master screens
 ---
 
@@ -18,9 +18,9 @@ One table drives URL routes, parsing, validation, duplicate checks, CSV template
 
 ## Shape
 
-- `Column`, `Spec`. `backend/core/registration/registry.py:16`, `backend/core/registration/registry.py:36`
-- `SPECS` (supplier, supplier_pic, customer, customer_pic, customer_lokasi, barang, lokasi_stock, online_store). `backend/core/registration/registry.py:99`
-- `MASTER_KEYS`. `backend/core/registration/registry.py:252`
+- `Column`, `Spec`. `backend/core/registration/registry.py:17`, `backend/core/registration/registry.py:37`
+- `SPECS` (supplier, supplier_pic, customer, customer_pic, customer_lokasi, barang, lokasi_stock, online_store). `backend/core/registration/registry.py:100`
+- `MASTER_KEYS`. `backend/core/registration/registry.py:253`
 - `parse_column`. `backend/core/registration/parsing.py:106`
 - Schema payload. `backend/core/registration/services.py:690`
 

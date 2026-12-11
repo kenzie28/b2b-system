@@ -194,7 +194,7 @@ def parse_header(kind, raw, errors, *, row=None):
                 lokasi = None
             elif kind.code == 'KO' and konsinyasi_lokasi_for(lokasi.pk) is None:
                 errors.add(
-                    'Lokasi customer harus memiliki tepat satu stock lokasi KONSINYASI yang aktif.',
+                    'Lokasi customer harus memiliki tepat satu konsinyasi lokasi yang aktif.',
                     'customer_lokasi',
                     row=row,
                 )

@@ -11,9 +11,12 @@ from core.models import (
     Barang,
     BarangLost,
     BarangRusak,
+    Customer,
     DeliveryEdit,
     DeliveryEditDetail,
+    KonsinyasiLokasi,
     KonsinyasiPenjualan,
+    LokasiCustomer,
     LokasiStock,
     PenerimaanBarang,
     PurchaseOrder,
@@ -82,7 +85,7 @@ class DomainConstraintTests(TestCase):
 
     def test_lokasi_tipe_choices_and_write_off_documents(self):
         self.assertEqual(
-            set(LokasiStock.Tipe.values), {'RAK', 'TOKO', 'KONSINYASI', 'DELIVERY', 'LANTAI', 'PACKING'},
+            set(LokasiStock.Tipe.values), {'RAK', 'DELIVERY', 'LANTAI', 'PACKING'},
         )
         self.assertFalse(hasattr(LokasiStock, 'gudang'))
         rusak = BarangRusak.objects.create(
@@ -195,11 +198,13 @@ class DomainConstraintTests(TestCase):
                 order=purchase_doc,
                 tanggal=timezone.localdate(),
             )
+        customer = Customer.objects.create(id='CUST01', nama='Toko')
+        toko = LokasiCustomer.objects.create(customer=customer, alamat_toko='a', alamat_kirim='b', nama_pic='c')
         with self.assertRaises(ValidationError):
             KonsinyasiPenjualan.objects.create(
                 dokumen=ReferenceDocument.buat('KP', self.user),
                 periode=date(2026, 1, 2),
-                lokasi=self.gudang,
+                lokasi=KonsinyasiLokasi.objects.create(id='KNS01', nama='Konsinyasi', customer_lokasi=toko),
             )
 
     def test_stock_log_sign(self):
