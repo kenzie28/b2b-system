@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 entity: backend/core/models/documents.py:730
 description: BR / BL: stock that left every lokasi as rusak or lost; an open balance per barang that kembali puts back
 ---

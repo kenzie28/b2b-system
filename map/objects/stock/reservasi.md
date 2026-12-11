@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 entity: backend/core/models/documents.py:624
 description: SR / RB / RP: claim stock at a lokasi for a WO line; cancel part of a claim; pack it to a packing area
 ---

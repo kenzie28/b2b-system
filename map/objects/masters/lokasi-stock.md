@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, TOKO, KONSINYASI, DELIVERY (DLV01, OUT01)
 ---

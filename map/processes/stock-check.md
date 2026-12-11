@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 universe: live
 description: Preview each line (SHIP / WAIT / REMOVE) -> post under lock -> WO with SR claims, or HOLD; may create POs for short lines
 consumes: [../objects/outbound/outbound-orders.md, ../objects/outbound/online-order.md, ../objects/stock/stock.md, ../objects/inbound/purchase-order.md]

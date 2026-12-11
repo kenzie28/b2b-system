@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 universe: live
 description: PO create/edit/cancel while OPEN -> one PB raises gudang stock and prices -> PEs correct it later
 consumes: [../objects/masters/supplier.md, ../objects/masters/barang.md, ../objects/masters/lokasi-stock.md]

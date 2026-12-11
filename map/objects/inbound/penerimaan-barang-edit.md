@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 entity: backend/core/models/documents.py:271
 description: Correction of a receipt: Salah Kirim or Barang Rusak, signed qty_delta per line
 ---

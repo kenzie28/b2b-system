@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 entity: backend/core/models/documents.py:227
 description: Goods receipt against a PO: raises gudang stock and supplier prices; writes no StockLog
 ---

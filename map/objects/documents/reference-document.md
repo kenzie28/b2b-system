@@ -3,7 +3,7 @@ type: object
 cluster: documents
 universe: live
 status: verified
-verified: 2026-12-11 uncommitted (base c2eca45)
+verified: 2026-12-11 194de78
 entity: backend/core/models/documents.py:35
 description: Every document id (A80 + type + yymmdd + user + serial), dibuat, update_terakhir
 ---
