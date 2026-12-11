@@ -4,7 +4,7 @@ cluster: platform
 universe: live
 status: verified
 verified: 2026-12-11 de84361
-entity: backend/core/views.py:77
+entity: backend/core/views.py:88
 description: Sign-in through HRD: session keys, local mirror User, allowlist, HasChangedPassword on every API
 ---
 
@@ -14,13 +14,13 @@ Who is signed in. HRD (the separate `hrd-system` service) owns credentials; this
 
 ## Why this shape
 
-Passwords never live here: the mirror user gets an unusable password. The local row exists because sessions and every `user` FK (ReferenceDocument, StockLog, BarcodeHistori, TugasOpname, PendingMasterFile) need one, and `ReferenceDocument` puts `user.pk` in the document id. The only gate is "signed in through HRD + on the allowlist + no longer on the default password"; there are no roles. The Opname module adds its own password ([opname-akses](../gudang/opname-akses.md)).
+Passwords never live here: the mirror user gets an unusable password. The local row exists because sessions and every `user` FK (ReferenceDocument, StockLog, BarcodeHistori, TugasOpname, PendingMasterFile) need one, and `ReferenceDocument` puts `user.pk` in the document id. The only gate is "signed in through HRD + allowed + no longer on the default password"; allowed means the system admin, the env list, or an [akses-b2b](akses-b2b.md) row. There are no roles beyond the one system admin. The Opname module adds its own password ([opname-akses](../gudang/opname-akses.md)).
 
 ## Shape
 
 - HRD client `login`, `me`, `change_password` with `HRD_API_KEY`. `backend/core/hrd.py:76`
-- Allowlist `B2B_LOGIN_ALLOWLIST`. `backend/core/views.py:27`, `backend/b2b_system/settings.py:189`
-- `_mirror_user`. `backend/core/views.py:50`
+- Allowlist `B2B_LOGIN_ALLOWLIST`. `backend/core/views.py:32`, `backend/b2b_system/settings.py:190`
+- `_mirror_user`. `backend/core/views.py:61`
 - Session keys. `backend/core/permissions.py:3`
 - `HasChangedPassword`. `backend/core/permissions.py:8`
 - `master_api` decorator applies it; reused by purchasing, sales and gudang views. Opname uses its own `opname_api`, which adds the same check plus the unlock. `backend/core/registration/views.py:41`, `backend/core/opname/views.py:32`

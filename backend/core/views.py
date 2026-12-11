@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from . import hrd
+from .models import AksesB2B
 from .authentication import SessionAuthentication
 from .permissions import SESSION_HRD_TOKEN, SESSION_KARYAWAN, SESSION_MUST_CHANGE_PASSWORD
 
@@ -24,8 +25,17 @@ def health(request):
     return JsonResponse({'status': 'ok'})
 
 
+def is_system_admin_id(karyawan_id):
+    return bool(settings.SYSTEM_ADMIN_ID) and str(karyawan_id) == settings.SYSTEM_ADMIN_ID
+
+
 def _is_allowed(karyawan_id):
-    return str(karyawan_id) in settings.B2B_LOGIN_ALLOWLIST
+    karyawan_id = str(karyawan_id)
+    return (
+        is_system_admin_id(karyawan_id)
+        or karyawan_id in settings.B2B_LOGIN_ALLOWLIST
+        or AksesB2B.objects.filter(pk=karyawan_id).exists()
+    )
 
 
 def _user_payload(karyawan, must_change_password):
@@ -34,6 +44,7 @@ def _user_payload(karyawan, must_change_password):
         'nama': karyawan.get('nama', ''),
         'level': karyawan.get('level'),
         'must_change_password': bool(must_change_password),
+        'is_system_admin': is_system_admin_id(karyawan.get('karyawan_id')),
     }
 
 

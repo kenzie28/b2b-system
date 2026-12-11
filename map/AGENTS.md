@@ -9,7 +9,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | [CONTEXT.md](CONTEXT.md) | how to walk the map, and what each universe means |
 | [objects/](objects/CONTEXT.md) | one card per model, in clusters: masters, documents, inbound, outbound, stock, gudang, platform |
 | [effects/](effects/CONTEXT.md) | "changing X: open these cards", known drift, what points in from outside |
-| [processes/](processes/CONTEXT.md) | the 12 flows that run: sign-in, registration, seed, Pembelian, order CSV → stock check → fulfillment, waiting retry, KP, Pindah barang, Cetak Barcode, Tugas Opname |
+| [processes/](processes/CONTEXT.md) | the 13 flows that run: System Controls, sign-in, registration, seed, Pembelian, order CSV → stock check → fulfillment, waiting retry, KP, Pindah barang, Cetak Barcode, Tugas Opname |
 | [_meta/schema.md](_meta/schema.md) | card types, frontmatter, the four universes |
 | `_templates/`, `_tools/` | card starters; `index.py` and `links.py` |
 

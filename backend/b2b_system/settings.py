@@ -185,10 +185,14 @@ HRD_API_URL = os.environ.get('HRD_API_URL', 'http://127.0.0.1:8028/api')
 HRD_API_KEY = os.environ.get('HRD_API_KEY', '')
 HRD_API_TIMEOUT = float(os.environ.get('HRD_API_TIMEOUT', '10'))
 
-# karyawan_id values allowed into the B2B System. Empty means nobody.
+# karyawan_id values allowed into the B2B System from the environment. System Controls
+# adds more (AksesB2B rows). The system admin is always allowed.
 B2B_LOGIN_ALLOWLIST = _env_list('B2B_LOGIN_ALLOWLIST')
 
-# The one warehouse (LokasiStock, tipe GUDANG). Migration 0004 creates it.
+# The one karyawan who sees System Controls (Opname password, who may sign in).
+SYSTEM_ADMIN_ID = os.environ.get('SYSTEM_ADMIN_ID', '0000003')
+
+# The one warehouse (LokasiStock, tipe GUDANG). Register it before receiving; the seed adds GDG01.
 GUDANG_ID = os.environ.get('GUDANG_ID', 'GDG01').upper()
 
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/0')

@@ -3,6 +3,7 @@ export interface B2bUser {
   nama: string
   level: number | null
   must_change_password: boolean
+  is_system_admin?: boolean
 }
 
 export type ErrorField = 'karyawan_id' | 'password' | 'new_password'

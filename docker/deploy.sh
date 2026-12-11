@@ -142,7 +142,8 @@ print_urls() {
     echo ""
     echo "Employee login is checked against hrd-system:"
     echo "  HRD_API_URL:          $(env_value HRD_API_URL)"
-    echo "  B2B_LOGIN_ALLOWLIST:  $(env_value B2B_LOGIN_ALLOWLIST '(empty, nobody can sign in)')"
+    echo "  B2B_LOGIN_ALLOWLIST:  $(env_value B2B_LOGIN_ALLOWLIST '(empty)')"
+    echo "  SYSTEM_ADMIN_ID:      $(env_value SYSTEM_ADMIN_ID '0000003 (default)'), adds others on System Controls"
     echo ""
     echo "Browsers call same-origin /api on the admin frontend port;"
     echo "nginx proxies to the backend and injects API_KEY automatically."
@@ -293,8 +294,8 @@ if [ -z "$(env_value HRD_API_KEY)" ]; then
 fi
 
 if [ -z "$(env_value B2B_LOGIN_ALLOWLIST)" ]; then
-    echo "WARNING: B2B_LOGIN_ALLOWLIST is empty in docker/.env, so nobody can sign in."
-    echo "         Set it to comma-separated karyawan IDs, e.g. B2B_LOGIN_ALLOWLIST=0000003"
+    echo "NOTE: B2B_LOGIN_ALLOWLIST is empty in docker/.env. Only the system admin"
+    echo "      (SYSTEM_ADMIN_ID, default 0000003) can sign in until they add people on System Controls."
 fi
 
 if [ "${DO_BUILD}" = true ]; then

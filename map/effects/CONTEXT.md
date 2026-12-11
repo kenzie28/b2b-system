@@ -48,6 +48,7 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 | allowed moves, warehouse roles, Belum di rak | [pindah-barang](../processes/pindah-barang.md), [barang-pindah](../objects/stock/barang-pindah.md), [lokasi-stock](../objects/masters/lokasi-stock.md) |
 | barcodes | [cetak-barcode](../processes/cetak-barcode.md), [barcode-histori](../objects/gudang/barcode-histori.md), [kunci](../objects/gudang/kunci.md) |
 | opname password or assignments | [tugas-opname](../processes/tugas-opname.md), [opname-akses](../objects/gudang/opname-akses.md) |
+| who may sign in, the system admin, System Controls | [system-controls](../processes/system-controls.md), [akses-b2b](../objects/platform/akses-b2b.md), [hrd-session](../objects/platform/hrd-session.md) |
 | sign-in, permissions, API key | [sign-in](../processes/sign-in.md), [hrd-session](../objects/platform/hrd-session.md), [api-key](../objects/platform/api-key.md) |
 | any CSV import (preview / confirm) | [pending-master-file](../objects/platform/pending-master-file.md) and the flow's process card |
 

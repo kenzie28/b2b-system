@@ -24,6 +24,7 @@ import PindahPage from './gudang/PindahPage.tsx'
 import StockLokasiPage from './gudang/StockLokasiPage.tsx'
 import OpnameGate from './opname/OpnameGate.tsx'
 import TugasOpnamePage from './opname/TugasOpnamePage.tsx'
+import SystemControlsPage from './system/SystemControlsPage.tsx'
 
 const MASTER_PATHS = ['suppliers', 'customers', 'barang', 'lokasi-stock', 'online-stores']
 
@@ -84,6 +85,7 @@ export default function App() {
           }
         />
         <Route path="/opname" element={<Navigate to="/opname/tugas" replace />} />
+        <Route path="/system-controls" element={<SystemControlsPage />} />
         <Route path="/konsinyasi-penjualan" element={<KonsinyasiListPage />} />
         <Route path="/konsinyasi-penjualan/new" element={<KonsinyasiFormPage />} />
         <Route path="/konsinyasi-penjualan/:id" element={<KonsinyasiDetailPage />} />

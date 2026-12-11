@@ -7,7 +7,7 @@ import { SchemaProvider } from '../masters/schema.tsx'
 
 type Badge = 'belum_di_rak_merah' | 'barcode_ganda'
 
-type NavItem = { label: string; to: string; end?: boolean; badge?: Badge; heading?: string; children?: NavItem[] }
+type NavItem = { label: string; to: string; end?: boolean; badge?: Badge; heading?: string; children?: NavItem[]; systemAdmin?: boolean }
 
 const NAV: NavItem[] = [
   { label: 'Home', to: '/', end: true },
@@ -35,6 +35,7 @@ const NAV: NavItem[] = [
   { label: 'Barang', to: '/barang' },
   { label: 'Stock Lokasi', to: '/lokasi-stock' },
   { label: 'Online Store', to: '/online-stores' },
+  { label: 'System Controls', to: '/system-controls', heading: 'System', systemAdmin: true },
 ]
 
 const SIDEBAR_STORAGE_KEY = 'b2b-sidebar-open'
@@ -107,7 +108,7 @@ export default function AdminLayout() {
         </div>
         <nav className="app-nav">
           <div className="app-nav-group">
-            {NAV.map((item) => (
+            {NAV.filter((item) => !item.systemAdmin || user?.is_system_admin).map((item) => (
               <div key={item.to}>
                 {item.heading ? <div className="app-nav-heading">{item.heading}</div> : null}
                 {item.children ? (

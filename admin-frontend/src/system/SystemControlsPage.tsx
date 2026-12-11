@@ -1,0 +1,232 @@
+import { useEffect, useState } from 'react'
+import { Alert, App as AntApp, Button, Card, Form, Input, Space, Table, Tag, Typography } from 'antd'
+import { useAuth } from '../auth/AuthContext.tsx'
+import type { RowError } from '../masters/types.ts'
+import { formatError } from '../masters/values.ts'
+import { errorsOf, getAkses, getOpnamePassword, saveAkses, setOpnamePassword } from './api.ts'
+import type { Akses } from './api.ts'
+
+type Draft = { key: string; karyawan_id: string; keterangan: string; nama: string }
+
+let nextKey = 0
+const newKey = () => `row-${nextKey++}`
+
+function Errors({ errors }: { errors: RowError[] }) {
+  if (!errors.length) {
+    return null
+  }
+  return (
+    <Alert
+      type="error"
+      showIcon
+      style={{ marginBottom: 12 }}
+      title={
+        <ul className="error-list">
+          {errors.map((error, index) => (
+            <li key={index}>{formatError(error)}</li>
+          ))}
+        </ul>
+      }
+    />
+  )
+}
+
+function OpnamePasswordCard() {
+  const { message } = AntApp.useApp()
+  const [status, setStatus] = useState<{ password_set: boolean; diubah: string | null } | null>(null)
+  const [errors, setErrors] = useState<RowError[]>([])
+  const [busy, setBusy] = useState(false)
+  const [form] = Form.useForm<{ password: string; ulangi: string }>()
+
+  useEffect(() => {
+    getOpnamePassword()
+      .then(setStatus)
+      .catch((error: unknown) => setErrors(errorsOf(error)))
+  }, [])
+
+  const save = async (values: { password: string; ulangi: string }) => {
+    setBusy(true)
+    setErrors([])
+    try {
+      setStatus(await setOpnamePassword(values.password ?? '', values.ulangi ?? ''))
+      form.resetFields()
+      message.success('Opname password saved.')
+    } catch (error: unknown) {
+      setErrors(errorsOf(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card size="small" title="Tugas Opname Password" style={{ marginBottom: 16 }}>
+      <Typography.Paragraph type="secondary">
+        {status?.password_set
+          ? `A password is set (last changed ${status.diubah?.slice(0, 16).replace('T', ' ')}). Saving a new one replaces it.`
+          : 'No password is set yet, so nobody can open the Opname module.'}
+      </Typography.Paragraph>
+      <Errors errors={errors} />
+      <Form form={form} layout="inline" onFinish={(values) => void save(values)}>
+        <Form.Item name="password" label="New Password">
+          <Input.Password autoComplete="new-password" style={{ width: 200 }} />
+        </Form.Item>
+        <Form.Item name="ulangi" label="Repeat Password">
+          <Input.Password autoComplete="new-password" style={{ width: 200 }} />
+        </Form.Item>
+        <Form.Item>
+          <Button type="primary" htmlType="submit" loading={busy}>
+            Save Password
+          </Button>
+        </Form.Item>
+      </Form>
+    </Card>
+  )
+}
+
+function AllowedEmployeesCard() {
+  const { message } = AntApp.useApp()
+  const [akses, setAkses] = useState<Akses | null>(null)
+  const [rows, setRows] = useState<Draft[]>([])
+  const [paste, setPaste] = useState('')
+  const [errors, setErrors] = useState<RowError[]>([])
+  const [busy, setBusy] = useState(false)
+
+  const apply = (data: Akses) => {
+    setAkses(data)
+    setRows(data.rows.map((row) => ({ key: newKey(), karyawan_id: row.karyawan_id, keterangan: row.keterangan, nama: row.nama })))
+  }
+
+  useEffect(() => {
+    getAkses()
+      .then(apply)
+      .catch((error: unknown) => setErrors(errorsOf(error)))
+  }, [])
+
+  const update = (key: string, changes: Partial<Draft>) =>
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row)))
+
+  const addPasted = () => {
+    const known = new Set(rows.map((row) => row.karyawan_id))
+    const ids = paste
+      .split(/[\s,;]+/)
+      .map((value) => value.trim())
+      .filter((value) => value && !known.has(value))
+    setRows((current) => [...current, ...[...new Set(ids)].map((id) => ({ key: newKey(), karyawan_id: id, keterangan: '', nama: '' }))])
+    setPaste('')
+  }
+
+  const save = async () => {
+    setBusy(true)
+    setErrors([])
+    try {
+      apply(await saveAkses(rows.map((row) => ({ karyawan_id: row.karyawan_id.trim(), keterangan: row.keterangan.trim() }))))
+      message.success('Allowed employees saved.')
+    } catch (error: unknown) {
+      setErrors(errorsOf(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card size="small" title="Employees Allowed To Use The B2B System">
+      <Typography.Paragraph type="secondary">
+        Only these karyawan ids can sign in. Removing someone signs them out the next time their page loads.
+      </Typography.Paragraph>
+      {akses && (
+        <Space wrap style={{ marginBottom: 12 }}>
+          <span>Always allowed:</span>
+          <Tag color="blue">
+            {akses.system_admin.karyawan_id} {akses.system_admin.nama} (System Admin)
+          </Tag>
+          {akses.env.map((person) => (
+            <Tag key={person.karyawan_id}>
+              {person.karyawan_id} {person.nama} (docker/.env)
+            </Tag>
+          ))}
+        </Space>
+      )}
+      <Errors errors={errors} />
+      <Space.Compact style={{ width: '100%', maxWidth: 560, marginBottom: 12 }}>
+        <Input
+          value={paste}
+          placeholder="Paste or type karyawan ids, separated by spaces, commas or new lines"
+          onChange={(event) => setPaste(event.target.value)}
+          onPressEnter={addPasted}
+        />
+        <Button onClick={addPasted}>Add To List</Button>
+      </Space.Compact>
+      <Table
+        size="small"
+        rowKey="key"
+        pagination={false}
+        dataSource={rows}
+        locale={{ emptyText: 'Nobody added here yet.' }}
+        columns={[
+          { title: '#', width: 40, render: (_: unknown, __: Draft, index: number) => index + 1 },
+          {
+            title: 'Karyawan Id',
+            render: (_: unknown, row: Draft) => (
+              <Input
+                size="small"
+                style={{ width: 120 }}
+                maxLength={7}
+                value={row.karyawan_id}
+                onChange={(event) => update(row.key, { karyawan_id: event.target.value })}
+              />
+            ),
+          },
+          { title: 'Nama', render: (_: unknown, row: Draft) => row.nama || <Typography.Text type="secondary">Not signed in yet</Typography.Text> },
+          {
+            title: 'Keterangan',
+            render: (_: unknown, row: Draft) => (
+              <Input
+                size="small"
+                style={{ width: 240 }}
+                value={row.keterangan}
+                onChange={(event) => update(row.key, { keterangan: event.target.value })}
+              />
+            ),
+          },
+          {
+            title: '',
+            width: 90,
+            render: (_: unknown, row: Draft) => (
+              <Button size="small" danger onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}>
+                Remove
+              </Button>
+            ),
+          },
+        ]}
+      />
+      <Space style={{ marginTop: 12 }}>
+        <Button onClick={() => setRows((current) => [...current, { key: newKey(), karyawan_id: '', keterangan: '', nama: '' }])}>
+          Add Row
+        </Button>
+        <Button type="primary" loading={busy} onClick={() => void save()}>
+          Save List
+        </Button>
+      </Space>
+    </Card>
+  )
+}
+
+export default function SystemControlsPage() {
+  const { user } = useAuth()
+  if (!user?.is_system_admin) {
+    return (
+      <div className="page-card">
+        <Alert type="error" showIcon title="Only the system admin can open System Controls." />
+      </div>
+    )
+  }
+  return (
+    <div className="page-card">
+      <div className="page-heading">
+        <Typography.Title level={3}>System Controls</Typography.Title>
+      </div>
+      <OpnamePasswordCard />
+      <AllowedEmployeesCard />
+    </div>
+  )
+}

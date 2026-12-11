@@ -18,14 +18,14 @@ Every quantity is a [stock](../stock/stock.md) row keyed by (barang, lokasi), so
 
 | Id | Role | Named in |
 |---|---|---|
-| `settings.GUDANG_ID` (default `GDG01`) | the warehouse floor; every receipt lands here | `backend/b2b_system/settings.py:191` |
+| `settings.GUDANG_ID` (default `GDG01`) | the warehouse floor; every receipt lands here | `backend/b2b_system/settings.py:196` |
 | `HIL01` | lost (GUDANG tipe, never sold from) | `backend/core/sales/stock.py:27` |
 | `RSK01` | damaged, waiting for a decision (GUDANG tipe) | `backend/core/sales/stock.py:31` |
 | `DLV01` | on the truck (load) | `backend/core/sales/stock.py:28` |
 | `OUT01` | handed to the customer | `backend/core/sales/stock.py:29` |
 | other DELIVERY rows (e.g. `PCK01`) | packing area | `backend/core/gudang/service.py:83` |
 
-**Decision (owner, 2026-12-11): one gudang.** The code has not caught up yet: `docs/gudang-flow.md` says one GUDANG row read through `LokasiStock.gudang()`. On main that method does not exist; purchasing and gudang read `settings.GUDANG_ID` directly, but the sales reserve walk takes **every** active GUDANG-tipe row except HIL01/RSK01 (`backend/core/sales/stock.py:110`), and the seed registers a second gudang `GDG02` with `RAK02` and stock under it. The `gudang` FK and the "RAK must have a GUDANG parent" rule are still in the model. Also, the settings comment says migration 0004 creates the gudang row; on main 0004 is `penerimaan_edit_zero_delta` and no migration creates it: only the seed registers `GDG01`. These are drift to fix, not open questions.
+**Decision (owner, 2026-12-11): one gudang.** The code has not caught up yet: `docs/gudang-flow.md` says one GUDANG row read through `LokasiStock.gudang()`. On main that method does not exist; purchasing and gudang read `settings.GUDANG_ID` directly, but the sales reserve walk takes **every** active GUDANG-tipe row except HIL01/RSK01 (`backend/core/sales/stock.py:110`), and the seed registers a second gudang `GDG02` with `RAK02` and stock under it. The `gudang` FK and the "RAK must have a GUDANG parent" rule are still in the model. No migration creates the gudang row: only the seed registers `GDG01` (the settings comment now says so). These are drift to fix, not open questions.
 
 ## Shape
 

@@ -22,4 +22,5 @@ urlpatterns = [
     path('api/purchasing/', include('core.purchasing.urls')),
     path('api/gudang/', include('core.gudang.urls')),
     path('api/opname/', include('core.opname.urls')),
+    path('api/system/', include('core.system.urls')),
 ]

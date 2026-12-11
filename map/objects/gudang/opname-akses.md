@@ -14,7 +14,7 @@ The password that opens the Opname module. Code: `OpnameAkses`.
 
 ## Why this shape
 
-Opname duties are sensitive, so on top of sign-in the module needs a shared password, set with `manage.py set_opname_password`. Unlocking marks the session; repeated failures lock the user out for a while (counted in the cache). Every opname view checks the unlock.
+Opname duties are sensitive, so on top of sign-in the module needs a shared password, set on System Controls by the system admin, or with `manage.py set_opname_password`. Unlocking marks the session; repeated failures lock the user out for a while (counted in the cache). Every opname view checks the unlock.
 
 ## Shape
 
@@ -41,6 +41,7 @@ Opname duties are sensitive, so on top of sign-in the module needs a shared pass
 |---|---|
 | Opname gate screen | unlock / lock |
 | `set_opname_password` command | writes |
+| System Controls | writes |
 
 ## See
 

@@ -4,7 +4,7 @@ Flows that actually run today, one card each. The list is generated: [_index.md]
 
 | Area | Cards |
 |---|---|
-| platform | sign-in, master-registration, seed-test-data |
+| platform | sign-in, master-registration, seed-test-data, system-controls |
 | Pembelian | pembelian |
 | Penjualan | order-csv-intake → stock-check → fulfillment; waiting-retry (runs inside other posts); konsinyasi-penjualan |
 | Gudang / Opname | pindah-barang, cetak-barcode, tugas-opname |

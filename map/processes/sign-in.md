@@ -14,7 +14,7 @@ A karyawan signs in with HRD credentials and must change the default password be
 
 ## Input → Movement → Output
 
-The input is a karyawan id and password from the login page. Django sends them to HRD, checks the allowlist, mirrors a local user and stores HRD's token in the session. The output is a session; while `must_change_password` is true, every API view returns 403: `master_api` (masters, Pembelian, Penjualan, Gudang) and `opname_api` both apply `HasChangedPassword`.
+The input is a karyawan id and password from the login page. Django sends them to HRD, checks it is allowed (system admin, env list, or [akses-b2b](../objects/platform/akses-b2b.md)), mirrors a local user and stores HRD's token in the session. The output is a session; while `must_change_password` is true, every API view returns 403: `master_api` (masters, Pembelian, Penjualan, Gudang) and `opname_api` both apply `HasChangedPassword`.
 
 ## Why this shape
 
@@ -23,10 +23,10 @@ A password check here would split the source of truth with HRD. Without the 403 
 ## Steps
 
 1. The UI fetches `/api/auth/csrf/`, then POSTs `/api/auth/login/`. `admin-frontend/src/auth/api.ts`
-2. `login_view` → `hrd.login`. `backend/core/views.py:77`, `backend/core/hrd.py:76`
-3. Allowlist, `_mirror_user`, `login()`, `_store_session`. `backend/core/views.py:105`
-4. `/api/auth/me/` re-reads HRD on load; an HRD 401 ends the session. `backend/core/views.py:126`
-5. `change_password_view` → HRD, session stored again with `must_change_password=False`. `backend/core/views.py:151`
+2. `login_view` → `hrd.login`. `backend/core/views.py:88`, `backend/core/hrd.py:76`
+3. Allowlist, `_mirror_user`, `login()`, `_store_session`. `backend/core/views.py:116`
+4. `/api/auth/me/` re-reads HRD on load; an HRD 401 ends the session. `backend/core/views.py:137`
+5. `change_password_view` → HRD, session stored again with `must_change_password=False`. `backend/core/views.py:162`
 6. `HasChangedPassword` lets `master_api` through. `backend/core/permissions.py:8`
 
 ## If you change this
