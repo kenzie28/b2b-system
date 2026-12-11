@@ -1,0 +1,61 @@
+# Change impact: what to open before a change
+
+A catalog. Find the thing you are changing, open the cards listed, and read their **If you change this**. Cards hold the waterfall; this file only points. If this file and a card disagree, fix the card, then this row.
+
+## Masters and shared shape
+
+| Changing | Open |
+|---|---|
+| a master column, kind or rule | [master-registry](../objects/platform/master-registry.md), the master's card, [master-registration](../processes/master-registration.md), [seed-test-data](../processes/seed-test-data.md) |
+| Barang fields or prices | [barang](../objects/masters/barang.md), [pembelian](../processes/pembelian.md), [order-csv-intake](../processes/order-csv-intake.md) (hrg_retail defaults) |
+| a lokasi type, a special id (GDG01, HIL01, RSK01, DLV01, OUT01, packing), or the one-gudang rule | [lokasi-stock](../objects/masters/lokasi-stock.md), [stock](../objects/stock/stock.md), [stock-check](../processes/stock-check.md), [pindah-barang](../processes/pindah-barang.md), [fulfillment](../processes/fulfillment.md), [pembelian](../processes/pembelian.md), [seed-test-data](../processes/seed-test-data.md) |
+| customer, lokasi customer, online store | [customer](../objects/masters/customer.md), [lokasi-customer](../objects/masters/lokasi-customer.md), [online-store](../objects/masters/online-store.md), [order-csv-intake](../processes/order-csv-intake.md) |
+| a qty constraint helper or shared choice (CorrectionReason, JenisAlamat) | [partner-base](../objects/masters/partner-base.md), [penerimaan-barang-edit](../objects/inbound/penerimaan-barang-edit.md), [delivery-edit](../objects/outbound/delivery-edit.md) |
+| document ids, a new document type | [reference-document](../objects/documents/reference-document.md), [document-header](../objects/documents/document-header.md) |
+
+## Stock (the most connected area)
+
+| Changing | Open |
+|---|---|
+| how stock rows change, locking, never-below-zero | [stock](../objects/stock/stock.md), [stock-log](../objects/stock/stock-log.md), then every process that posts stock: [pembelian](../processes/pembelian.md), [fulfillment](../processes/fulfillment.md), [pindah-barang](../processes/pindah-barang.md), [konsinyasi-penjualan](../processes/konsinyasi-penjualan.md) |
+| computer stock, the reserve walk, availability | [stock](../objects/stock/stock.md), [reservasi](../objects/stock/reservasi.md), [stock-check](../processes/stock-check.md), [waiting-retry](../processes/waiting-retry.md) |
+| claims (SR / BR / RP) | [reservasi](../objects/stock/reservasi.md), [work-order](../objects/outbound/work-order.md), [fulfillment](../processes/fulfillment.md), [pindah-barang](../processes/pindah-barang.md) (packed-waiting rule) |
+| StockLog rules or what states read from it | [stock-log](../objects/stock/stock-log.md), [work-order](../objects/outbound/work-order.md) (loaded / handed off) |
+| opname counts (building the later screens) | [stock-opname](../objects/stock/stock-opname.md), [tugas-opname](../objects/gudang/tugas-opname.md), `docs/gudang-flow.md` "Opname counts (later)" |
+
+## Pembelian
+
+| Changing | Open |
+|---|---|
+| PO fields, status, edit / cancel | [purchase-order](../objects/inbound/purchase-order.md), [pembelian](../processes/pembelian.md), [stock-check](../processes/stock-check.md) (creates POs; open lines → WAITING) |
+| receiving or cost rules | [penerimaan-barang](../objects/inbound/penerimaan-barang.md), [barang](../objects/masters/barang.md), [waiting-retry](../processes/waiting-retry.md) |
+| corrections | [penerimaan-barang-edit](../objects/inbound/penerimaan-barang-edit.md), [stock-log](../objects/stock/stock-log.md) |
+
+## Penjualan
+
+| Changing | Open |
+|---|---|
+| order columns, CSV format, order types | [outbound-orders](../objects/outbound/outbound-orders.md), [online-order](../objects/outbound/online-order.md), [order-csv-intake](../processes/order-csv-intake.md), [pending-master-file](../objects/platform/pending-master-file.md) |
+| order state (ENTERED … CLOSED) or the order list filters | [outbound-orders](../objects/outbound/outbound-orders.md), [work-order](../objects/outbound/work-order.md), [fulfillment](../processes/fulfillment.md) |
+| the stock check or min_qty rules | [stock-check](../processes/stock-check.md), [waiting-retry](../processes/waiting-retry.md), [purchase-order](../objects/inbound/purchase-order.md) |
+| checkout, load, agreement, faktur | [fulfillment](../processes/fulfillment.md), [work-order](../objects/outbound/work-order.md), [delivery-edit](../objects/outbound/delivery-edit.md), [stock-opname](../objects/stock/stock-opname.md) |
+| konsinyasi (KO destination, KP) | [konsinyasi-penjualan](../processes/konsinyasi-penjualan.md), [konsinyasi-penjualan card](../objects/outbound/konsinyasi-penjualan.md), [lokasi-customer](../objects/masters/lokasi-customer.md), [fulfillment](../processes/fulfillment.md) |
+
+## Gudang, Opname, platform
+
+| Changing | Open |
+|---|---|
+| allowed moves, warehouse roles, Belum di rak | [pindah-barang](../processes/pindah-barang.md), [barang-pindah](../objects/stock/barang-pindah.md), [lokasi-stock](../objects/masters/lokasi-stock.md) |
+| barcodes | [cetak-barcode](../processes/cetak-barcode.md), [barcode-histori](../objects/gudang/barcode-histori.md), [kunci](../objects/gudang/kunci.md) |
+| opname password or assignments | [tugas-opname](../processes/tugas-opname.md), [opname-akses](../objects/gudang/opname-akses.md) |
+| sign-in, permissions, API key | [sign-in](../processes/sign-in.md), [hrd-session](../objects/platform/hrd-session.md), [api-key](../objects/platform/api-key.md) |
+| any CSV import (preview / confirm) | [pending-master-file](../objects/platform/pending-master-file.md) and the flow's process card |
+
+## Known drift to fix
+
+- One gudang (decided 2026-12-11) is not fully enforced in code: see [lokasi-stock](../objects/masters/lokasi-stock.md).
+- `/api/purchasing/putaway/` is leftover: no screen calls it ([barang-pindah](../objects/stock/barang-pindah.md)).
+
+## What points in from outside
+
+Not recorded yet. The owner deferred this on 2026-12-09 until deployment exists. Known so far: `docker/deploy.sh` reads `HRD_API_KEY` from the hrd-system repo (this repo points out, see [hrd-session](../objects/platform/hrd-session.md)). When CI, deploy hosts or other services start pointing at paths here, add each to the card it lands on.

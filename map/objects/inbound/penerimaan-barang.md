@@ -1,0 +1,49 @@
+---
+type: object
+cluster: inbound
+universe: live
+status: verified
+verified: 2026-12-11 de84361
+entity: backend/core/models/documents.py:227
+description: Goods receipt against a PO: raises gudang stock and supplier prices; writes no StockLog
+---
+
+# PenerimaanBarang (PB)
+
+The one receipt of a PO. Code: `PenerimaanBarang`, `PenerimaanBarangDetail`.
+
+## Why this shape
+
+Receiving is where stock enters the system, so it also owns cost: each line updates Barang and BarangSupplier last price, moving average and arrival dates. Lines may only be barang on the PO; blank dpp/ppn are scaled from the PO line. Quantity lands on the gudang row (`settings.GUDANG_ID`) through `_increase`, **not** `post_log`, so a PB writes no [stock-log](../stock/stock-log.md); the trail is the PB itself. After the increase it runs the waiting retry, so WAITING orders this receipt now covers get a work order in the same transaction.
+
+## Shape
+
+- Header: dokumen PK, purchase_order one-to-one PROTECT, dpp_final, ppn_final. `backend/core/models/documents.py:227`
+- Lines: unique (pb, barang), qty > 0. `backend/core/models/documents.py:247`
+- `receive`. `backend/core/purchasing/service.py:519`
+- `_increase` (direct Stock change). `backend/core/purchasing/service.py:428`
+- `the_gudang`. `backend/core/purchasing/service.py:504`
+- `post_introducing_cost`. `backend/core/purchasing/service.py:385`
+- `_waiting_retry`. `backend/core/purchasing/service.py:484`
+
+## Connected to
+
+- **owns:** PenerimaanBarangDetail
+- **owned-by:** [purchase-order](purchase-order.md)
+- **joins:** [barang](../masters/barang.md), [stock](../stock/stock.md), [lokasi-stock](../masters/lokasi-stock.md)
+- **looks-like-but-is-not:** [penerimaan-barang-edit](penerimaan-barang-edit.md); a PB is never edited in place
+
+## If you change this
+
+- **Hits:** `receive` and the cost functions; Barang / BarangSupplier prices; gudang stock and Belum di rak (`masuk_sejak`); sales waiting retry; `current_receipt` used by PE
+- **Does not hit:** rak rows. Receipts never go straight to a rak; Pindah barang does that
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| Pembelian PO detail → Receive | writes |
+
+## See
+
+- Source: [service.py](../../../backend/core/purchasing/service.py)
