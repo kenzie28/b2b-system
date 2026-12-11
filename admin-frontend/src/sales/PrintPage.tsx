@@ -78,15 +78,15 @@ export default function PrintPage() {
           Print
         </Button>
       </div>
-      <h2>Surat jalan</h2>
+      <h2>Surat Jalan</h2>
       <table className="print-meta">
         <tbody>
           <tr><td>Order</td><td>{data.order} ({data.type})</td></tr>
-          <tr><td>Work order</td><td>{data.work_order}</td></tr>
-          <tr><td>Tanggal order</td><td>{data.tanggal_order}</td></tr>
-          <tr><td>Tanggal cetak</td><td>{data.tanggal_cetak}</td></tr>
+          <tr><td>Work Order</td><td>{data.work_order}</td></tr>
+          <tr><td>Tanggal Order</td><td>{data.tanggal_order}</td></tr>
+          <tr><td>Tanggal Cetak</td><td>{data.tanggal_cetak}</td></tr>
           {data.type === 'OO' ? (
-            <tr><td>Online store</td><td>{data.online_store} · {data.online_store_name} ({data.platform})</td></tr>
+            <tr><td>Online Store</td><td>{data.online_store} · {data.online_store_name} ({data.platform})</td></tr>
           ) : (
             <>
               <tr><td>Customer</td><td>{data.customer} · {data.customer_nama}</td></tr>
@@ -99,7 +99,7 @@ export default function PrintPage() {
       <Lines lines={data.lines} />
       {data.lines_tidak_ditemukan.length > 0 && (
         <>
-          <h4>Tidak ditemukan</h4>
+          <h4>Tidak Ditemukan</h4>
           <Lines lines={data.lines_tidak_ditemukan} />
         </>
       )}

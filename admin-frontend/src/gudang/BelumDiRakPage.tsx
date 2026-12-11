@@ -36,7 +36,7 @@ export default function BelumDiRakPage() {
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>Belum di rak</Typography.Title>
+        <Typography.Title level={3}>Belum Di Rak</Typography.Title>
       </div>
       <Typography.Paragraph type="secondary">
         Qty on the gudang floor that has not been put on a rak. A row turns red when the floor has held this barang for
@@ -68,14 +68,14 @@ export default function BelumDiRakPage() {
           { title: 'Qty', dataIndex: 'qty', align: 'right' as const },
           { title: 'Diklaim', dataIndex: 'diklaim', align: 'right' as const },
           { title: 'Tersedia', dataIndex: 'tersedia', align: 'right' as const },
-          { title: 'Masuk sejak', dataIndex: 'masuk_sejak', render: formatWhen },
+          { title: 'Masuk Sejak', dataIndex: 'masuk_sejak', render: formatWhen },
           {
             title: 'Umur',
             dataIndex: 'umur_jam',
             render: (value: number | null, row: BelumDiRakRow) =>
               row.merah ? <Tag color="red">{formatUmur(value)}</Tag> : formatUmur(value),
           },
-          { title: 'Saran rak', dataIndex: 'saran_rak', render: (value: string | null) => value ?? '-' },
+          { title: 'Saran Rak', dataIndex: 'saran_rak', render: (value: string | null) => value ?? '-' },
         ]}
       />
     </div>

@@ -96,31 +96,31 @@ export default function PurchaseDetailPage() {
                 Receive
               </Button>
               <Button onClick={() => navigate(`/purchase-orders/${po.id}/edit`)}>Edit</Button>
-              <Popconfirm title="Cancel this purchase order?" okText="Cancel order" cancelText="Keep" onConfirm={() => void cancel()}>
-                <Button danger>Cancel order</Button>
+              <Popconfirm title="Cancel this purchase order?" okText="Cancel Order" cancelText="Keep" onConfirm={() => void cancel()}>
+                <Button danger>Cancel Order</Button>
               </Popconfirm>
             </>
           )}
           {po.status === 'RECEIVED' && mode === 'view' && (
             <Button type="primary" onClick={() => setMode('correct')}>
-              New correction
+              New Correction
             </Button>
           )}
-          <Button onClick={() => navigate('/purchase-orders')}>Back to list</Button>
+          <Button onClick={() => navigate('/purchase-orders')}>Back To List</Button>
         </div>
       </div>
       <Errors errors={errors} />
       <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} style={{ marginBottom: 16 }}>
         <Descriptions.Item label="Supplier">
-          {po.supplier} · {po.supplier_nama} {!po.supplier_aktif && <Tag>inactive</Tag>}
+          {po.supplier} · {po.supplier_nama} {!po.supplier_aktif && <Tag>Inactive</Tag>}
         </Descriptions.Item>
         <Descriptions.Item label="Termin">{po.termin_hari} hari</Descriptions.Item>
         <Descriptions.Item label="Tanggal">{po.tanggal}</Descriptions.Item>
         <Descriptions.Item label="Dibuat">
           {po.dibuat.slice(0, 16).replace('T', ' ')} · {po.user}
         </Descriptions.Item>
-        <Descriptions.Item label="DPP (ordered)">{formatMoney(po.dpp)}</Descriptions.Item>
-        <Descriptions.Item label="PPN (ordered)">{formatMoney(po.ppn)}</Descriptions.Item>
+        <Descriptions.Item label="DPP (Ordered)">{formatMoney(po.dpp)}</Descriptions.Item>
+        <Descriptions.Item label="PPN (Ordered)">{formatMoney(po.ppn)}</Descriptions.Item>
       </Descriptions>
 
       {mode === 'receive' && <ReceiveForm po={po} onCancel={() => setMode('view')} onDone={(data) => done(data, 'Received.')} />}
@@ -128,7 +128,7 @@ export default function PurchaseDetailPage() {
         <CorrectionForm po={po} onCancel={() => setMode('view')} onDone={(data) => done(data, 'Correction posted.')} />
       )}
 
-      <Typography.Title level={5}>Ordered lines</Typography.Title>
+      <Typography.Title level={5}>Ordered Lines</Typography.Title>
       <Table
         size="small"
         rowKey="barang"
@@ -153,10 +153,10 @@ export default function PurchaseDetailPage() {
               {po.penerimaan.id} · {po.penerimaan.tanggal} · {po.penerimaan.user}
             </Descriptions.Item>
             <Descriptions.Item label="Gudang">{po.penerimaan.gudang}</Descriptions.Item>
-            <Descriptions.Item label="DPP / PPN at receipt">
+            <Descriptions.Item label="DPP / PPN At Receipt">
               {formatMoney(po.penerimaan.dpp_final)} / {formatMoney(po.penerimaan.ppn_final)}
             </Descriptions.Item>
-            <Descriptions.Item label="DPP / PPN now">
+            <Descriptions.Item label="DPP / PPN Now">
               <strong>
                 {formatMoney(po.penerimaan.dpp_now)} / {formatMoney(po.penerimaan.ppn_now)}
               </strong>
@@ -169,11 +169,11 @@ export default function PurchaseDetailPage() {
             dataSource={po.receipt ?? []}
             columns={[
               { title: 'Barang', render: (_: unknown, row: ReceiptRow) => `${row.barang} · ${row.nama}` },
-              { title: 'PO qty', dataIndex: 'po_qty', align: 'right' as const },
-              { title: 'PB qty', dataIndex: 'pb_qty', align: 'right' as const },
-              { title: 'Qty now', dataIndex: 'qty_now', align: 'right' as const, render: (value: number) => <strong>{value}</strong> },
-              { title: 'DPP now', dataIndex: 'dpp_now', align: 'right' as const, render: formatMoney },
-              { title: 'PPN now', dataIndex: 'ppn_now', align: 'right' as const, render: formatMoney },
+              { title: 'PO Qty', dataIndex: 'po_qty', align: 'right' as const },
+              { title: 'PB Qty', dataIndex: 'pb_qty', align: 'right' as const },
+              { title: 'Qty Now', dataIndex: 'qty_now', align: 'right' as const, render: (value: number) => <strong>{value}</strong> },
+              { title: 'DPP Now', dataIndex: 'dpp_now', align: 'right' as const, render: formatMoney },
+              { title: 'PPN Now', dataIndex: 'ppn_now', align: 'right' as const, render: formatMoney },
             ]}
           />
           <Typography.Title level={5} style={{ marginTop: 24 }}>
@@ -195,24 +195,24 @@ export default function PurchaseDetailPage() {
                     dataSource={edit.lines}
                     columns={[
                       { title: 'Barang', dataIndex: 'barang' },
-                      { title: 'Qty delta', dataIndex: 'qty_delta', align: 'right' as const },
-                      { title: 'DPP terbaru', dataIndex: 'dpp_terbaru', align: 'right' as const, render: formatMoney },
-                      { title: 'PPN terbaru', dataIndex: 'ppn_terbaru', align: 'right' as const, render: formatMoney },
+                      { title: 'Qty Delta', dataIndex: 'qty_delta', align: 'right' as const },
+                      { title: 'DPP Terbaru', dataIndex: 'dpp_terbaru', align: 'right' as const, render: formatMoney },
+                      { title: 'PPN Terbaru', dataIndex: 'ppn_terbaru', align: 'right' as const, render: formatMoney },
                     ]}
                   />
                 ),
               }}
               columns={[
                 { title: 'Id', dataIndex: 'id' },
-                { title: 'Tanggal edit', dataIndex: 'tanggal_edit' },
+                { title: 'Tanggal Edit', dataIndex: 'tanggal_edit' },
                 { title: 'Posted', dataIndex: 'tanggal_dokumen' },
                 {
                   title: 'Keterangan',
                   dataIndex: 'keterangan',
                   render: (value: string) => KETERANGAN.find((item) => item.value === value)?.label ?? value,
                 },
-                { title: 'DPP change', dataIndex: 'dpp_selisih', align: 'right' as const, render: formatMoney },
-                { title: 'PPN change', dataIndex: 'ppn_selisih', align: 'right' as const, render: formatMoney },
+                { title: 'DPP Change', dataIndex: 'dpp_selisih', align: 'right' as const, render: formatMoney },
+                { title: 'PPN Change', dataIndex: 'ppn_selisih', align: 'right' as const, render: formatMoney },
                 { title: 'User', dataIndex: 'user' },
               ]}
             />
@@ -222,7 +222,7 @@ export default function PurchaseDetailPage() {
         </>
       )}
       <div style={{ marginTop: 16 }}>
-        <Link to="/putaway">Putaway to rak →</Link>
+        <Link to="/putaway">Putaway To Rak →</Link>
       </div>
     </div>
   )
@@ -309,7 +309,7 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
   }
 
   return (
-    <Card title="Receive (penerimaan barang)" size="small" style={{ marginBottom: 24 }}>
+    <Card title="Receive (Penerimaan Barang)" size="small" style={{ marginBottom: 24 }}>
       <Alert
         type="info"
         showIcon
@@ -344,9 +344,9 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
         scroll={{ x: 'max-content' }}
         columns={[
           { title: 'Barang', render: (_: unknown, row: ReceiveLine) => `${row.line.barang} · ${row.line.nama}` },
-          { title: 'PO qty', render: (_: unknown, row: ReceiveLine) => row.line.qty, align: 'right' as const },
+          { title: 'PO Qty', render: (_: unknown, row: ReceiveLine) => row.line.qty, align: 'right' as const },
           {
-            title: 'Received qty',
+            title: 'Received Qty',
             render: (_: unknown, row: ReceiveLine, index: number) => (
               <Input
                 id={`receive-qty-${row.line.barang}`}
@@ -379,7 +379,7 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
               <Space size={4}>
                 {row.touched && (
                   <Button size="small" type="link" onClick={() => setRow(index, { touched: false, ...suggestReceive(row.line, row.qty) })}>
-                    Use suggestion
+                    Use Suggestion
                   </Button>
                 )}
                 <Button size="small" type="text" onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
@@ -403,7 +403,7 @@ function ReceiveForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel: ()
       <Errors errors={errors} />
       <div className="toolbar" style={{ marginTop: 12 }}>
         <Button type="primary" loading={saving} disabled={!rows.length || !gudang?.ready} onClick={() => void save()}>
-          Save receipt
+          Save Receipt
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>
@@ -508,7 +508,7 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
   }
 
   return (
-    <Card title="New correction (penerimaan barang edit)" size="small" style={{ marginBottom: 24 }}>
+    <Card title="New Correction (Penerimaan Barang Edit)" size="small" style={{ marginBottom: 24 }}>
       <Alert
         type="info"
         showIcon
@@ -530,7 +530,7 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
           status={errors.some((error) => error.field === 'keterangan') ? 'error' : undefined}
           onChange={setKeterangan}
         />
-        <span>Tanggal edit</span>
+        <span>Tanggal Edit</span>
         <Input
           type="date"
           value={tanggal}
@@ -548,7 +548,7 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
           style={{ minWidth: 300 }}
           options={receipt.map((row) => ({
             value: row.barang,
-            label: `${row.barang} · ${row.nama} (now ${row.qty_now})`,
+            label: `${row.barang} · ${row.nama} (Now ${row.qty_now})`,
             disabled: rows.some((item) => item.barang === row.barang),
           }))}
           onChange={(value: string) => addReceiptRow(value)}
@@ -573,13 +573,13 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
             title: 'Barang',
             render: (_: unknown, row: CorrectionLine) => (
               <span>
-                {row.barang} · {row.nama} {!row.current && <Tag color="gold">new to receipt</Tag>}
+                {row.barang} · {row.nama} {!row.current && <Tag color="gold">New To Receipt</Tag>}
               </span>
             ),
           },
-          { title: 'Qty now', align: 'right' as const, render: (_: unknown, row: CorrectionLine) => row.current?.qty_now ?? 0 },
+          { title: 'Qty Now', align: 'right' as const, render: (_: unknown, row: CorrectionLine) => row.current?.qty_now ?? 0 },
           {
-            title: 'Qty delta',
+            title: 'Qty Delta',
             render: (_: unknown, row: CorrectionLine, index: number) => (
               <Input
                 size="small"
@@ -594,7 +594,7 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
             ),
           },
           {
-            title: 'Qty after',
+            title: 'Qty After',
             align: 'right' as const,
             render: (_: unknown, row: CorrectionLine) => {
               const after = (row.current?.qty_now ?? 0) + (Number(row.delta) || 0)
@@ -624,7 +624,7 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
               <Space size={4}>
                 {row.touched && (
                   <Button size="small" type="link" onClick={() => setRow(index, { touched: false, ...suggestCorrection(row, row.delta) })}>
-                    Use suggestion
+                    Use Suggestion
                   </Button>
                 )}
                 <Button size="small" type="text" onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
@@ -638,7 +638,7 @@ function CorrectionForm({ po, onCancel, onDone }: { po: PurchaseOrder; onCancel:
       <Errors errors={errors} />
       <div className="toolbar" style={{ marginTop: 12 }}>
         <Button type="primary" loading={saving} disabled={!rows.length || !keterangan} onClick={() => void save()}>
-          Post correction
+          Post Correction
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>

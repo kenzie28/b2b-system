@@ -111,7 +111,7 @@ export default function OrderFormPage() {
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          title="Order tidak disimpan"
+          title="Order Tidak Disimpan"
           description={
             <ul className="error-list">
               {headerErrors.map((error, index) => (
@@ -140,7 +140,7 @@ export default function OrderFormPage() {
                 options={customerOptions.map((item) => ({ value: String(item.id), label: `${item.id} · ${item.nama}` }))}
               />
             </Form.Item>
-            <Form.Item label="Lokasi customer">
+            <Form.Item label="Lokasi Customer">
               <Select
                 value={lokasi}
                 onChange={setLokasi}
@@ -150,7 +150,7 @@ export default function OrderFormPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item label="Jenis alamat">
+            <Form.Item label="Jenis Alamat">
               <Select value={jenisAlamat} onChange={setJenisAlamat} options={ALAMAT.map((value) => ({ value, label: value }))} />
             </Form.Item>
             <Form.Item>
@@ -160,7 +160,7 @@ export default function OrderFormPage() {
             </Form.Item>
           </>
         ) : (
-          <Form.Item label="Online store">
+          <Form.Item label="Online Store">
             <Select
               value={store}
               onChange={setStore}

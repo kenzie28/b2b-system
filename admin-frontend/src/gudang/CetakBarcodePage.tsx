@@ -102,9 +102,9 @@ export default function CetakBarcodePage() {
           <Card size="small" style={{ marginBottom: 16 }}>
             <Descriptions size="small" column={1}>
               <Descriptions.Item label="Barang">
-                {detail.id} · {detail.nama} {detail.aktif ? null : <Tag>inactive</Tag>}
+                {detail.id} · {detail.nama} {detail.aktif ? null : <Tag>Inactive</Tag>}
               </Descriptions.Item>
-              <Descriptions.Item label="Current barcode">
+              <Descriptions.Item label="Current Barcode">
                 {detail.barcode ? (
                   <Space direction="vertical" size={0}>
                     <Barcode code={detail.barcode} height={40} />
@@ -113,10 +113,10 @@ export default function CetakBarcodePage() {
                     </span>
                   </Space>
                 ) : (
-                  <Tag color="orange">none</Tag>
+                  <Tag color="orange">None</Tag>
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label="In the warehouse">
+              <Descriptions.Item label="In The Warehouse">
                 {detail.stock.length ? detail.stock.map((row) => `${row.lokasi}: ${row.qty}`).join(', ') : '0'}
               </Descriptions.Item>
             </Descriptions>
@@ -129,7 +129,7 @@ export default function CetakBarcodePage() {
               />
             ) : null}
           </Card>
-          <Card size="small" title="New barcode" style={{ marginBottom: 16 }}>
+          <Card size="small" title="New Barcode" style={{ marginBottom: 16 }}>
             <Space wrap>
               <Input
                 autoFocus
@@ -141,9 +141,9 @@ export default function CetakBarcodePage() {
                 }}
                 style={{ width: 260 }}
               />
-              <Button onClick={() => void suggest()}>Buat otomatis</Button>
+              <Button onClick={() => void suggest()}>Buat Otomatis</Button>
               <Button type="primary" loading={saving} disabled={blocked} onClick={() => void save()}>
-                Save and print
+                Save And Print
               </Button>
             </Space>
             {code && check?.masalah ? <Alert type="error" showIcon style={{ marginTop: 8 }} title={check.masalah} /> : null}
@@ -157,15 +157,15 @@ export default function CetakBarcodePage() {
             ) : null}
             {code && check && !check.masalah && !check.dipakai.length && code !== detail.barcode ? (
               <div style={{ marginTop: 8 }}>
-                <Barcode code={code} height={40} /> <Tag color="green">free</Tag>
+                <Barcode code={code} height={40} /> <Tag color="green">Free</Tag>
               </div>
             ) : null}
           </Card>
-          <Card size="small" title="Print labels again" style={{ marginBottom: 16 }}>
+          <Card size="small" title="Print Labels Again" style={{ marginBottom: 16 }}>
             <Space>
               <InputNumber min={1} max={1000} value={copies} onChange={(value) => setCopies(Number(value) || 1)} />
               <Button disabled={!detail.barcode} onClick={() => openPrint(detail, copies)}>
-                Print current barcode
+                Print Current Barcode
               </Button>
             </Space>
           </Card>

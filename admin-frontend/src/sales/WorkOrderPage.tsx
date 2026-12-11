@@ -33,7 +33,7 @@ function Errors({ errors }: { errors: RowError[] }) {
 function CsvButton({ grid, onRows, onErrors }: { grid: string; onRows: (rows: Record<string, string>[]) => void; onErrors: (e: RowError[]) => void }) {
   return (
     <FileButton
-      label="Fill from CSV"
+      label="Fill From CSV"
       onFile={async (file) => {
         try {
           const result = await gridCsv(grid, file)
@@ -126,12 +126,12 @@ export default function WorkOrderPage() {
         <div className="toolbar">
           {wo.can_print && (
             <Link to={`/work-orders/${wo.id}/print`} target="_blank">
-              <Button>Print surat jalan</Button>
+              <Button>Print Surat Jalan</Button>
             </Link>
           )}
           {wo.has_faktur && (
             <Button onClick={() => void downloadCsv(`/api/sales/work-orders/${wo.id}/faktur/`, `faktur-${wo.order}.csv`)}>
-              Download faktur
+              Download Faktur
             </Button>
           )}
         </div>
@@ -143,7 +143,7 @@ export default function WorkOrderPage() {
         </Descriptions.Item>
         <Descriptions.Item label="Tanggal">{wo.tanggal}</Descriptions.Item>
         <Descriptions.Item label="User">{wo.user}</Descriptions.Item>
-        <Descriptions.Item label="Delivery edit">{wo.delivery_edit ?? '—'}</Descriptions.Item>
+        <Descriptions.Item label="Delivery Edit">{wo.delivery_edit ?? '—'}</Descriptions.Item>
       </Descriptions>
 
       <Typography.Title level={5} style={{ marginTop: 16 }}>Lines</Typography.Title>
@@ -155,8 +155,8 @@ export default function WorkOrderPage() {
         columns={[
           { title: 'Barang', dataIndex: 'barang' },
           { title: 'Nama', dataIndex: 'nama' },
-          { title: 'Qty diminta', dataIndex: 'qty_diminta' },
-          { title: 'Qty ketemu', dataIndex: 'qty_ketemu' },
+          { title: 'Qty Diminta', dataIndex: 'qty_diminta' },
+          { title: 'Qty Ketemu', dataIndex: 'qty_ketemu' },
           { title: 'Hilang', dataIndex: 'qty_hilang' },
         ]}
       />
@@ -171,12 +171,12 @@ export default function WorkOrderPage() {
           { title: 'Barang', render: (_: unknown, claim: Claim) => `${claim.barang} · ${claim.nama}` },
           { title: 'Lokasi', render: (_: unknown, claim: Claim) => claimLokasi(claim) },
           { title: 'Qty', dataIndex: 'qty' },
-          { title: 'Qty sisa', dataIndex: 'qty_sisa' },
+          { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
         ]}
       />
 
       {wo.can_cancel && openClaims.length > 0 && (
-        <Card size="small" title="Cancel a claim" style={{ marginTop: 16 }}>
+        <Card size="small" title="Cancel A Claim" style={{ marginTop: 16 }}>
           <Table
             size="small"
             rowKey="id"
@@ -186,9 +186,9 @@ export default function WorkOrderPage() {
               { title: 'SR', dataIndex: 'id' },
               { title: 'Barang', render: (_: unknown, claim: Claim) => `${claim.barang} · ${claim.nama}` },
               { title: 'Lokasi', render: (_: unknown, claim: Claim) => claimLokasi(claim) },
-              { title: 'Qty sisa', dataIndex: 'qty_sisa' },
+              { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
               {
-                title: 'Batal qty',
+                title: 'Batal Qty',
                 render: (_: unknown, claim: Claim) => (
                   <Input
                     size="small"
@@ -230,7 +230,7 @@ export default function WorkOrderPage() {
                 )
               }
             >
-              Post cancel
+              Post Cancel
             </Button>
           </Space>
         </Card>
@@ -239,7 +239,7 @@ export default function WorkOrderPage() {
       {wo.can_checkout && (
         <Card size="small" title="Checkout" style={{ marginTop: 16 }}>
           <Space style={{ marginBottom: 8 }} wrap>
-            <span>Packing lokasi</span>
+            <span>Packing Lokasi</span>
             <Select
               style={{ width: 220 }}
               value={packing}
@@ -261,9 +261,9 @@ export default function WorkOrderPage() {
               { title: 'SR', dataIndex: 'id' },
               { title: 'Barang', render: (_: unknown, claim: Record<string, unknown>) => `${claim.barang} · ${claim.nama}` },
               { title: 'Lokasi', render: (_: unknown, claim: Record<string, unknown>) => claimLokasi(claim as unknown as Claim) },
-              { title: 'Qty sisa', dataIndex: 'qty_sisa' },
+              { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
               {
-                title: 'Qty packed',
+                title: 'Qty Packed',
                 render: (_: unknown, claim: Record<string, unknown>) => (
                   <Input
                     size="small"
@@ -278,7 +278,7 @@ export default function WorkOrderPage() {
               },
               { title: 'Missing', dataIndex: 'missing', render: (value: number | null) => (value ? <Tag color="red">{value}</Tag> : value ?? '') },
               {
-                title: 'Latest opname',
+                title: 'Latest Opname',
                 render: (_: unknown, row: Record<string, unknown>) => {
                   const opname = row.latest_opname as Record<string, unknown> | null | undefined
                   if (opname === undefined) {
@@ -324,7 +324,7 @@ export default function WorkOrderPage() {
                 })
               }
             >
-              Post checkout
+              Post Checkout
             </Button>
           </Space>
         </Card>
@@ -357,7 +357,7 @@ export default function WorkOrderPage() {
               </Button>
             </>
           ) : (
-            <Button onClick={() => void call(() => woGet<{ lines: Rows; logs: Rows }>(wo.id, 'load'), setLoadPreview)}>Review load</Button>
+            <Button onClick={() => void call(() => woGet<{ lines: Rows; logs: Rows }>(wo.id, 'load'), setLoadPreview)}>Review Load</Button>
           )}
         </Card>
       )}
@@ -370,7 +370,7 @@ export default function WorkOrderPage() {
               onErrors={setErrors}
               onRows={(rows) => setDiterima(Object.fromEntries(rows.map((row) => [row.barang, row.qty_diterima])))}
             />
-            <span>Alasan (when a qty differs)</span>
+            <span>Alasan (When A Qty Differs)</span>
             <Select
               allowClear
               style={{ width: 180 }}
@@ -389,9 +389,9 @@ export default function WorkOrderPage() {
             columns={[
               { title: 'Barang', dataIndex: 'barang' },
               { title: 'Nama', dataIndex: 'nama' },
-              { title: 'Qty dikirim', dataIndex: 'qty_ketemu' },
+              { title: 'Qty Dikirim', dataIndex: 'qty_ketemu' },
               {
-                title: 'Qty diterima',
+                title: 'Qty Diterima',
                 render: (_: unknown, line: { barang: string }) => (
                   <Input
                     size="small"
@@ -468,7 +468,7 @@ export default function WorkOrderPage() {
                 )
               }
             >
-              Post agreement
+              Post Agreement
             </Button>
           </Space>
         </Card>

@@ -38,10 +38,10 @@ export default function HomePage() {
     <>
       {health.kind === 'loading' && <Typography.Text>Checking API…</Typography.Text>}
       {health.kind === 'ok' && (
-        <Alert type="success" title="API health" description={health.detail} />
+        <Alert type="success" title="API Health" description={health.detail} />
       )}
       {health.kind === 'error' && (
-        <Alert type="error" title="API health" description={health.detail} />
+        <Alert type="error" title="API Health" description={health.detail} />
       )}
     </>
   )

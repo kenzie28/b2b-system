@@ -84,7 +84,7 @@ export default function OpnameGate({ children }: { children: ReactNode }) {
             void lock().then(refresh)
           }}
         >
-          Kunci opname
+          Kunci Opname
         </Button>
       </div>
       {children}

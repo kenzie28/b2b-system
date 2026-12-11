@@ -110,7 +110,7 @@ export default function PurchaseFormPage() {
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>{existing ? `Edit ${existing.id}` : 'Create purchase order'}</Typography.Title>
+        <Typography.Title level={3}>{existing ? `Edit ${existing.id}` : 'Create Purchase Order'}</Typography.Title>
       </div>
       <Descriptions column={1} size="small" bordered style={{ maxWidth: 640, marginBottom: 16 }}>
         <Descriptions.Item label="Supplier">
@@ -134,7 +134,7 @@ export default function PurchaseFormPage() {
             title: 'Barang',
             render: (_: unknown, line: Line) => (
               <span>
-                {line.barang} · {line.nama} {!line.aktif && <Tag>inactive</Tag>}
+                {line.barang} · {line.nama} {!line.aktif && <Tag>Inactive</Tag>}
               </span>
             ),
           },

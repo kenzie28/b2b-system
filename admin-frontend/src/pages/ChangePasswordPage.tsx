@@ -44,7 +44,7 @@ export default function ChangePasswordPage() {
     <div className="auth-screen">
       <Card className="auth-card">
         <Typography.Title level={3} style={{ textAlign: 'center', marginTop: 0 }}>
-          Change password
+          Change Password
         </Typography.Title>
         {mustChangePassword ? (
           <Alert
@@ -63,7 +63,7 @@ export default function ChangePasswordPage() {
         <Form<ChangePasswordForm> layout="vertical" onFinish={onFinish} requiredMark={false}>
           <Form.Item
             name="new_password"
-            label="New password"
+            label="New Password"
             rules={[{ required: true, message: 'Enter a new password.' }]}
           >
             <Input.Password autoComplete="new-password" autoFocus />

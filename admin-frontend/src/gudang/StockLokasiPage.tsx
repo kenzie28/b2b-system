@@ -30,7 +30,7 @@ export default function StockLokasiPage() {
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>Stock per lokasi</Typography.Title>
+        <Typography.Title level={3}>Stock Per Lokasi</Typography.Title>
       </div>
       <Space wrap style={{ marginBottom: 12 }}>
         <BarangPicker supplier="" onPick={setBarang} placeholder="Filter barang: id, barcode, or name" />
@@ -69,7 +69,7 @@ export default function StockLokasiPage() {
             align: 'right' as const,
             render: (value: number, row: StockRow) => (row.peran === 'PACKING' ? `${value} left over` : value),
           },
-          { title: 'Masuk sejak', dataIndex: 'masuk_sejak', render: formatWhen },
+          { title: 'Masuk Sejak', dataIndex: 'masuk_sejak', render: formatWhen },
           {
             title: '',
             render: (_: unknown, row: StockRow) =>

@@ -76,7 +76,7 @@ export function KonsinyasiListPage() {
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>Konsinyasi penjualan</Typography.Title>
+        <Typography.Title level={3}>Konsinyasi Penjualan</Typography.Title>
         <div className="toolbar">
           <Button type="primary" onClick={() => navigate('/konsinyasi-penjualan/new')}>
             New
@@ -101,7 +101,7 @@ export function KonsinyasiListPage() {
       <Pagination style={{ marginTop: 12 }} current={page} total={total} pageSize={20} showSizeChanger={false} onChange={setPage} />
       <SalesCsvModal
         open={csvOpen}
-        title="Konsinyasi penjualan"
+        title="Konsinyasi Penjualan"
         base={BASE}
         templateName="konsinyasi-penjualan.csv"
         example={KONSINYASI_EXAMPLE}
@@ -161,13 +161,13 @@ export function KonsinyasiFormPage() {
 
   return (
     <div className="page-card">
-      <Typography.Title level={3}>New konsinyasi penjualan</Typography.Title>
+      <Typography.Title level={3}>New Konsinyasi Penjualan</Typography.Title>
       <ErrorList errors={errors} />
       <Form layout="vertical" style={{ maxWidth: 480 }}>
         <Form.Item label="Bulan">
           <Input type="month" value={periode} onChange={(event) => { setPeriode(event.target.value); setPreview(null) }} />
         </Form.Item>
-        <Form.Item label="Lokasi konsinyasi">
+        <Form.Item label="Lokasi Konsinyasi">
           <Select
             value={lokasi}
             onChange={(value) => { setLokasi(value); setPreview(null) }}
@@ -194,7 +194,7 @@ export function KonsinyasiFormPage() {
             { title: 'Barang', dataIndex: 'barang' },
             { title: 'Nama', dataIndex: 'nama' },
             { title: 'Qty', dataIndex: 'qty' },
-            { title: 'Hrg jual', dataIndex: 'hrg_jual' },
+            { title: 'Hrg Jual', dataIndex: 'hrg_jual' },
             { title: 'Diskon %', dataIndex: 'diskon_persentase' },
             { title: 'Nilai', dataIndex: 'nilai' },
             {

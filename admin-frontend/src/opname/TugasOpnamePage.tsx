@@ -101,7 +101,7 @@ export default function TugasOpnamePage() {
         <DatePicker picker="month" allowClear={false} value={month} onChange={(value) => value && setMonth(value.startOf('month'))} />
         <Switch checked={onlyEmpty} onChange={setOnlyEmpty} /> Unassigned only
         <Button disabled={!editable} onClick={() => void salin()}>
-          Salin dari bulan lalu
+          Salin Dari Bulan Lalu
         </Button>
         <Button disabled={!editable} onClick={() => setCsvOpen(true)}>
           Upload CSV
@@ -145,13 +145,13 @@ export default function TugasOpnamePage() {
             title: 'Lokasi',
             render: (_: unknown, row: TugasRow) => (
               <span style={{ opacity: row.aktif ? 1 : 0.5 }}>
-                {row.lokasi} · {row.lokasi_nama} {row.tipe === 'GUDANG' ? <Tag>floor</Tag> : null}
-                {row.aktif ? null : <Tag>inactive</Tag>}
+                {row.lokasi} · {row.lokasi_nama} {row.tipe === 'GUDANG' ? <Tag>Floor</Tag> : null}
+                {row.aktif ? null : <Tag>Inactive</Tag>}
               </span>
             ),
           },
           {
-            title: 'Karyawan id',
+            title: 'Karyawan Id',
             render: (_: unknown, row: TugasRow) =>
               editable && (row.aktif || row.karyawan_id) ? (
                 <AutoComplete
@@ -171,10 +171,10 @@ export default function TugasOpnamePage() {
             title: 'Nama',
             render: (_: unknown, row: TugasRow) => {
               const id = valueOf(row)
-              return id ? names[id] || (id === row.karyawan_id ? row.karyawan_nama : '') || <Typography.Text type="secondary">unknown here</Typography.Text> : '-'
+              return id ? names[id] || (id === row.karyawan_id ? row.karyawan_nama : '') || <Typography.Text type="secondary">Unknown Here</Typography.Text> : '-'
             },
           },
-          { title: 'Diubah oleh', dataIndex: 'diubah_oleh', render: (value: string) => value || '-' },
+          { title: 'Diubah Oleh', dataIndex: 'diubah_oleh', render: (value: string) => value || '-' },
           { title: 'Diubah', dataIndex: 'diubah', render: (value: string | null) => (value ? value.slice(0, 16).replace('T', ' ') : '-') },
           { title: '', render: (_: unknown, row: TugasRow) => <Typography.Text type="danger">{errorFor(row.lokasi)}</Typography.Text> },
         ]}

@@ -203,7 +203,7 @@ export default function SalesCsvModal({
           type="error"
           showIcon
           style={{ margin: '12px 0' }}
-          title={preview?.detail || 'Fix the file before confirm'}
+          title={preview?.detail || 'Fix The File Before Confirm'}
           description={
             <ul className="error-list">
               {shown.slice(0, 50).map((error, index) => (

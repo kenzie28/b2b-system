@@ -6,6 +6,7 @@ import { downloadCsv, errorsOf, listMasters } from './api.ts'
 import { useMaster } from './schema.tsx'
 import type { MasterRecord, RowError } from './types.ts'
 import { formatError } from './values.ts'
+import { titleCase } from '../titleCase.ts'
 
 function cell(value: unknown): string {
   if (value == null || value === '') {
@@ -87,9 +88,9 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
                   void downloadCsv(`/api/masters/${child.path}/template/`, `${child.path}.csv`)
                 }
               >
-                {child.label} template
+                {child.label} Template
               </Button>
-              <Button onClick={() => setCsvPath(child.path)}>{child.label} upload</Button>
+              <Button onClick={() => setCsvPath(child.path)}>{child.label} Upload</Button>
             </span>
           ))}
           {(master.path === 'customers' || master.path === 'lokasi-stock') && (
@@ -98,7 +99,7 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
                 void downloadCsv('/api/masters/customer-lokasi/reference/', 'customer-lokasi-reference.csv')
               }
             >
-              Lokasi reference
+              Lokasi Reference
             </Button>
           )}
         </div>
@@ -127,7 +128,7 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
         {master.filters.includes('aktif') && (
           <Select
             allowClear
-            placeholder="aktif"
+            placeholder="Aktif"
             style={{ width: 120 }}
             value={aktif}
             onChange={(value) => {
@@ -143,7 +144,7 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
         {master.filters.includes('tipe') && tipeColumn && (
           <Select
             allowClear
-            placeholder="tipe"
+            placeholder="Tipe"
             style={{ width: 160 }}
             value={tipe}
             onChange={(value) => {
@@ -170,7 +171,7 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
         scroll={{ x: 'max-content' }}
         columns={[
           ...master.list_columns.map((name) => ({
-            title: name,
+            title: titleCase(name),
             dataIndex: name,
             render: (value: unknown) => cell(value),
           })),

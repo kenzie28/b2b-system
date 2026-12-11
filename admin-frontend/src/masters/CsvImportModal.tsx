@@ -96,7 +96,7 @@ export default function CsvImportModal({
           disabled={!preview || preview.data_rows < 1 || shownErrors.length === 0}
           onClick={() => void downloadCsv(`/api/masters/${path}/import/errors/`, `${path}-kesalahan.csv`)}
         >
-          Download errors
+          Download Errors
         </Button>,
         <Button
           key="confirm"
@@ -130,7 +130,7 @@ export default function CsvImportModal({
           type="error"
           showIcon
           style={{ margin: '12px 0' }}
-          title={preview?.detail || 'Fix the file before confirm'}
+          title={preview?.detail || 'Fix The File Before Confirm'}
           description={
             <ul className="error-list">
               {shownErrors.slice(0, 30).map((error, index) => (

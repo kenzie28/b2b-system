@@ -149,7 +149,7 @@ SPECS = {
     ),
     'customer_lokasi': Spec(
         key='customer_lokasi',
-        label='Lokasi customer',
+        label='Lokasi Customer',
         path='customer-lokasi',
         model=LokasiCustomer,
         columns=(
@@ -205,7 +205,7 @@ SPECS = {
     ),
     'lokasi_stock': Spec(
         key='lokasi_stock',
-        label='Stock lokasi',
+        label='Stock Lokasi',
         path='lokasi-stock',
         model=LokasiStock,
         columns=(
@@ -236,7 +236,7 @@ SPECS = {
     ),
     'online_store': Spec(
         key='online_store',
-        label='Online store',
+        label='Online Store',
         path='online-stores',
         model=OnlineStore,
         columns=(

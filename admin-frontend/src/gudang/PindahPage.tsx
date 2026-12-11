@@ -169,7 +169,7 @@ export default function PindahPage() {
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>Pindah barang</Typography.Title>
+        <Typography.Title level={3}>Pindah Barang</Typography.Title>
       </div>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Space wrap>
@@ -192,7 +192,7 @@ export default function PindahPage() {
             options={(kosongkan ? targets(kosongkan) : []).map((row) => ({ value: row.id, label: lokasiLabel(row) }))}
           />
           <Button onClick={() => void fillKosongkan()} disabled={!kosongkan}>
-            Fill lines
+            Fill Lines
           </Button>
         </Space>
       </Card>
@@ -264,13 +264,13 @@ export default function PindahPage() {
       <Errors errors={errors} />
       <Space style={{ margin: '12px 0 24px' }}>
         <Button type="primary" loading={saving} disabled={!lines.length || lines.some((line) => !line.dari || !line.ke || !line.qty)} onClick={() => void save()}>
-          Save moves
+          Save Moves
         </Button>
         <Button onClick={() => setLines([])} disabled={!lines.length}>
           Clear
         </Button>
       </Space>
-      <Typography.Title level={5}>Move history</Typography.Title>
+      <Typography.Title level={5}>Move History</Typography.Title>
       <Space wrap style={{ marginBottom: 8 }}>
         <Input.Search placeholder="Barang id" allowClear onSearch={(barang) => { setPage(1); setFilter((f) => ({ ...f, barang })) }} style={{ width: 180 }} />
         <Input.Search placeholder="Lokasi id" allowClear onSearch={(value) => { setPage(1); setFilter((f) => ({ ...f, lokasi: value })) }} style={{ width: 180 }} />

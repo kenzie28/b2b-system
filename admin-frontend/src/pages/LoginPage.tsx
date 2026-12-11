@@ -78,7 +78,7 @@ export default function LoginPage() {
             <Input.Password autoComplete="current-password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={submitting}>
-            Sign in
+            Sign In
           </Button>
         </Form>
       </Card>

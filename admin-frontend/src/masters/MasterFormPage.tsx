@@ -104,7 +104,7 @@ export default function MasterFormPage({ masterPath }: { masterPath: string }) {
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Nothing was saved"
+          title="Nothing Was Saved"
           description={
             <ul className="error-list">
               {errors.map((error, index) => (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DatePicker, Form, Input, Select, Switch } from 'antd'
 import { listMasters } from './api.ts'
 import type { Column } from './types.ts'
+import { titleCase } from '../titleCase.ts'
 
 interface Option {
   value: string | number
@@ -145,7 +146,7 @@ export function MasterField({
   return (
     <Form.Item
       name={name ?? column.name}
-      label={column.name}
+      label={titleCase(column.name)}
       required={required}
       valuePropName={column.kind === 'boolean' ? 'checked' : 'value'}
       rules={required ? [{ required: true, message: 'Wajib diisi.' }] : undefined}
@@ -161,7 +162,7 @@ function GudangField({ name }: { name?: (string | number)[] }) {
     return null
   }
   return (
-    <Form.Item name={name ?? 'gudang'} label="gudang" required rules={[{ required: true, message: 'Wajib diisi.' }]}>
+    <Form.Item name={name ?? 'gudang'} label="Gudang" required rules={[{ required: true, message: 'Wajib diisi.' }]}>
       <RemoteSelect load={gudangLoad} />
     </Form.Item>
   )

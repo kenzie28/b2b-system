@@ -44,7 +44,7 @@ export default function BarcodeGandaPage() {
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>Barcode ganda</Typography.Title>
+        <Typography.Title level={3}>Barcode Ganda</Typography.Title>
       </div>
       <Typography.Paragraph type="secondary">
         {groups.length} barcode(s) shared by more than one barang. A scan of these asks which barang is meant. Give
@@ -66,8 +66,8 @@ export default function BarcodeGandaPage() {
           },
           { title: 'Barang', render: (_: unknown, row: Row) => `${row.id} · ${row.nama}` },
           { title: 'Aktif', dataIndex: 'aktif', render: (value: boolean) => (value ? 'Yes' : <Tag>No</Tag>) },
-          { title: 'Stock in warehouse', dataIndex: 'stock', align: 'right' as const },
-          { title: 'Terakhir datang', dataIndex: 'tanggal_terakhir_datang', render: (value: string | null) => value ?? '-' },
+          { title: 'Stock In Warehouse', dataIndex: 'stock', align: 'right' as const },
+          { title: 'Terakhir Datang', dataIndex: 'tanggal_terakhir_datang', render: (value: string | null) => value ?? '-' },
           { title: '', render: (_: unknown, row: Row) => <Link to={`/cetak-barcode/${row.id}`}>Cetak Barcode</Link> },
         ]}
       />

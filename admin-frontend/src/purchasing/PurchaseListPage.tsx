@@ -41,7 +41,7 @@ export default function PurchaseListPage() {
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>Purchase orders</Typography.Title>
+        <Typography.Title level={3}>Purchase Orders</Typography.Title>
         <div className="toolbar">
           <Button type="primary" onClick={() => navigate('/purchase-orders/new')}>
             Create
@@ -53,7 +53,7 @@ export default function PurchaseListPage() {
           value={status}
           onChange={(value) => update({ status: String(value), page: '' })}
           options={[
-            { value: 'OPEN', label: 'Open (to receive)' },
+            { value: 'OPEN', label: 'Open' },
             { value: 'RECEIVED', label: 'Received' },
             { value: 'CANCELLED', label: 'Cancelled' },
             { value: 'ALL', label: 'All' },

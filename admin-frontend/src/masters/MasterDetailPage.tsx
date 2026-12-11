@@ -6,6 +6,7 @@ import { MasterField } from './fields.tsx'
 import { useMaster, useSchema } from './schema.tsx'
 import type { ChildSpec, MasterRecord, RowError } from './types.ts'
 import { defaultValues, formatError, payloadFrom, recordToForm } from './values.ts'
+import { titleCase } from '../titleCase.ts'
 
 function show(value: unknown): string {
   if (value == null || value === '') {
@@ -110,7 +111,7 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Could not save"
+          title="Could Not Save"
           description={
             <ul className="error-list">
               {errors.map((error, index) => (
@@ -129,7 +130,7 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
           />
         ))}
         {(master.key === 'supplier' || master.key === 'customer') && (
-          <Form.Item name="default_pic" label="default_pic">
+          <Form.Item name="default_pic" label="Default PIC">
             <Select
               allowClear={((record?.pics as MasterRecord[] | undefined) ?? []).length === 0}
               placeholder="Select default PIC"
@@ -146,16 +147,16 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
       </Form>
       {master.key === 'barang' && record && (
         <div className="child-section">
-          <Typography.Title level={5}>supplier_terakhir</Typography.Title>
+          <Typography.Title level={5}>Supplier Terakhir</Typography.Title>
           <p>{show(record.supplier_terakhir)}</p>
-          <Typography.Title level={5}>supplier_history</Typography.Title>
+          <Typography.Title level={5}>Supplier History</Typography.Title>
           <Table
             size="small"
             rowKey="supplier"
             pagination={false}
             dataSource={(record.supplier_history as Array<Record<string, unknown>> | undefined) ?? []}
             columns={['supplier', 'tanggal_pertama', 'tanggal_terakhir', 'hrg_beli_terakhir'].map((name) => ({
-              title: name,
+              title: titleCase(name),
               dataIndex: name,
               render: (value: unknown) => show(value),
             }))}
@@ -244,9 +245,9 @@ function ChildTable({
         dataSource={rows}
         scroll={{ x: 'max-content' }}
         columns={[
-          { title: 'id', dataIndex: 'id', render: (value: unknown) => show(value) },
+          { title: 'Id', dataIndex: 'id', render: (value: unknown) => show(value) },
           ...columns.map((column) => ({
-            title: column.name,
+            title: titleCase(column.name),
             dataIndex: column.name,
             render: (value: unknown) => show(value),
           })),

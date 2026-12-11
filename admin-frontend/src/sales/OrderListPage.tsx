@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, App as AntApp, Button, Checkbox, Input, Pagination, Segmented, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App as AntApp, Button, Checkbox, Dropdown, Input, Pagination, Segmented, Space, Table, Tag, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
@@ -9,6 +9,18 @@ import { ORDER_TYPES, STATE_COLORS, STATE_LABELS, errorsOf, listOrders } from '.
 import type { Order, OrderType } from './api.ts'
 
 const ALL_TYPES = ORDER_TYPES.map((item) => item.code as string)
+
+function typeSummary(types: string[]) {
+  if (types.length === ALL_TYPES.length) {
+    return 'All'
+  }
+  if (types.length === 0) {
+    return 'None'
+  }
+  return ORDER_TYPES.filter((item) => types.includes(item.code))
+    .map((item) => item.label)
+    .join(', ')
+}
 
 /** All orders, or one type's orders when `fixedType` is set (the per-type pages under Penjualan). */
 export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) {
@@ -70,15 +82,36 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
       <div className="order-filters" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
         {!fixedType && (
           <div>
-            <Typography.Text strong style={{ marginRight: 12 }}>Type</Typography.Text>
-            <Checkbox.Group
-              value={types}
-              options={ORDER_TYPES.map((item) => ({ value: item.code, label: `${item.code} · ${item.label}` }))}
-              onChange={(value) => {
-                setTypes(value as string[])
-                setPage(1)
-              }}
-            />
+            <Dropdown
+              trigger={['click']}
+              popupRender={() => (
+                <div className="type-filter-popup">
+                  <Checkbox
+                    checked={types.length === ALL_TYPES.length}
+                    indeterminate={types.length > 0 && types.length < ALL_TYPES.length}
+                    onChange={(event) => {
+                      setTypes(event.target.checked ? ALL_TYPES : [])
+                      setPage(1)
+                    }}
+                  >
+                    All Types
+                  </Checkbox>
+                  <Checkbox.Group
+                    className="type-filter-options"
+                    value={types}
+                    options={ORDER_TYPES.map((item) => ({ value: item.code, label: item.label }))}
+                    onChange={(value) => {
+                      setTypes(value as string[])
+                      setPage(1)
+                    }}
+                  />
+                </div>
+              )}
+            >
+              <Button>
+                Type: {typeSummary(types)} <span aria-hidden="true">▾</span>
+              </Button>
+            </Dropdown>
           </div>
         )}
         <div>
@@ -120,7 +153,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
           { title: 'Type', dataIndex: 'type' },
           { title: 'Tanggal', dataIndex: 'tanggal' },
           {
-            title: 'Customer / store',
+            title: 'Customer / Store',
             render: (_: unknown, row: Order) =>
               row.type === 'OO' ? `${row.online_store} · ${row.online_store_name}` : `${row.customer} · ${row.customer_nama}`,
           },
@@ -130,7 +163,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
             render: (value: string) => <Tag color={STATE_COLORS[value]}>{STATE_LABELS[value] ?? value}</Tag>,
           },
           {
-            title: 'Lines (qty / computer stock)',
+            title: 'Lines (Qty / Computer Stock)',
             render: (_: unknown, row: Order) => (
               <div>
                 {row.lines.map((line) => (
@@ -143,7 +176,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
             ),
           },
           {
-            title: 'Work order',
+            title: 'Work Order',
             dataIndex: 'work_order',
             render: (id: string | null) => (id ? <Link to={`/work-orders/${id}`}>{id}</Link> : '—'),
           },

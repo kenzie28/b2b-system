@@ -6,10 +6,10 @@ export { downloadCsv, errorsOf } from '../masters/api.ts'
 export type OrderType = 'SO' | 'KO' | 'TO' | 'OO'
 
 export const ORDER_TYPES: { code: OrderType; label: string }[] = [
-  { code: 'SO', label: 'Sales order' },
-  { code: 'KO', label: 'Konsinyasi order' },
-  { code: 'TO', label: 'Transfer order' },
-  { code: 'OO', label: 'Online order' },
+  { code: 'SO', label: 'Sales Order' },
+  { code: 'KO', label: 'Konsinyasi Order' },
+  { code: 'TO', label: 'Transfer Order' },
+  { code: 'OO', label: 'Online Order' },
 ]
 
 export const STATE_LABELS: Record<string, string> = {
@@ -17,8 +17,8 @@ export const STATE_LABELS: Record<string, string> = {
   WAITING: 'Waiting',
   BLOCKED: 'Blocked',
   PICKING: 'Picking',
-  READY: 'Ready to send',
-  IN_DELIVERY: 'In delivery',
+  READY: 'Ready To Send',
+  IN_DELIVERY: 'In Delivery',
   CLOSED: 'Closed',
 }
 

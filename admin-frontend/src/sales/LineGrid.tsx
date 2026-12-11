@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Button, Input, Table } from 'antd'
 import type { RowError } from '../masters/types.ts'
 import { gridCsv } from './api.ts'
+import { titleCase } from '../titleCase.ts'
 
 export type GridRow = Record<string, string>
 
@@ -51,9 +52,9 @@ export default function LineGrid({
     <div>
       <div className="toolbar" style={{ marginBottom: 8 }}>
         <Button disabled={rows.length >= MAX_ROWS} onClick={() => onChange([...rows, ...emptyRows(fields, 1)])}>
-          Add row
+          Add Row
         </Button>
-        {grid && <FileButton label="Fill from CSV" onFile={(file) => void loadCsv(file)} />}
+        {grid && <FileButton label="Fill From CSV" onFile={(file) => void loadCsv(file)} />}
       </div>
       <Table
         size="small"
@@ -64,7 +65,7 @@ export default function LineGrid({
         columns={[
           { title: '#', width: 40, render: (_: unknown, __: GridRow, index: number) => index + 1 },
           ...fields.map((name) => ({
-            title: name,
+            title: titleCase(name),
             render: (_: unknown, row: GridRow, index: number) => {
               const message = errorAt(index, name)
               return (

@@ -155,12 +155,12 @@ export default function OrderDetailPage() {
                 void runPreview({})
               }}
             >
-              Check stock
+              Check Stock
             </Button>
           )}
           {order.work_order && (
             <Button type="primary" onClick={() => navigate(`/work-orders/${order.work_order}`)}>
-              Work order
+              Work Order
             </Button>
           )}
         </div>
@@ -172,12 +172,12 @@ export default function OrderDetailPage() {
         {customerKind ? (
           <>
             <Descriptions.Item label="Customer">
-              {order.customer} · {order.customer_nama} {order.customer_aktif ? '' : <Tag color="red">inactive</Tag>}
+              {order.customer} · {order.customer_nama} {order.customer_aktif ? '' : <Tag color="red">Inactive</Tag>}
             </Descriptions.Item>
             <Descriptions.Item label="Lokasi">
               {order.customer_lokasi} · {order.nama_pic} {order.no_hp}
             </Descriptions.Item>
-            <Descriptions.Item label="Jenis alamat">
+            <Descriptions.Item label="Jenis Alamat">
               <Select
                 size="small"
                 style={{ width: 180 }}
@@ -193,18 +193,18 @@ export default function OrderDetailPage() {
                 }}
               />
             </Descriptions.Item>
-            <Descriptions.Item label="min_qty_ditunggu">{order.min_qty_ditunggu ? 'Yes' : 'No'}</Descriptions.Item>
+            <Descriptions.Item label="Min Qty Ditunggu">{order.min_qty_ditunggu ? 'Yes' : 'No'}</Descriptions.Item>
           </>
         ) : (
-          <Descriptions.Item label="Online store">
+          <Descriptions.Item label="Online Store">
             {order.online_store} · {order.online_store_name} ({order.platform})
           </Descriptions.Item>
         )}
         <Descriptions.Item label="Alamat" span={2}>{order.alamat}</Descriptions.Item>
         <Descriptions.Item label="Dibuat">{order.user} · {order.dibuat.slice(0, 16).replace('T', ' ')}</Descriptions.Item>
-        <Descriptions.Item label="Update terakhir">{order.update_terakhir.slice(0, 16).replace('T', ' ')}</Descriptions.Item>
+        <Descriptions.Item label="Update Terakhir">{order.update_terakhir.slice(0, 16).replace('T', ' ')}</Descriptions.Item>
         {order.work_order && (
-          <Descriptions.Item label="Work order" span={2}>
+          <Descriptions.Item label="Work Order" span={2}>
             <Link to={`/work-orders/${order.work_order}`}>{order.work_order}</Link>
           </Descriptions.Item>
         )}
@@ -220,18 +220,18 @@ export default function OrderDetailPage() {
         columns={[
           { title: 'Barang', dataIndex: 'barang' },
           { title: 'Nama', dataIndex: 'nama' },
-          { title: 'Qty diminta', dataIndex: 'qty' },
-          ...(customerKind ? [{ title: 'Min qty', dataIndex: 'min_qty' }] : []),
-          { title: 'Computer stock', dataIndex: 'computer_stock' },
+          { title: 'Qty Diminta', dataIndex: 'qty' },
+          ...(customerKind ? [{ title: 'Min Qty', dataIndex: 'min_qty' }] : []),
+          { title: 'Computer Stock', dataIndex: 'computer_stock' },
           ...(order.work_order
             ? [
-                { title: 'Qty work order', dataIndex: 'qty_work_order' },
+                { title: 'Qty Work Order', dataIndex: 'qty_work_order' },
                 {
                   title: 'Selisih',
                   dataIndex: 'selisih',
                   render: (value: number) => (value ? <Tag color="orange">{value}</Tag> : '0'),
                 },
-                { title: 'Qty ketemu', dataIndex: 'qty_ketemu' },
+                { title: 'Qty Ketemu', dataIndex: 'qty_ketemu' },
               ]
             : []),
           ...(order.type === 'SO'
@@ -242,8 +242,8 @@ export default function OrderDetailPage() {
             : []),
           ...(order.type === 'OO'
             ? [
-                { title: 'Hrg jual', dataIndex: 'hrg_jual' },
-                { title: 'Diskon nominal', dataIndex: 'diskon_nominal' },
+                { title: 'Hrg Jual', dataIndex: 'hrg_jual' },
+                { title: 'Diskon Nominal', dataIndex: 'diskon_nominal' },
               ]
             : []),
         ]}
@@ -252,7 +252,7 @@ export default function OrderDetailPage() {
       {plan && (
         <div style={{ marginTop: 24 }}>
           <Typography.Title level={4}>
-            Stock check: {plan.outcome === 'HOLD' ? 'Hold (order waits)' : plan.outcome === 'RESERVE' ? 'Reserve' : 'Not available'}
+            Stock Check: {plan.outcome === 'HOLD' ? 'Hold (Order Waits)' : plan.outcome === 'RESERVE' ? 'Reserve' : 'Not Available'}
           </Typography.Title>
           {plan.blocked_reason && <Alert type="warning" showIcon title={plan.blocked_reason} style={{ marginBottom: 12 }} />}
           <ErrorList errors={plan.errors} />
@@ -265,8 +265,8 @@ export default function OrderDetailPage() {
             columns={[
               { title: 'Barang', render: (_: unknown, row: PlanRow) => `${row.barang} · ${row.nama}` },
               { title: 'Qty', dataIndex: 'qty' },
-              { title: 'Min qty', dataIndex: 'min_qty', render: (value: number | null) => value ?? 0 },
-              { title: 'Computer stock', dataIndex: 'computer_stock' },
+              { title: 'Min Qty', dataIndex: 'min_qty', render: (value: number | null) => value ?? 0 },
+              { title: 'Computer Stock', dataIndex: 'computer_stock' },
               {
                 title: 'Promised',
                 render: (_: unknown, row: PlanRow) =>

@@ -17,24 +17,24 @@ const NAV: NavItem[] = [
     children: [
       { label: 'All Orders', to: '/orders' },
       { label: 'Sales Order', to: '/sales-orders' },
-      { label: 'Konsinyasi Order', to: '/konsinyasi-orders' },
       { label: 'Transfer Order', to: '/transfer-orders' },
       { label: 'Online Order', to: '/online-orders' },
+      { label: 'Konsinyasi Order', to: '/konsinyasi-orders' },
       { label: 'Konsinyasi Penjualan', to: '/konsinyasi-penjualan' },
     ],
   },
   { label: 'Pembelian', to: '/purchase-orders' },
-  { label: 'Pindah barang', to: '/pindah-barang', heading: 'Gudang' },
-  { label: 'Belum di rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
-  { label: 'Stock per lokasi', to: '/stock-per-lokasi' },
+  { label: 'Pindah Barang', to: '/pindah-barang', heading: 'Gudang' },
+  { label: 'Belum Di Rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
+  { label: 'Stock Per Lokasi', to: '/stock-per-lokasi' },
   { label: 'Cetak Barcode', to: '/cetak-barcode' },
-  { label: 'Barcode ganda', to: '/barcode-ganda', badge: 'barcode_ganda' },
+  { label: 'Barcode Ganda', to: '/barcode-ganda', badge: 'barcode_ganda' },
   { label: 'Tugas Opname 🔒', to: '/opname/tugas', heading: 'Opname' },
   { label: 'Supplier', to: '/suppliers', heading: 'Master' },
   { label: 'Customer', to: '/customers' },
   { label: 'Barang', to: '/barang' },
-  { label: 'Stock lokasi', to: '/lokasi-stock' },
-  { label: 'Online store', to: '/online-stores' },
+  { label: 'Stock Lokasi', to: '/lokasi-stock' },
+  { label: 'Online Store', to: '/online-stores' },
 ]
 
 const SIDEBAR_STORAGE_KEY = 'b2b-sidebar-open'
@@ -174,7 +174,7 @@ export default function AdminLayout() {
               aria-controls="app-sidebar"
             >
               <span aria-hidden="true">{isSidebarOpen ? '◀' : '☰'}</span>
-              <span>{isSidebarOpen ? 'Hide menu' : 'Show menu'}</span>
+              <span>{isSidebarOpen ? 'Hide Menu' : 'Show Menu'}</span>
             </button>
           </div>
           <div className="topbar-right">
@@ -184,10 +184,10 @@ export default function AdminLayout() {
               </span>
             ) : null}
             <button type="button" className="topbar-action" onClick={() => navigate('/change-password')}>
-              Change password
+              Change Password
             </button>
             <button type="button" className="topbar-action" disabled={loggingOut} onClick={onLogout}>
-              Log out
+              Log Out
             </button>
           </div>
         </header>
