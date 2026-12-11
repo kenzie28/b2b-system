@@ -41,7 +41,7 @@ def _is_allowed(karyawan_id):
 def _user_payload(karyawan, must_change_password):
     return {
         'karyawan_id': karyawan.get('karyawan_id'),
-        'nama': karyawan.get('nama', ''),
+        'nama': hrd.display_name(karyawan.get('nama')),
         'level': karyawan.get('level'),
         'must_change_password': bool(must_change_password),
         'is_system_admin': is_system_admin_id(karyawan.get('karyawan_id')),
@@ -64,7 +64,12 @@ def _mirror_user(karyawan_id, nama):
     user, created = user_model.objects.get_or_create(username=karyawan_id)
     if created:
         user.set_unusable_password()
-    user.first_name = (nama or '')[:150]
+    name = str(nama or '').strip()
+    if name:
+        user.first_name = name[:150]
+    elif not user.first_name.strip():
+        # Keep a name HRD gave earlier; otherwise store the unknown marker.
+        user.first_name = hrd.UNKNOWN_NAME
     user.save()
     return user
 

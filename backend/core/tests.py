@@ -76,6 +76,31 @@ class AuthApiTests(TestCase):
         self.assertEqual(logged_out.status_code, 200)
         self.assertEqual(self.client.get('/api/auth/me/').status_code, 403)
 
+    def test_missing_hrd_name_shows_question_mark(self):
+        login_data = _login_ok()
+        login_data['karyawan']['nama'] = ''
+        with mock.patch.object(hrd, 'login', return_value=login_data):
+            logged_in = self._post('/api/auth/login/', {'karyawan_id': '0000003', 'password': '123'})
+        self.assertEqual(logged_in.status_code, 200)
+        self.assertEqual(logged_in.json()['nama'], '?')
+        user = get_user_model().objects.get(username='0000003')
+        self.assertEqual(user.username, '0000003')
+        self.assertEqual(user.first_name, '?')
+
+        karyawan = _karyawan()
+        del karyawan['nama']
+        with mock.patch.object(hrd, 'me', return_value=karyawan):
+            me = self.client.get('/api/auth/me/')
+        self.assertEqual(me.json()['nama'], '?')
+
+    def test_missing_hrd_name_keeps_earlier_name(self):
+        self._login()
+        login_data = _login_ok()
+        login_data['karyawan']['nama'] = '  '
+        with mock.patch.object(hrd, 'login', return_value=login_data):
+            self._post('/api/auth/login/', {'karyawan_id': '0000003', 'password': '123'})
+        self.assertEqual(get_user_model().objects.get(username='0000003').first_name, 'Budi')
+
     def test_hrd_credential_errors_pass_through(self):
         for code, field in (('invalid_username', 'karyawan_id'), ('invalid_password', 'password')):
             body = {'detail': 'x', 'field': field, 'code': code}

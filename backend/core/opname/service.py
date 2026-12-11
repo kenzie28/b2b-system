@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core import karyawan
+from core.hrd import UNKNOWN_NAME, display_name
 from core.models import LokasiStock, OpnameAkses, TugasOpname
 from core.registration.parsing import (
     NOT_SAVED,
@@ -133,13 +134,13 @@ def eligible(lokasi):
 
 
 def karyawan_names(ids):
-    """Names from HRD (local sign-ins if HRD cannot answer)."""
-    return karyawan.names(ids)
+    """Names from HRD (local sign-ins if HRD cannot answer); "?" when none is known."""
+    return {pk: display_name(nama) for pk, nama in karyawan.names(ids).items()}
 
 
 def karyawan_options():
     """Every active karyawan from HRD (local sign-ins if HRD cannot answer)."""
-    return karyawan.options()
+    return [{**row, 'nama': display_name(row['nama'])} for row in karyawan.options()]
 
 
 def tugas_list(periode):
@@ -167,7 +168,7 @@ def tugas_list(periode):
             'tipe': item.tipe,
             'aktif': eligible(item),
             'karyawan_id': tugas.karyawan_id if tugas else '',
-            'karyawan_nama': names.get(tugas.karyawan_id, '') if tugas else '',
+            'karyawan_nama': names.get(tugas.karyawan_id, UNKNOWN_NAME) if tugas else '',
             'diubah_oleh': tugas.diubah_oleh.username if tugas else '',
             'diubah': tugas.diubah.isoformat() if tugas else None,
         })

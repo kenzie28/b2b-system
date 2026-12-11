@@ -171,7 +171,7 @@ export default function TugasOpnamePage() {
             title: 'Nama',
             render: (_: unknown, row: TugasRow) => {
               const id = valueOf(row)
-              return id ? names[id] || (id === row.karyawan_id ? row.karyawan_nama : '') || <Typography.Text type="secondary">Unknown Here</Typography.Text> : '-'
+              return id ? names[id] || (id === row.karyawan_id ? row.karyawan_nama : '') || '?' : '-'
             },
           },
           { title: 'Diubah Oleh', dataIndex: 'diubah_oleh', render: (value: string) => value || '-' },

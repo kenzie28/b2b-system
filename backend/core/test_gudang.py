@@ -283,6 +283,8 @@ class TugasOpnameTests(GudangFixture):
         self.assertEqual(list(rows), ['GDG01', 'RAK01', 'RAK02', 'RAK03'])
         self.assertEqual((rows['RAK01']['karyawan_id'], rows['RAK01']['karyawan_nama']), ('1000001', 'Admin'))
         self.assertEqual(rows['RAK02']['karyawan_id'], '')
+        # 2000002 has never signed in here, so its name is unknown.
+        self.assertEqual(rows['GDG01']['karyawan_nama'], '?')
         opname.save_tugas(self.periode, [{'lokasi': 'RAK01', 'karyawan_id': ''}], self.user)
         self.assertEqual(TugasOpname.objects.count(), 1)
 
