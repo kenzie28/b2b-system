@@ -12,6 +12,9 @@ What you get (ids are printed at the end):
 - Masters: suppliers, customers with PICs and lokasi, barang, stock lokasi, online stores.
 - Pembelian: a received PO, a received PO with a Penerimaan Edit, an open PO, a cancelled PO.
 - Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and in the gudang.
+- Entered orders for SO, KO and TO in every stock case: stock covers qty, stock between
+  min_qty and qty, stock below min_qty, each with min_qty_ditunggu 0 and 1 (except 1 + below
+  min_qty, which is Waiting by definition).
 - Penjualan, one order per state: Entered, Waiting, Blocked, Picking, Ready To Send,
   In Delivery, and Closed (exact, with an agreement Delivery Edit, with Delivery Edits
   after close, with a short checkout, cancelled before delivery).
@@ -114,6 +117,9 @@ class Seeder:
              'barcode': '8991001005005', 'hrg_beli_terakhir': '15000', 'hrg_retail': '22000'},
             {'id': '0001006', 'nama': 'Spidol Hitam', 'satuan': 'PCS', 'supplier_default': 'SUP1',
              'barcode': '8991001006002', 'hrg_beli_terakhir': '6000', 'hrg_retail': '9000'},
+            # Only the Entered stock cases use it, so its computer stock stays exactly ENTERED_STOCK.
+            {'id': '0001007', 'nama': 'Buku Tulis', 'satuan': 'PCS', 'supplier_default': 'SUP1',
+             'barcode': '8991001007009', 'hrg_beli_terakhir': '4000', 'hrg_retail': '7000'},
         )
         for raw in extra_barang:
             _, errors = create_record(SPECS['barang'], raw)
@@ -140,9 +146,11 @@ class Seeder:
         received = po('SUP1', [
             {'barang': '0001001', 'qty': '200', 'dpp': '9000000', 'ppn': '990000'},
             {'barang': '0001004', 'qty': '120', 'dpp': '360000', 'ppn': '39600'},
+            {'barang': '0001007', 'qty': str(self.ENTERED_STOCK), 'dpp': '40000', 'ppn': '4400'},
         ], 10)
         service.receive(received.pk, {'lines': [
             {'barang': '0001001', 'qty': '200'}, {'barang': '0001004', 'qty': '120'},
+            {'barang': '0001007', 'qty': str(self.ENTERED_STOCK)},
         ]}, self.user)
 
         corrected = po('SUP2', [{'barang': '0001002', 'qty': '50', 'dpp': '4250000', 'ppn': '467500'}], 8)
@@ -287,6 +295,7 @@ class Seeder:
         self.note('SO Closed, 2 Delivery Edits after close', f'{so["LATER_DE"]} (WO {wo["LATER_DE"]}; {de1["delivery_edit"]}, {de2["delivery_edit"]})')
 
         self.advance_other_types(others)
+        self.entered_stock_cases()
 
     # Every state for KO, TO and OO. OO has no Waiting or Blocked: only customer orders wait for stock.
     STATE_ITEMS = {
@@ -302,6 +311,27 @@ class Seeder:
         'ENTERED': 'Entered', 'WAITING': 'Waiting', 'BLOCKED': 'Blocked', 'PICKING': 'Picking',
         'READY': 'Ready To Send', 'IN_DELIVERY': 'In Delivery', 'CLOSED': 'Closed',
     }
+
+    # Entered orders against 0001007 (computer stock ENTERED_STOCK = 10), for SO, KO and TO.
+    # min_qty_ditunggu = 1 with stock below min_qty is not Entered but Waiting (seeded above).
+    ENTERED_STOCK = 10
+    ENTERED_CASES = (
+        # (grup, min_qty_ditunggu, qty, min_qty, label)
+        ('E-FULL-0', 0, 8, 5, 'stock covers qty, does not wait'),
+        ('E-PART-0', 0, 15, 6, 'stock below qty but at least min_qty, does not wait'),
+        ('E-LOW-0', 0, 20, 12, 'stock below min_qty, does not wait'),
+        ('E-FULL-1', 1, 8, 5, 'stock covers qty, waits'),
+        ('E-PART-1', 1, 15, 6, 'stock below qty but at least min_qty, waits'),
+    )
+
+    def entered_stock_cases(self):
+        for code, lokasi in (('SO', self.lokasi_a), ('KO', self.lokasi_b), ('TO', self.lokasi_a)):
+            rows = []
+            for grup, ditunggu, qty, min_qty, _ in self.ENTERED_CASES:
+                rows += [{**row, 'grup': grup} for row in self.customer_rows(grup, lokasi, [('0001007', qty, min_qty)], ditunggu)]
+            created = self.import_orders(code, rows)
+            for (grup, ditunggu, qty, min_qty, label), order_id in zip(self.ENTERED_CASES, created):
+                self.note(f'{code} Entered, {label}', f'{order_id} (qty {qty}, min {min_qty}, stock {self.ENTERED_STOCK})')
 
     def import_other_types(self):
         """{(code, state): order id} for KO, TO and OO."""
