@@ -15,8 +15,9 @@ What you get (ids are printed at the end):
 - Penjualan, one order per state: Entered, Waiting, Blocked, Picking, Ready To Send,
   In Delivery, and Closed (exact, with an agreement Delivery Edit, with Delivery Edits
   after close, with a short checkout, cancelled before delivery).
-- Konsinyasi Order delivered to KNS01, and a Konsinyasi Penjualan from it.
-- Transfer and Online orders, open and closed.
+- Konsinyasi and Transfer Orders in every state; Online Orders in every state they can reach
+  (Entered, Picking, Ready To Send, In Delivery, Closed: online orders never wait for stock).
+- A Konsinyasi Penjualan from the KO delivered to KNS01.
 - Tugas Opname for this month (Opname password: opname123).
 - System Controls: three allowed employees.
 """
@@ -248,6 +249,9 @@ class Seeder:
         so = dict(zip(['ENTERED', 'WAITING', 'BLOCKED', 'PICKING', 'READY', 'DELIVERY', 'EXACT', 'AGREE_DE',
                        'LATER_DE', 'SHORT', 'CANCELLED'], so))
 
+        # KO, TO and OO in every state they can reach (imported before 0001006 is retired).
+        others = self.import_other_types()
+
         # Blocked: the barang is short and can no longer be bought.
         Barang.objects.filter(pk='0001006').update(aktif=False)
 
@@ -282,44 +286,65 @@ class Seeder:
             self.note(label, so[name] + (f' (WO {wo[name]})' if name in wo else ''))
         self.note('SO Closed, 2 Delivery Edits after close', f'{so["LATER_DE"]} (WO {wo["LATER_DE"]}; {de1["delivery_edit"]}, {de2["delivery_edit"]})')
 
-        # Konsinyasi Order: delivered to KNS01, and one still picking.
-        ko = self.import_orders('KO', [
-            *self.customer_rows('DONE', b, [('0001001', 20, ''), ('0001004', 10, '')]),
-            *self.customer_rows('OPEN', b, [('0001002', 3, '')]),
-        ])
-        ko_wo = self.check(ko[0])
-        self.checkout(ko_wo)
-        self.deliver(ko_wo)
-        self.check(ko[1])
-        self.note('KO Closed (stock now at KNS01)', ko[0])
-        self.note('KO Picking', ko[1])
+        self.advance_other_types(others)
 
-        # Transfer Order.
-        to = self.import_orders('TO', [
-            *self.customer_rows('DONE', a, [('0001001', 4, '')]),
-            *self.customer_rows('OPEN', a, [('0001004', 2, '')]),
-        ])
-        to_wo = self.check(to[0])
-        self.checkout(to_wo)
-        self.deliver(to_wo)
-        self.note('TO Closed', to[0])
-        self.note('TO Entered', to[1])
+    # Every state for KO, TO and OO. OO has no Waiting or Blocked: only customer orders wait for stock.
+    STATE_ITEMS = {
+        'ENTERED': ([('0001001', 3, '')], 0),
+        'WAITING': ([('0001005', 4, 4)], 1),
+        'BLOCKED': ([('0001006', 2, 2)], 1),
+        'PICKING': ([('0001001', 2, ''), ('0001004', 1, '')], 0),
+        'READY': ([('0001001', 2, '')], 0),
+        'IN_DELIVERY': ([('0001004', 2, '')], 0),
+        'CLOSED': ([('0001001', 5, ''), ('0001004', 3, '')], 0),
+    }
+    LABELS = {
+        'ENTERED': 'Entered', 'WAITING': 'Waiting', 'BLOCKED': 'Blocked', 'PICKING': 'Picking',
+        'READY': 'Ready To Send', 'IN_DELIVERY': 'In Delivery', 'CLOSED': 'Closed',
+    }
 
-        # Online Order.
+    def import_other_types(self):
+        """{(code, state): order id} for KO, TO and OO."""
+        result = {}
+        for code, lokasi in (('KO', self.lokasi_b), ('TO', self.lokasi_a)):
+            rows = []
+            for state, (items, ditunggu) in self.STATE_ITEMS.items():
+                rows += self.customer_rows(state, lokasi, items, ditunggu)
+            result.update({(code, state): pk for state, pk in zip(self.STATE_ITEMS, self.import_orders(code, rows))})
         day = self.today.isoformat()
-        oo = self.import_orders('OO', [
-            {'grup': 'INV-1', 'tanggal': day, 'online_store': '01', 'barang': '0001001', 'qty': 1, 'hrg_jual': '65000', 'diskon_nominal': '5000'},
-            {'grup': 'INV-1', 'tanggal': day, 'online_store': '01', 'barang': '0001004', 'qty': 2},
-            {'grup': 'INV-2', 'tanggal': day, 'online_store': '02', 'barang': '0001002', 'qty': 1},
-            {'grup': 'INV-3', 'tanggal': day, 'online_store': '02', 'barang': '0001001', 'qty': 3},
-        ])
-        oo_closed = self.check(oo[0])
-        self.checkout(oo_closed)
-        self.deliver(oo_closed)
-        self.checkout(self.check(oo[1]))
-        self.note('OO Closed', oo[0])
-        self.note('OO Ready To Send', oo[1])
-        self.note('OO Entered', oo[2])
+        oo_states = [state for state in self.STATE_ITEMS if state not in ('WAITING', 'BLOCKED')]
+        rows = []
+        for number, state in enumerate(oo_states, start=1):
+            store = '01' if number % 2 else '02'
+            for index, (barang, qty, _) in enumerate(self.STATE_ITEMS[state][0]):
+                row = {'grup': f'INV-{number}', 'tanggal': day, 'online_store': store, 'barang': barang, 'qty': qty}
+                if index == 0:
+                    row.update({'hrg_jual': '65000', 'diskon_nominal': '5000'})
+                rows.append(row)
+        result.update({('OO', state): pk for state, pk in zip(oo_states, self.import_orders('OO', rows))})
+        return result
+
+    def advance(self, order_id, state):
+        """Post the steps that put a fresh order in ``state``. Returns the work order id, if any."""
+        from core.sales import fulfillment
+
+        if state in ('ENTERED', 'WAITING', 'BLOCKED'):
+            return None
+        wo = self.check(order_id)
+        if state == 'PICKING':
+            return wo
+        self.checkout(wo)
+        if state == 'IN_DELIVERY':
+            fulfillment.post_load(wo, self.user)
+        elif state == 'CLOSED':
+            self.deliver(wo)
+        return wo
+
+    def advance_other_types(self, orders):
+        for (code, state), order_id in orders.items():
+            wo = self.advance(order_id, state)
+            extra = ' (stock now at KNS01)' if (code, state) == ('KO', 'CLOSED') else ''
+            self.note(f'{code} {self.LABELS[state]}{extra}', order_id + (f' (WO {wo})' if wo else ''))
 
     def konsinyasi_penjualan(self):
         from core.sales import konsinyasi
@@ -328,7 +353,7 @@ class Seeder:
         last_month = first.replace(year=first.year - 1, month=12) if first.month == 1 else first.replace(month=first.month - 1)
         doc = konsinyasi.create_from_form(
             {'periode': last_month.isoformat(), 'lokasi': 'KNS01'},
-            [{'barang': '0001001', 'qty': '7', 'diskon_persentase': '10'}, {'barang': '0001004', 'qty': '4'}],
+            [{'barang': '0001001', 'qty': '3', 'diskon_persentase': '10'}, {'barang': '0001004', 'qty': '1'}],
             self.user,
         )
         self.note('Konsinyasi Penjualan', f'{doc} (periode {last_month:%Y-%m}; this month is still open)')

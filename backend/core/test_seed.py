@@ -76,6 +76,23 @@ class SeedTestScriptTests(TestCase):
         seeder.report = lambda: None
         seeder.run()
 
+        # Every order type in every state it can reach, as the order list computes it.
+        from core.sales import orders
+        from core.sales.views import _order_summary
+
+        seen = set()
+        for doc in ReferenceDocument.objects.filter(pk__regex=r'^...(SO|KO|TO|OO)'):
+            kind, order = orders.load_order(doc.pk)
+            seen.add((kind.code, _order_summary(kind, order, {})['state']))
+        every = {'ENTERED', 'WAITING', 'BLOCKED', 'PICKING', 'READY', 'IN_DELIVERY', 'CLOSED'}
+        expected = {(code, state) for code in ('SO', 'KO', 'TO') for state in every}
+        expected |= {('OO', state) for state in every - {'WAITING', 'BLOCKED'}}
+        self.assertEqual(seen, expected)
+
+        from core.models import PurchaseOrder
+        from core.purchasing.service import po_status
+
+        self.assertEqual({po_status(po) for po in PurchaseOrder.objects.all()}, {'OPEN', 'RECEIVED', 'CANCELLED'})
         self.assertEqual(DeliveryEdit.objects.count(), 3)
         self.assertEqual(KonsinyasiPenjualan.objects.count(), 1)
         self.assertEqual(TugasOpname.objects.count(), 2)

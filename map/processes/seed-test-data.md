@@ -16,7 +16,7 @@ Loads fixed sample data into the local database for development and tests.
 
 The input is constants in the command. Masters go through `create_record` / `save_rows`, so they pass the same validation as the UI; existing ids are skipped. Sample stock rows are written straight to `Stock` (no StockLog, no document). `--reset` deletes those ids first.
 
-`./seed-test.py --fresh` (repo root) deletes the local SQLite file, migrates, runs `seed_test_data`, then drives every flow through the real services: POs (received, with a Penerimaan Edit, open, cancelled), Pindah barang and Cetak Barcode, one SO per state (and closed variants: exact, agreement DE, two DEs after close, short checkout, cancelled), KO into KNS01 plus a Konsinyasi Penjualan, TO and OO, Tugas Opname with password `opname123`, and System Controls rows. Stock comes only from PB logs, so it adds up. It refuses a database that already has documents, and never touches MySQL.
+`./seed-test.py --fresh` (repo root) deletes the local SQLite file, migrates, runs `seed_test_data`, then drives every flow through the real services: POs (received, with a Penerimaan Edit, open, cancelled), Pindah barang and Cetak Barcode, SO, KO and TO in all seven states and OO in its five (online orders never wait, so no Waiting or Blocked), plus closed SO variants (exact, agreement DE, two DEs after close, short checkout, cancelled), a Konsinyasi Penjualan from the closed KO, Tugas Opname with password `opname123`, and System Controls rows. Stock comes only from PB logs, so it adds up. It refuses a database that already has documents, and never touches MySQL.
 
 ## Why this shape
 
@@ -29,7 +29,7 @@ Seeding masters through the services keeps sample data valid when rules change: 
 3. `insert` / `insert_rows` → registration services. `backend/core/management/commands/seed_test_data.py:262`
 4. `ensure_stock` → `Stock.objects.get_or_create`. `backend/core/management/commands/seed_test_data.py:247`
 5. `--reset` deletes in dependency order. `backend/core/management/commands/seed_test_data.py:282`
-6. `./seed-test.py` → `Seeder.run`. Kept working by `SeedTestScriptTests`. `backend/core/test_seed.py`
+6. `./seed-test.py` → `Seeder.run`. Kept working by `SeedTestScriptTests`, which also checks every type × state and every PO status is present. `backend/core/test_seed.py`
 
 ## If you change this
 
