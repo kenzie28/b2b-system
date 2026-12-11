@@ -41,5 +41,5 @@ Keeping past months fixed makes the table the record of who was responsible. The
 ## See
 
 - Objects: [tugas-opname](../objects/gudang/tugas-opname.md), [opname-akses](../objects/gudang/opname-akses.md)
-- Spec: [gudang-flow.md](../../docs/gudang-flow.md)
+- Spec (removed, in git): `git show 07c6a30:docs/gudang-flow.md`
 - Source: [service.py](../../backend/core/opname/service.py)

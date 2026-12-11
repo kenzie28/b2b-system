@@ -45,5 +45,5 @@ Validating the whole batch first lets the UI show every error at once. Re-valida
 ## See
 
 - Objects: [master-registry](../objects/platform/master-registry.md), [pending-master-file](../objects/platform/pending-master-file.md)
-- Spec: [master-registration.md](../../docs/master-registration.md)
+- Spec (removed, in git): `git show 07c6a30:docs/master-registration.md`
 - Source: [services.py](../../backend/core/registration/services.py)

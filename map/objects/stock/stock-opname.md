@@ -14,7 +14,7 @@ A recorded count: computer qty vs physical qty at one row. Code: `StockOpname`.
 
 ## Why this shape
 
-Today only checkout writes it: when a picker finds fewer units than claimed, the shortfall becomes a BR, a StockOpname (`keterangan` names the WO and claim) and a direct `set_stock_qty` to the physical count, with no StockLog. The `tugas` FK to [tugas-opname](../gudang/tugas-opname.md) exists for the opname counting screens, which `docs/gudang-flow.md` lists as later. It is **live** through checkout, but no counting screen writes it.
+Today only checkout writes it: when a picker finds fewer units than claimed, the shortfall becomes a BR, a StockOpname (`keterangan` names the WO and claim) and a direct `set_stock_qty` to the physical count, with no StockLog. The `tugas` FK to [tugas-opname](../gudang/tugas-opname.md) exists for the opname counting screens, which `git show 07c6a30:docs/gudang-flow.md` lists as later. It is **live** through checkout, but no counting screen writes it.
 
 ## Shape
 
@@ -31,7 +31,7 @@ Today only checkout writes it: when a picker finds fewer units than claimed, the
 
 ## If you change this
 
-- **Hits:** checkout; WO page latest-opname display; the future counting screens in `docs/gudang-flow.md` ("Opname counts (later)")
+- **Hits:** checkout; WO page latest-opname display; the future counting screens in `git show 07c6a30:docs/gudang-flow.md` ("Opname counts (later)")
 - **Does not hit:** [stock-log](stock-log.md)
 
 ## Surfaces

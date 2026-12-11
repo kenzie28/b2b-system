@@ -44,5 +44,5 @@ Receiving once and correcting with stacked PEs keeps the original receipt intact
 ## See
 
 - Objects: [purchase-order](../objects/inbound/purchase-order.md), [penerimaan-barang](../objects/inbound/penerimaan-barang.md), [penerimaan-barang-edit](../objects/inbound/penerimaan-barang-edit.md)
-- Spec: [pembelian-flow.md](../../docs/pembelian-flow.md)
+- Spec (removed, in git): `git show 07c6a30:docs/pembelian-flow.md`
 - Source: [service.py](../../backend/core/purchasing/service.py)

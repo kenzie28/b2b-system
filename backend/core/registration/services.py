@@ -525,7 +525,7 @@ def update_record(spec, instance, raw):
                 and instance.tipe == LokasiStock.Tipe.RAK
                 and Stock.objects.filter(lokasi_id=instance.pk, qty__gt=0).exists()
             ):
-                # docs/gudang-flow.md: empty a rak with Pindah barang before retiring it.
+                # Map: lokasi-stock / pindah-barang. Empty a rak with Pindah barang before retiring it.
                 raise Abort([field_error(
                     'Rak masih berisi stock. Kosongkan dengan Pindah barang sebelum dinonaktifkan.',
                     field='aktif',

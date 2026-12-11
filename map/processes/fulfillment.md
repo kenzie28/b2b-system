@@ -46,5 +46,5 @@ Each step's state is read from what it wrote (RP exists, a log to DLV01, a log f
 ## See
 
 - Objects: [work-order](../objects/outbound/work-order.md), [reservasi](../objects/stock/reservasi.md), [delivery-edit](../objects/outbound/delivery-edit.md), [stock-opname](../objects/stock/stock-opname.md)
-- Spec: [penjualan-flow.md](../../docs/penjualan-flow.md)
+- Spec (removed, in git): `git show 07c6a30:docs/penjualan-flow.md`
 - Source: [fulfillment.py](../../backend/core/sales/fulfillment.py)

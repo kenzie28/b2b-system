@@ -16,14 +16,14 @@ Every card has a `universe:` (closed set in [_meta/schema.md](_meta/schema.md)):
 | Universe | Meaning | What to do |
 |---|---|---|
 | live | wired end to end: a view or command writes it, a screen or user reaches it | implement and cite against it |
-| schema-only | table and rules exist and are tested; no screen reaches it yet | build the flow on top of it, following `docs/`. No card is schema-only today |
+| schema-only | table and rules exist and are tested; no screen reaches it yet | build the flow on top of it, following the cards and the old spec in git. No card is schema-only today |
 | leftover | still present, no longer the main path | touch only if that path is in scope. Today: `/api/purchasing/putaway/`, replaced by Pindah barang (no screen calls it) |
 | ghost | named but not wired | do not implement against it; "surat jalan" in the spec has no model |
 
 ## Where truth lives
 
 - **Shape** (fields, constraints, save rules): the code. Cite `path:line`.
-- **Behaviour** (who does what, in which order, which checks): `docs/*.md`. Cards link to the doc section; they never copy it.
+- **Behaviour** (who does what, in which order, which checks): the code and its tests, explained by the process cards. Owner decisions go on the card they affect. The old prose spec (`docs/`) was removed on 2026-12-11; read it with `git show 07c6a30:docs/<file>.md` when a card points there.
 - If code and spec disagree, the card says so under **Why this shape** and the owner decides.
 
 ## Keeping it true

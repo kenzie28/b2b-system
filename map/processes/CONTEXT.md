@@ -1,6 +1,6 @@
 # Processes
 
-Flows that actually run today, one card each. The list is generated: [_index.md](_index.md). A flow that exists only in `docs/` (opname counting, surat jalan) gets a card once it is built.
+Flows that actually run today, one card each. The list is generated: [_index.md](_index.md). A flow that was only planned in the old spec (opname counting, surat jalan; `git show 07c6a30:docs/gudang-flow.md`, `penjualan-flow.md`) gets a card once it is built.
 
 | Area | Cards |
 |---|---|

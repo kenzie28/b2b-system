@@ -32,7 +32,7 @@ Every BP is paired with one StockLog (same qty, BP as reference), so the log sta
 
 ## If you change this
 
-- **Hits:** `PindahPage.tsx`, Belum di rak "move" link; `last_rak`; waiting retry trigger; `docs/gudang-flow.md` "What can move where"
+- **Hits:** `PindahPage.tsx`, Belum di rak "move" link; `last_rak`; waiting retry trigger; `git show 07c6a30:docs/gudang-flow.md` "What can move where"
 - **Does not hit:** purchase or sales documents
 
 ## Surfaces

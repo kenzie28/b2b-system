@@ -596,7 +596,7 @@ class Stock(models.Model):
     qty = models.IntegerField(default=0)
     update_terakhir = models.DateField(default=timezone.localdate)
     # When this row last went from empty to holding qty. Cleared when qty reaches 0.
-    # On the gudang row it is how long stock has waited for a rak (docs/gudang-flow.md).
+    # On the gudang row it is how long stock has waited for a rak (map/processes/pindah-barang.md, Belum di rak).
     masuk_sejak = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -1,6 +1,6 @@
 """In-warehouse stock admin: Pindah barang, Belum di rak, Stock per lokasi, Cetak Barcode.
 
-Follows docs/gudang-flow.md. Every stock change goes through the posting layer in
+Map: map/processes/pindah-barang.md and cetak-barcode.md. Every stock change goes through the posting layer in
 core.sales.stock: lock_barang first, then post_log, so a row never goes below 0 and
 two posts on one barang run one after the other.
 """
@@ -56,7 +56,7 @@ ROLE_LABEL = {
     RUSAK: 'Barang rusak',
 }
 
-# dari role -> ke roles allowed. See "What can move where" in docs/gudang-flow.md.
+# dari role -> ke roles allowed. See map/processes/pindah-barang.md.
 ALLOWED = {
     GUDANG: {RAK, RUSAK},
     RAK: {RAK, GUDANG, RUSAK},

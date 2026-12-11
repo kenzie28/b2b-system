@@ -1,4 +1,4 @@
-"""Models for the in-warehouse admin tools. See docs/gudang-flow.md."""
+"""Models for the in-warehouse admin tools. See map/objects/gudang/."""
 
 from django.conf import settings
 from django.db import models

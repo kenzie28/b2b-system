@@ -30,7 +30,7 @@ Routing every move through `post_log` keeps the never-below-zero rule and the lo
 
 ## If you change this
 
-- **Hits:** `PindahPage.tsx`, `BelumDiRakPage.tsx`, `StockLokasiPage.tsx`; sidebar badge; `ALLOWED` and roles; `docs/gudang-flow.md`
+- **Hits:** `PindahPage.tsx`, `BelumDiRakPage.tsx`, `StockLokasiPage.tsx`; sidebar badge; `ALLOWED` and roles; `git show 07c6a30:docs/gudang-flow.md`
 - **Does not hit:** purchase or sales documents (except the waiting retry)
 
 ## Surfaces
@@ -42,5 +42,5 @@ Routing every move through `post_log` keeps the never-below-zero rule and the lo
 ## See
 
 - Objects: [barang-pindah](../objects/stock/barang-pindah.md), [stock](../objects/stock/stock.md)
-- Spec: [gudang-flow.md](../../docs/gudang-flow.md)
+- Spec (removed, in git): `git show 07c6a30:docs/gudang-flow.md`
 - Source: [service.py](../../backend/core/gudang/service.py)

@@ -76,7 +76,7 @@ class PurchaseFixture(TestCase):
 
 
 class SpecExampleTests(PurchaseFixture):
-    """The worked example in docs/pembelian-flow.md."""
+    """The worked example from the old spec (git show 07c6a30:docs/pembelian-flow.md)."""
 
     def test_example(self):
         po = self.make_po()

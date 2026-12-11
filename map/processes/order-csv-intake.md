@@ -43,5 +43,5 @@ Creating orders only in bulk from the source systems keeps one entry path (decid
 ## See
 
 - Objects: [outbound-orders](../objects/outbound/outbound-orders.md), [online-order](../objects/outbound/online-order.md)
-- Spec: [penjualan-flow.md](../../docs/penjualan-flow.md)
+- Spec (removed, in git): `git show 07c6a30:docs/penjualan-flow.md`
 - Source: [csv_import.py](../../backend/core/sales/csv_import.py)

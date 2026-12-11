@@ -27,7 +27,7 @@ from core.models import (
 HIL01 = 'HIL01'
 DLV01 = 'DLV01'
 OUT01 = 'OUT01'
-# Damaged stock waiting for a decision (docs/gudang-flow.md). Registered like HIL01.
+# Damaged stock waiting for a decision (map/objects/masters/lokasi-stock.md). Registered like HIL01.
 RSK01 = 'RSK01'
 SPECIAL_LOKASI = frozenset({HIL01, DLV01, OUT01, RSK01})
 # Gudang-tipe holding bins that are never sold from.

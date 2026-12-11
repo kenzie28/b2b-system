@@ -21,7 +21,7 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 | computer stock, the reserve walk, availability | [stock](../objects/stock/stock.md), [reservasi](../objects/stock/reservasi.md), [stock-check](../processes/stock-check.md), [waiting-retry](../processes/waiting-retry.md) |
 | claims (SR / BR / RP) | [reservasi](../objects/stock/reservasi.md), [work-order](../objects/outbound/work-order.md), [fulfillment](../processes/fulfillment.md), [pindah-barang](../processes/pindah-barang.md) (packed-waiting rule) |
 | StockLog rules or what states read from it | [stock-log](../objects/stock/stock-log.md), [work-order](../objects/outbound/work-order.md) (loaded / handed off) |
-| opname counts (building the later screens) | [stock-opname](../objects/stock/stock-opname.md), [tugas-opname](../objects/gudang/tugas-opname.md), `docs/gudang-flow.md` "Opname counts (later)" |
+| opname counts (building the later screens) | [stock-opname](../objects/stock/stock-opname.md), [tugas-opname](../objects/gudang/tugas-opname.md), `git show 07c6a30:docs/gudang-flow.md` "Opname counts (later)" |
 
 ## Pembelian
 

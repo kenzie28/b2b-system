@@ -24,4 +24,4 @@ The closed set of card types and fields. Files are kebab-case slugs of the code 
 
 ## Why a fourth universe
 
-`schema-only` breaks the three-universe default on purpose: a table that is migrated and tested, and is the intended base for a flow in `docs/`, but that no screen reaches yet. Ghost would tell agents not to build on it; live would hide that the flow is missing. On main most tables are live; `schema-only` is kept for the few that are not.
+`schema-only` breaks the three-universe default on purpose: a table that is migrated and tested, and is the intended base for a flow that is planned, but that no screen reaches yet. Ghost would tell agents not to build on it; live would hide that the flow is missing. On main most tables are live; `schema-only` is kept for the few that are not.

@@ -1,6 +1,6 @@
 """Purchasing flow: purchase order, receipt (PB), receipt corrections (PE), putaway.
 
-Follows docs/pembelian-flow.md. Every post runs in one transaction. The purchase
+Map: map/processes/pembelian.md. Every post runs in one transaction. The purchase
 order row is locked first, then the barang rows (see core.sales.stock.lock_barang),
 so cancel, edit, receive, and correct on one order run one after the other, and
 stock posts on one barang never interleave.

@@ -1,4 +1,4 @@
-"""Opname module: the module password and Tugas Opname. Follows docs/gudang-flow.md."""
+"""Opname module: the module password and Tugas Opname. Map: map/processes/tugas-opname.md."""
 
 import csv
 import io

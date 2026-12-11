@@ -1,6 +1,6 @@
 # b2b-system map
 
-A System map of this repo. Object cards cover the nouns; process cards cover the flows that run; an index lists what each change hits. The code and `docs/` stay the source of truth; cards cite them.
+A System map of this repo. Object cards cover the nouns; process cards cover the flows that run; an index lists what each change hits. The code stays the source of truth; cards cite it and record the decisions behind it.
 
 ## Where things live
 
