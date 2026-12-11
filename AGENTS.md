@@ -13,7 +13,6 @@ A B2B inventory system for purchasing, sales and stock. It has a Django API (`ba
 | `admin-frontend/src/` | admin UI. Master screens are generated from `/api/masters/schema/` |
 | `map/` | the System map: one card per model and flow |
 | `docker/` | build, deploy, compose (MySQL, Redis, Celery) |
-| root `*.pdf` | frozen copies of the old prose spec (`docs/`, removed 2026-12-11). Never edit them |
 
 ## Route by task
 
