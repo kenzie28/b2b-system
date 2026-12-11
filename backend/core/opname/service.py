@@ -13,6 +13,7 @@ from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
+from core.hrd import UNKNOWN_NAME, display_name
 from core.models import LokasiStock, OpnameAkses, TugasOpname
 from core.registration.parsing import (
     NOT_SAVED,
@@ -134,14 +135,15 @@ def eligible(lokasi):
 
 def karyawan_names(ids):
     user_model = get_user_model()
-    return dict(user_model.objects.filter(username__in=list(ids)).values_list('username', 'first_name'))
+    rows = user_model.objects.filter(username__in=list(ids)).values_list('username', 'first_name')
+    return {username: display_name(nama) for username, nama in rows}
 
 
 def karyawan_options():
     """People known locally (everyone who has signed in). HRD has no list endpoint yet."""
     user_model = get_user_model()
     return [
-        {'karyawan_id': username, 'nama': nama}
+        {'karyawan_id': username, 'nama': display_name(nama)}
         for username, nama in user_model.objects.order_by('username').values_list('username', 'first_name')
         if KARYAWAN_RE.fullmatch(username or '')
     ]
@@ -172,7 +174,7 @@ def tugas_list(periode):
             'tipe': item.tipe,
             'aktif': eligible(item),
             'karyawan_id': tugas.karyawan_id if tugas else '',
-            'karyawan_nama': names.get(tugas.karyawan_id, '') if tugas else '',
+            'karyawan_nama': names.get(tugas.karyawan_id, UNKNOWN_NAME) if tugas else '',
             'diubah_oleh': tugas.diubah_oleh.username if tugas else '',
             'diubah': tugas.diubah.isoformat() if tugas else None,
         })

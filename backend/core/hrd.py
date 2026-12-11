@@ -12,6 +12,15 @@ from django.conf import settings
 
 API_KEY_REJECTED = 'Invalid or missing API key.'
 
+# Shown and stored when HRD gives no name for an employee.
+UNKNOWN_NAME = '?'
+
+
+def display_name(nama):
+    """The employee's name from HRD, or UNKNOWN_NAME when it is blank or missing."""
+    text = str(nama or '').strip()
+    return text or UNKNOWN_NAME
+
 
 class HrdUnavailable(Exception):
     """HRD could not be reached, failed, or rejected our API key."""
