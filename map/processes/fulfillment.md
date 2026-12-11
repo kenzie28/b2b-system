@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 93ddb18
 universe: live
 description: WO: cancel claims (RB) -> checkout to a PACKING lokasi (RP; RB + opname + Barang Lost for shortages) -> load to DLV01 -> agreement to OUT01, plus KonsinyasiStock for a KO (DE if qty differs) -> faktur CSV
 consumes: [../objects/outbound/work-order.md, ../objects/stock/reservasi.md, ../objects/stock/stock.md]

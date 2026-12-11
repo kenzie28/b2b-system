@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 93ddb18
 universe: live
 description: After any post that adds sellable stock (receipt, cancel, agreement or delivery-edit returns, Pindah barang, Rusak / Lost kembali), give WAITING orders that are now covered a work order, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]

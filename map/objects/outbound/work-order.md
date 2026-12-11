@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 93ddb18
 entity: backend/core/models/documents.py:508
 description: Picking list for one order, made by the stock check; its state is derived from SR/BR/RP and logs
 ---

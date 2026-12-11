@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 93ddb18
 entity: backend/core/models/documents.py:730
 description: BR / BL: stock that left every lokasi as rusak or lost; an open balance per barang that kembali puts back
 ---

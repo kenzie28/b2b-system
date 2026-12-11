@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 93ddb18
 entity: backend/core/models/documents.py:548
 description: Written by the agreement when a qty differs, and any number of times later on a closed, delivered order
 ---
