@@ -23,7 +23,7 @@ The three share a header ([document-header](../documents/document-header.md) `Ou
 - CSV: one order per `grup`; header columns must match inside a grup. `backend/core/sales/csv_import.py:86`, `backend/core/sales/csv_import.py:150`
 - Edit / delete only without a work order. `backend/core/sales/orders.py:378`, `backend/core/sales/orders.py:398`
 - Pre-WO state. `backend/core/sales/state.py:74`
-- List API: comma-separated `type` and `state` filters; state filtered in Python. `backend/core/sales/views.py:61`
+- List API: comma-separated `type` and `state` filters; state filtered in Python. `backend/core/sales/views.py:62`
 
 ## Connected to
 

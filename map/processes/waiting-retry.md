@@ -1,9 +1,9 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 dfe67cf + delivery edit after close
 universe: live
-description: After any post that adds sellable stock, give WAITING orders that are now covered a work order, oldest first
+description: After any post that adds sellable stock (receipt, cancel, agreement or delivery-edit returns, Pindah barang), give WAITING orders that are now covered a work order, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]
 produces: [../objects/outbound/work-order.md, ../objects/stock/reservasi.md]
 ---
@@ -24,7 +24,7 @@ Candidates are collected before the increase so only orders that were short are 
 
 1. `waiting_candidates`. `backend/core/sales/reserve.py:282`
 2. `run_waiting_retry` → `create_work_order`. `backend/core/sales/reserve.py:314`
-3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:484`); WO cancel (`backend/core/sales/fulfillment.py:195`); agreement returns (`backend/core/sales/fulfillment.py:622`); Pindah barang into a sellable role (`backend/core/gudang/service.py:189`)
+3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:484`); WO cancel (`backend/core/sales/fulfillment.py:205`); agreement returns (`backend/core/sales/fulfillment.py:632`); Salah Kirim returns on a delivery edit after close (`backend/core/sales/fulfillment.py:866`); Pindah barang into a sellable role (`backend/core/gudang/service.py:189`)
 
 ## If you change this
 

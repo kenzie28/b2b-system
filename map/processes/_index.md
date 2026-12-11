@@ -12,4 +12,4 @@
 - [Sign-in](sign-in.md) - Karyawan id + password -> HRD -> allowlist -> mirror user + session -> forced password change (verified)
 - [Stock check to work order](stock-check.md) - Preview each line (SHIP / WAIT / REMOVE) -> post under lock -> WO with SR claims, or HOLD; may create POs for short lines (verified)
 - [Tugas Opname](tugas-opname.md) - Unlock the Opname module with its password -> assign a karyawan per lokasi for the month (grid, copy last month, or CSV) (verified)
-- [Waiting retry](waiting-retry.md) - After any post that adds sellable stock, give WAITING orders that are now covered a work order, oldest first (verified)
+- [Waiting retry](waiting-retry.md) - After any post that adds sellable stock (receipt, cancel, agreement or delivery-edit returns, Pindah barang), give WAITING orders that are now covered a work order, oldest first (verified)

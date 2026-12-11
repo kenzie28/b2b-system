@@ -22,12 +22,12 @@ Consigned stock stays ours until reported sold, so the KP is the moment it leave
 
 ## Steps
 
-1. List / form post: `kp_collection` → `create_from_form`. `backend/core/sales/views.py:305`, `backend/core/sales/konsinyasi.py:231`
-2. Form preview: `kp_preview`. `backend/core/sales/views.py:323`
-3. CSV: `kp_import` → `inspect_konsinyasi`; `kp_import_confirm` → `confirm_konsinyasi`. `backend/core/sales/views.py:355`, `backend/core/sales/views.py:369`, `backend/core/sales/csv_import.py:183`
+1. List / form post: `kp_collection` → `create_from_form`. `backend/core/sales/views.py:321`, `backend/core/sales/konsinyasi.py:231`
+2. Form preview: `kp_preview`. `backend/core/sales/views.py:339`
+3. CSV: `kp_import` → `inspect_konsinyasi`; `kp_import_confirm` → `confirm_konsinyasi`. `backend/core/sales/views.py:371`, `backend/core/sales/views.py:385`, `backend/core/sales/csv_import.py:183`
 4. Checks: `_check_group`. `backend/core/sales/konsinyasi.py:103`
 5. Post: `post_groups`. `backend/core/sales/konsinyasi.py:194`
-6. Download: `kp_download`. `backend/core/sales/views.py:342`
+6. Download: `kp_download`. `backend/core/sales/views.py:358`
 
 ## If you change this
 

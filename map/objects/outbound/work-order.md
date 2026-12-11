@@ -22,7 +22,7 @@ The order keeps its lines as entered; the WO carries what was promised (`qty_dim
 - Lines: unique per barang, qty_diminta, qty_ketemu ≥ 0. `backend/core/models/documents.py:529`
 - Created by `create_work_order` inside `post_stock_check`. `backend/core/sales/reserve.py:208`, `backend/core/sales/reserve.py:238`
 - State. `backend/core/sales/state.py:43`
-- Steps: cancel, checkout, load, agreement, faktur. `backend/core/sales/fulfillment.py:186`, `backend/core/sales/fulfillment.py:286`, `backend/core/sales/fulfillment.py:405`, `backend/core/sales/fulfillment.py:603`, `backend/core/sales/fulfillment.py:686`
+- Steps: cancel, checkout, load, agreement, faktur. `backend/core/sales/fulfillment.py:196`, `backend/core/sales/fulfillment.py:296`, `backend/core/sales/fulfillment.py:415`, `backend/core/sales/fulfillment.py:613`, `backend/core/sales/fulfillment.py:686`
 - Waiting retry. `backend/core/sales/reserve.py:314`
 
 ## Connected to

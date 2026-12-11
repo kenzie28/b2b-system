@@ -33,7 +33,7 @@ One table of ids lets [stock-log](../stock/stock-log.md), [work-order](../outbou
 
 ## If you change this
 
-- **Hits:** every document post (all call `buat`); order list (filters `document_type__in`, `backend/core/sales/views.py:61`); `kind_of` reads chars 4–5 of the id (`backend/core/sales/orders.py:84`); faktur and print pages; users with id above 9,999,999 cannot create documents
+- **Hits:** every document post (all call `buat`); order list (filters `document_type__in`, `backend/core/sales/views.py:62`); `kind_of` reads chars 4–5 of the id (`backend/core/sales/orders.py:84`); faktur and print pages; users with id above 9,999,999 cannot create documents
 - **Does not hit:** masters, [stock-opname](../stock/stock-opname.md), [tugas-opname](../gudang/tugas-opname.md), [barcode-histori](../gudang/barcode-histori.md): those have plain ids
 
 ## Surfaces

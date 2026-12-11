@@ -20,7 +20,7 @@ Confirm re-reads the stored body instead of trusting a second upload, so what wa
 
 - user FK CASCADE, model_key, body, created_at; unique (user, model_key). `backend/core/models/imports.py:6`
 - Masters: `import_view`, `confirm_view`; 32 MiB cap. `backend/core/registration/views.py:167`, `backend/core/registration/views.py:201`, `backend/core/registration/views.py:32`
-- Sales: `_store`, `_pending`. `backend/core/sales/views.py:173`, `backend/core/sales/views.py:179`
+- Sales: `_store`, `_pending`. `backend/core/sales/views.py:174`, `backend/core/sales/views.py:180`
 - Opname: `tugas_import`. `backend/core/opname/views.py:119`
 
 ## Connected to

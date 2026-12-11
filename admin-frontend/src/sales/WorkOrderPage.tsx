@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, App as AntApp, Button, Card, Descriptions, Input, Select, Space, Table, Tag, Typography } from 'antd'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { listMasters } from '../masters/api.ts'
 import type { MasterRecord, RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
+import DeliveryEditCard from './DeliveryEditCard.tsx'
 import { FileButton } from './LineGrid.tsx'
+import { titleCase } from '../titleCase.ts'
 import { STATE_COLORS, STATE_LABELS, downloadCsv, errorsOf, getWorkOrder, gridCsv, woGet, woPost } from './api.ts'
 import type { Claim, WorkOrder } from './api.ts'
 
@@ -86,6 +88,12 @@ export default function WorkOrderPage() {
   }, [id])
 
   useEffect(reload, [reload])
+  const location = useLocation()
+  useEffect(() => {
+    if (wo?.can_delivery_edit && location.hash === '#delivery-edit') {
+      document.getElementById('delivery-edit')?.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, [wo, location.hash])
   useEffect(() => {
     listMasters('lokasi-stock', { tipe: 'DELIVERY', aktif: '1', pageSize: 100 })
       .then((data) => setPackingOptions(data.results.filter((row) => !['DLV01', 'OUT01'].includes(String(row.id)))))
@@ -143,7 +151,11 @@ export default function WorkOrderPage() {
         </Descriptions.Item>
         <Descriptions.Item label="Tanggal">{wo.tanggal}</Descriptions.Item>
         <Descriptions.Item label="User">{wo.user}</Descriptions.Item>
-        <Descriptions.Item label="Delivery Edit">{wo.delivery_edit ?? '—'}</Descriptions.Item>
+        <Descriptions.Item label="Delivery Edits">
+          {wo.delivery_edits.length
+            ? wo.delivery_edits.map((de) => `${de.id} (${de.tanggal}, ${titleCase(de.alasan.toLowerCase())})`).join('; ')
+            : '—'}
+        </Descriptions.Item>
       </Descriptions>
 
       <Typography.Title level={5} style={{ marginTop: 16 }}>Lines</Typography.Title>
@@ -158,6 +170,7 @@ export default function WorkOrderPage() {
           { title: 'Qty Diminta', dataIndex: 'qty_diminta' },
           { title: 'Qty Ketemu', dataIndex: 'qty_ketemu' },
           { title: 'Hilang', dataIndex: 'qty_hilang' },
+          ...(wo.handed_off ? [{ title: 'Qty Terkirim', dataIndex: 'qty_terkirim' }] : []),
         ]}
       />
       <Typography.Title level={5} style={{ marginTop: 16 }}>Claims (SR)</Typography.Title>
@@ -339,7 +352,7 @@ export default function WorkOrderPage() {
                 rowKey="__key"
                 pagination={false}
                 dataSource={loadPreview.logs.map((row, index) => ({ ...row, __key: String(index) }))}
-                columns={['barang', 'dari', 'ke', 'qty'].map((name) => ({ title: name, dataIndex: name }))}
+                columns={['barang', 'dari', 'ke', 'qty'].map((name) => ({ title: titleCase(name), dataIndex: name }))}
               />
               <Button
                 type="primary"
@@ -416,7 +429,7 @@ export default function WorkOrderPage() {
                 rowKey="__key"
                 pagination={false}
                 dataSource={agreement.moves.map((row, index) => ({ ...row, __key: String(index) }))}
-                columns={['kind', 'barang', 'dari', 'ke', 'qty'].map((name) => ({ title: name, dataIndex: name }))}
+                columns={['kind', 'barang', 'dari', 'ke', 'qty'].map((name) => ({ title: titleCase(name), dataIndex: name }))}
               />
               {agreement.delivery_edit && (
                 <Alert
@@ -473,6 +486,7 @@ export default function WorkOrderPage() {
           </Space>
         </Card>
       )}
+      {wo.can_delivery_edit && <DeliveryEditCard wo={wo} onErrors={setErrors} onDone={reload} />}
     </div>
   )
 }

@@ -32,7 +32,7 @@ Same Partner base and default_pic ownership check as [supplier](supplier.md). Or
 
 ## If you change this
 
-- **Hits:** `SPECS['customer']`; order list search on customer nama (`backend/core/sales/views.py:61`); order summary `customer_nama`; seed ids CUST01, CUST02
+- **Hits:** `SPECS['customer']`; order list search on customer nama (`backend/core/sales/views.py:62`); order summary `customer_nama`; seed ids CUST01, CUST02
 - **Does not hit:** OnlineOrder
 
 ## Surfaces

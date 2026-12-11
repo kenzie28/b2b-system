@@ -1,9 +1,10 @@
-"""Work-order posts: cancel a claim, checkout, load, agreement, and the faktur file."""
+"""Work-order posts: cancel a claim, checkout, load, agreement, delivery edits after close, and the faktur file."""
 
 import csv
 import io
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -37,6 +38,7 @@ from .state import (
 from .stock import (
     DLV01,
     OUT01,
+    RSK01,
     PostError,
     claims_with_sisa,
     konsinyasi_lokasi_for,
@@ -132,7 +134,10 @@ def work_order_detail(wo_id):
             'qty_ketemu': line.qty_ketemu,
             'qty_hilang': missing.get(line.pk, 0),
         })
-    delivery_edit = DeliveryEdit.objects.filter(order_id=work_order.order_id).order_by('pk').first()
+    delivery_edits = list(_delivery_edits(work_order))
+    current = current_delivered(work_order) if is_handed_off(work_order) else {}
+    for line in lines:
+        line['qty_terkirim'] = current.get(line['barang'])
     return {
         'id': work_order.pk,
         'order': work_order.order_id,
@@ -143,7 +148,11 @@ def work_order_detail(wo_id):
         'checked_out': is_checked_out(work_order),
         'loaded': is_loaded(work_order),
         'handed_off': is_handed_off(work_order),
-        'delivery_edit': delivery_edit.pk if delivery_edit else None,
+        'delivery_edit': delivery_edits[0].pk if delivery_edits else None,
+        'delivery_edits': [
+            {'id': de.pk, 'tanggal': de.tanggal.isoformat(), 'alasan': de.alasan, 'user': de.dokumen.user.username}
+            for de in delivery_edits
+        ],
         'lines': lines,
         'claims': [_claim_json(claim) for claim in _claims(work_order)],
         'can_cancel': state == PICKING,
@@ -151,6 +160,7 @@ def work_order_detail(wo_id):
         'can_print': state in (READY, IN_DELIVERY) or (state == CLOSED and is_loaded(work_order)),
         'can_load': state == READY,
         'can_agree': state == IN_DELIVERY,
+        'can_delivery_edit': can_delivery_edit(work_order, state),
         'has_faktur': kind.code != 'KO' and is_handed_off(work_order) and bool(_faktur_lines(work_order)),
     }
 
@@ -669,18 +679,8 @@ def _faktur_lines(work_order):
     """[(work_order_detail, qty_diterima)] with qty_diterima > 0, after the agreement."""
     if not is_handed_off(work_order):
         return []
-    delivery_edit = DeliveryEdit.objects.filter(order_id=work_order.order_id).order_by('pk').first()
-    finals = {}
-    if delivery_edit is not None:
-        finals = {d.barang_id: d.qty_final for d in delivery_edit.details.all()}
-    result = []
-    for line in _lines(work_order):
-        if line.qty_ketemu <= 0:
-            continue
-        qty = finals.get(line.barang_id, line.qty_ketemu)
-        if qty > 0:
-            result.append((line, qty))
-    return result
+    current = current_delivered(work_order)
+    return [(line, current[line.barang_id]) for line in _lines(work_order) if current.get(line.barang_id, 0) > 0]
 
 
 def faktur_csv(wo_id):
@@ -692,7 +692,7 @@ def faktur_csv(wo_id):
     lines = _faktur_lines(work_order)
     if not lines:
         return None
-    delivery_edit = DeliveryEdit.objects.filter(order_id=work_order.order_id).order_by('pk').first()
+    delivery_edit = _delivery_edits(work_order).last()
     if delivery_edit is not None:
         tanggal = delivery_edit.tanggal
     else:
@@ -737,3 +737,160 @@ def faktur_csv(wo_id):
             row['nilai'] = format(round_money(nilai), 'f')
         writer.writerow([row[name] for name in FAKTUR_COLUMNS])
     return f'faktur-{order.pk}.csv', buffer.getvalue()
+
+
+# Delivery edit after close ----------------------------------------------------------
+#
+# A closed order that reached the customer can be corrected any number of times.
+# Each DE starts from the current delivered qty (after every earlier DE).
+# Fewer units: they come back from the destination (OUT01, or the konsinyasi lokasi
+# for a KO) to the gudang floor for Salah Kirim, or to RSK01 for Barang Rusak.
+# More units: taken from sellable stock along the reserve walk, as an agreement extra.
+
+
+def _delivery_edits(work_order):
+    return (
+        DeliveryEdit.objects.filter(order_id=work_order.order_id)
+        .select_related('dokumen', 'dokumen__user')
+        .order_by('dokumen__dibuat', 'pk')
+    )
+
+
+def current_delivered(work_order):
+    """{barang_id: qty the customer has now} for lines that were delivered."""
+    current = {line.barang_id: line.qty_ketemu for line in _lines(work_order) if line.qty_ketemu > 0}
+    for delivery_edit in _delivery_edits(work_order):
+        for detail in delivery_edit.details.all():
+            current[detail.barang_id] = detail.qty_final
+    return current
+
+
+def can_delivery_edit(work_order, state=None):
+    state = state or work_order_state(work_order)
+    return state == CLOSED and is_handed_off(work_order) and bool(current_delivered(work_order))
+
+
+def _delivery_edit_plan(work_order, raw_entries, alasan, tanggal_text):
+    if not can_delivery_edit(work_order):
+        raise PostError('Delivery edit hanya untuk order yang sudah selesai dan pernah dikirim.', status=409)
+    kind, order = load_order(work_order.order_id)
+    current = current_delivered(work_order)
+    names = {line.barang_id: line.barang.nama for line in _lines(work_order)}
+    entries, errors = _int_entries(raw_entries, key='barang', minimum=0, field='qty_final')
+    for barang_id in entries:
+        if barang_id not in current:
+            errors.append(field_error(f'{barang_id} bukan baris yang dikirim.', field='barang'))
+    rows = []
+    for barang_id, qty in current.items():
+        final = entries.get(barang_id, qty)
+        rows.append({
+            'barang': barang_id,
+            'nama': names.get(barang_id, ''),
+            'qty_asli': qty,
+            'qty_final': final,
+            'qty_selisih': final - qty,
+        })
+    if not any(row['qty_selisih'] for row in rows):
+        errors.append(field_error('Ubah paling sedikit satu qty.', field='qty_final'))
+    if alasan not in CorrectionReason.values:
+        errors.append(field_error('Pilih alasan SALAH_KIRIM atau BARANG_RUSAK.', field='alasan'))
+    tanggal = timezone.localdate()
+    text = (tanggal_text or '').strip()
+    if text:
+        from .orders import parse_date
+
+        tanggal, message = parse_date(text)
+        if message:
+            errors.append(field_error(message, field='tanggal'))
+    return kind, order, rows, tanggal, errors
+
+
+def _delivery_edit_moves(kind, order, rows, alasan, walk):
+    destination = _destination(kind, order)
+    back_to = settings.GUDANG_ID if alasan == CorrectionReason.SALAH_KIRIM else RSK01
+    moves, errors = [], []
+    for row in rows:
+        selisih = row['qty_selisih']
+        if selisih < 0:
+            available = stock_qty(row['barang'], destination)
+            if available < -selisih:
+                errors.append(field_error(
+                    f"{row['barang']}: hanya {available} di {destination} yang bisa dikembalikan.", field='qty_final',
+                ))
+                continue
+            # Negative log on the DE: the destination loses the units, back_to gains them.
+            moves.append({'kind': 'RETURN', 'barang': row['barang'], 'dari': back_to, 'ke': destination, 'qty': selisih})
+        elif selisih > 0:
+            slices = take_slices(row['barang'], selisih, walk)
+            if slices is None:
+                errors.append(field_error(
+                    f"{row['barang']}: stock komputer tidak cukup untuk tambahan {selisih}.", field='qty_final',
+                ))
+                continue
+            for lokasi_id, take in slices:
+                moves.append({'kind': 'EXTRA', 'barang': row['barang'], 'dari': lokasi_id, 'ke': destination, 'qty': take})
+    return destination, back_to, moves, errors
+
+
+def preview_delivery_edit(wo_id, raw_entries, alasan=None, tanggal=None):
+    work_order = load_work_order(wo_id)
+    kind, order, rows, tanggal_value, errors = _delivery_edit_plan(work_order, raw_entries, alasan, tanggal)
+    destination, back_to, moves, move_errors = _delivery_edit_moves(kind, order, rows, alasan, sellable_walk())
+    errors = errors + move_errors
+    return {
+        'rows': rows,
+        'destination': destination,
+        'back_to': back_to,
+        'moves': moves,
+        'tanggal': tanggal_value.isoformat() if tanggal_value else None,
+        'errors': errors,
+        'can_post': not errors,
+    }
+
+
+def post_delivery_edit(wo_id, user, raw_entries, alasan=None, tanggal=None):
+    with transaction.atomic():
+        work_order = load_work_order(wo_id, lock=True)
+        lock_barang([line.barang_id for line in _lines(work_order)])
+        kind, order, rows, tanggal_value, errors = _delivery_edit_plan(work_order, raw_entries, alasan, tanggal)
+        if alasan == CorrectionReason.SALAH_KIRIM:
+            require_lokasi(settings.GUDANG_ID, LokasiStock.Tipe.GUDANG)
+        else:
+            require_lokasi(RSK01, LokasiStock.Tipe.GUDANG)
+        walk = sellable_walk()
+        destination, back_to, moves, move_errors = _delivery_edit_moves(kind, order, rows, alasan, walk)
+        errors = errors + move_errors
+        if errors:
+            raise PostError('Delivery edit tidak dapat disimpan.', errors=errors)
+        returned = {move['barang'] for move in moves if move['kind'] == 'RETURN' and back_to == settings.GUDANG_ID}
+        candidates = waiting_candidates(returned)
+        doc = ReferenceDocument.buat('DE', user)
+        delivery_edit = DeliveryEdit.objects.create(dokumen=doc, order=order.dokumen, tanggal=tanggal_value, alasan=alasan)
+        DeliveryEditDetail.objects.bulk_create([
+            DeliveryEditDetail(
+                delivery_edit=delivery_edit,
+                barang_id=row['barang'],
+                qty_asli=row['qty_asli'],
+                qty_selisih=row['qty_selisih'],
+            )
+            for row in rows
+            if row['qty_selisih']
+        ])
+        when = timezone.now()
+        for move in moves:
+            post_log(
+                barang_id=move['barang'],
+                dari_id=move['dari'],
+                ke_id=move['ke'],
+                qty=move['qty'],
+                reference_doc=doc,
+                user=user,
+                when=when,
+            )
+        touch(work_order.pk)
+        retried = run_waiting_retry(candidates, user)
+        return {
+            'delivery_edit': delivery_edit.pk,
+            'work_orders_created': retried,
+            'faktur': kind.code != 'KO' and bool(_faktur_lines(work_order)),
+        }

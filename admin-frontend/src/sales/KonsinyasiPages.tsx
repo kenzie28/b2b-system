@@ -9,6 +9,7 @@ import type { GridRow } from './LineGrid.tsx'
 import SalesCsvModal from './SalesCsvModal.tsx'
 import { downloadCsv, errorsOf, salesJson, salesPost } from './api.ts'
 import { KONSINYASI_EXAMPLE } from './csvExamples.ts'
+import { titleCase } from '../titleCase.ts'
 
 const BASE = '/api/sales/konsinyasi-penjualan'
 const FIELDS = ['barang', 'qty', 'hrg_jual', 'diskon_persentase']
@@ -249,7 +250,7 @@ export function KonsinyasiDetailPage() {
         rowKey="barang"
         pagination={false}
         dataSource={kp.lines}
-        columns={['barang', 'nama', 'qty', 'hrg_jual', 'diskon_persentase', 'nilai'].map((name) => ({ title: name, dataIndex: name }))}
+        columns={['barang', 'nama', 'qty', 'hrg_jual', 'diskon_persentase', 'nilai'].map((name) => ({ title: titleCase(name), dataIndex: name }))}
       />
     </div>
   )

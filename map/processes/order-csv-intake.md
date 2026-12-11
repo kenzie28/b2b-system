@@ -23,11 +23,11 @@ Creating orders only in bulk from the source systems keeps one entry path (decid
 ## Steps
 
 1. "New SO/KO/TO/OO" opens the import window with an example sheet. `admin-frontend/src/sales/OrderListPage.tsx`, `admin-frontend/src/sales/SalesCsvModal.tsx`
-2. Template: `order_template`. `backend/core/sales/views.py:153`
-3. Upload: `order_import` → `_store` → `inspect_orders`. `backend/core/sales/views.py:184`, `backend/core/sales/csv_import.py:138`
+2. Template: `order_template`. `backend/core/sales/views.py:154`
+3. Upload: `order_import` → `_store` → `inspect_orders`. `backend/core/sales/views.py:185`, `backend/core/sales/csv_import.py:138`
 4. Grouping and checks: `_group_orders` → `parse_header` / `parse_line`. `backend/core/sales/csv_import.py:86`, `backend/core/sales/orders.py:166`, `backend/core/sales/orders.py:228`
-5. Confirm: `order_import_confirm` → `confirm_orders` → `insert_order`. `backend/core/sales/views.py:201`, `backend/core/sales/csv_import.py:150`, `backend/core/sales/orders.py:360`
-6. Edit / delete before a WO: `order_detail`. `backend/core/sales/views.py:100`
+5. Confirm: `order_import_confirm` → `confirm_orders` → `insert_order`. `backend/core/sales/views.py:202`, `backend/core/sales/csv_import.py:150`, `backend/core/sales/orders.py:360`
+6. Edit / delete before a WO: `order_detail`. `backend/core/sales/views.py:101`
 
 ## If you change this
 

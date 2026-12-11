@@ -22,9 +22,9 @@ The preview / post split with `expected_stock` stops a user confirming numbers t
 
 ## Steps
 
-1. Preview: `stock_check_preview` → `build_plan`. `backend/core/sales/views.py:128`, `backend/core/sales/reserve.py:54`
+1. Preview: `stock_check_preview` → `build_plan`. `backend/core/sales/views.py:129`, `backend/core/sales/reserve.py:54`
 2. Line rule: `_line_result`. `backend/core/sales/reserve.py:38`
-3. Post: `stock_check_post` → `post_stock_check` (locks, re-plan, stale check). `backend/core/sales/views.py:136`, `backend/core/sales/reserve.py:238`
+3. Post: `stock_check_post` → `post_stock_check` (locks, re-plan, stale check). `backend/core/sales/views.py:137`, `backend/core/sales/reserve.py:238`
 4. POs for short lines: `_create_purchase_orders`. `backend/core/sales/reserve.py:182`
 5. WO and SR slices along `sellable_walk`: `create_work_order` → `take_slices`. `backend/core/sales/reserve.py:208`, `backend/core/sales/stock.py:170`
 

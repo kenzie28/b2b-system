@@ -352,7 +352,7 @@ When any qty differs, the admin chooses one `alasan`, `SALAH_KIRIM` or `BARANG_R
 | `qty_selisih` | `qty_diterima - qty_asli`                |
 
 
-`qty_final` is `qty_asli + qty_selisih`, computed, not stored. A second delivery edit for the same work order is refused. Exit logs on this path use the delivery edit as `reference_doc`.
+`qty_final` is `qty_asli + qty_selisih`, computed, not stored. The agreement itself writes at most one; later ones are delivery edits after close (below). Exit logs on this path use the delivery edit as `reference_doc`.
 
 For each line:
 
@@ -385,9 +385,23 @@ The diagram calls a mismatch a major penalty for the picker, the checker, and th
 
 The post is one transaction: the delivery edit when needed, the stock logs, then the faktur download. `KO` has no faktur file. The konsinyasi lokasi balance is the record that the goods were placed.
 
+## Delivery edit after close
+
+Decided by the owner on 2026-12-11. A closed order that reached the customer (its work order was handed off and at least one line was delivered) can be corrected with a delivery edit at any later time, any number of times. Orders closed with nothing delivered (every line cancelled, or checkout found nothing) cannot.
+
+The admin opens the work order (or **Create Delivery Edit** on the order) and enters, per delivered line, the qty the customer has now. Each delivery edit starts from the current qty: `qty_ketemu` of the work order changed by every earlier delivery edit. Lines that do not change are not stored. One `alasan` applies to the whole edit, and at least one qty must change.
+
+| Change | Stock logs on the delivery edit |
+| --- | --- |
+| Fewer units, `SALAH_KIRIM` | Back to the gudang row (`settings.GUDANG_ID`), sellable again; the waiting retry runs. Log qty is negative, `dari` the gudang, `ke` the customer side |
+| Fewer units, `BARANG_RUSAK` | Back to `RSK01`, not sellable. Same negative log with `dari` `RSK01` |
+| More units | Taken from sellable stock in the reserve walk order, as an agreement extra. Positive logs, `ke` the customer side. Refused when computer stock is short |
+
+The customer side is `OUT01`, or the customer's konsinyasi lokasi for a `KO`. A return larger than the qty there (for example after a konsinyasi penjualan) is refused. The faktur file is downloaded again after each post and uses the current qty and the latest delivery edit's id and date.
+
 ## Faktur file
 
-The download name is `faktur-` plus the order id, plus `.csv`. Unused price cells are blank. `tanggal` is the delivery-edit date when a delivery edit was created, and the post date otherwise.
+The download name is `faktur-` plus the order id, plus `.csv`. Unused price cells are blank. `tanggal` is the date of the latest delivery edit when one exists, and the post date otherwise. `qty` is the current qty after every delivery edit.
 
 
 | Column              | Source                                                  |
@@ -466,7 +480,7 @@ The same order with `min_qty_ditunggu` on and computer stock 3 is below `min_qty
 - Qty on an inactive rak is outside computer stock. Retiring that lokasi hides that quantity from sale.
 - The diagram marks the arrow from ready-to-send to surat jalan as needing a double check. This draft treats checkout as ready-to-send, print as a read, and load as the stock move.
 - A complete checkout writes no `BatalReservasi` and no `StockOpname`. The picker is the user on each `ReservasiPacking`. A short checkout also stores that admin on the `BR` and the opname.
-- This flow posts one work order per order, and one delivery edit per work order. The models allow many of either. A second shipment, or a correction of a delivery edit, has no step here.
+- This flow posts one work order per order. The agreement writes at most one delivery edit; later corrections are [delivery edits after close](#delivery-edit-after-close). A second shipment has no step here.
 - A posted `KonsinyasiPenjualan` has no edit document. One row per `periode` and lokasi is enforced by the post, not by a database constraint, so two posts that both pass the check can both insert.
 - An automatic reserve does not shrink a purchase order that was opened for a larger shortage.
 - `Customer.limit_kredit` and `Customer.termin_hari` are not read.

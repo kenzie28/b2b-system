@@ -38,7 +38,7 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 | order columns, CSV format, order types | [outbound-orders](../objects/outbound/outbound-orders.md), [online-order](../objects/outbound/online-order.md), [order-csv-intake](../processes/order-csv-intake.md), [pending-master-file](../objects/platform/pending-master-file.md) |
 | order state (ENTERED … CLOSED) or the order list filters | [outbound-orders](../objects/outbound/outbound-orders.md), [work-order](../objects/outbound/work-order.md), [fulfillment](../processes/fulfillment.md) |
 | the stock check or min_qty rules | [stock-check](../processes/stock-check.md), [waiting-retry](../processes/waiting-retry.md), [purchase-order](../objects/inbound/purchase-order.md) |
-| checkout, load, agreement, faktur | [fulfillment](../processes/fulfillment.md), [work-order](../objects/outbound/work-order.md), [delivery-edit](../objects/outbound/delivery-edit.md), [stock-opname](../objects/stock/stock-opname.md) |
+| checkout, load, agreement, delivery edit after close, faktur | [fulfillment](../processes/fulfillment.md), [work-order](../objects/outbound/work-order.md), [delivery-edit](../objects/outbound/delivery-edit.md), [stock-opname](../objects/stock/stock-opname.md) |
 | konsinyasi (KO destination, KP) | [konsinyasi-penjualan](../processes/konsinyasi-penjualan.md), [konsinyasi-penjualan card](../objects/outbound/konsinyasi-penjualan.md), [lokasi-customer](../objects/masters/lokasi-customer.md), [fulfillment](../processes/fulfillment.md) |
 
 ## Gudang, Opname, platform

@@ -76,6 +76,7 @@ export interface Order {
   alamat: string
   state: string
   work_order: string | null
+  can_delivery_edit?: boolean
   lines: OrderLine[]
 }
 
@@ -126,6 +127,7 @@ export interface WorkOrder {
   loaded: boolean
   handed_off: boolean
   delivery_edit: string | null
+  delivery_edits: { id: string; tanggal: string; alasan: string; user: string }[]
   lines: {
     id: number
     barang: string
@@ -134,6 +136,7 @@ export interface WorkOrder {
     qty_diminta: number
     qty_ketemu: number
     qty_hilang: number
+    qty_terkirim: number | null
   }[]
   claims: Claim[]
   can_cancel: boolean
@@ -141,6 +144,7 @@ export interface WorkOrder {
   can_print: boolean
   can_load: boolean
   can_agree: boolean
+  can_delivery_edit: boolean
   has_faktur: boolean
 }
 

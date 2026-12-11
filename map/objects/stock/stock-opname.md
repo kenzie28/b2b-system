@@ -19,8 +19,8 @@ Today only checkout writes it: when a picker finds fewer units than claimed, the
 ## Shape
 
 - barang, lokasi, tanggal, qty_komputer ≥ 0, qty_fisik ≥ 0, user (SET_NULL), keterangan, tugas FK nullable; `selisih`. `backend/core/models/documents.py:728`
-- Writer: checkout. `backend/core/sales/fulfillment.py:315`
-- Reader: latest count shown at checkout. `backend/core/sales/fulfillment.py:225`
+- Writer: checkout. `backend/core/sales/fulfillment.py:325`
+- Reader: latest count shown at checkout. `backend/core/sales/fulfillment.py:235`
 
 ## Connected to
 

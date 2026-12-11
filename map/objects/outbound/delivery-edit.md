@@ -3,9 +3,9 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 dfe67cf + delivery edit after close
 entity: backend/core/models/documents.py:546
-description: Written by the agreement when the customer accepts a different qty than loaded
+description: Written by the agreement when a qty differs, and any number of times later on a closed, delivered order
 ---
 
 # DeliveryEdit (DE)
@@ -16,12 +16,15 @@ A correction after delivery. Code: `DeliveryEdit`, `DeliveryEditDetail`.
 
 At the agreement step the user enters `qty_diterima` per loaded line. If any line differs from `qty_ketemu`, a DE is written (reason Salah Kirim or Barang Rusak) and becomes the reference for the agreement's StockLogs; returns go back to sellable gudang rows and can release waiting orders. With no difference, no DE is written and the WO is the reference. A DE closes the WO. `qty_final = qty_asli + qty_selisih`.
 
+**After close** (owner, 2026-12-11): a closed order that was delivered can get more DEs, any number. Each starts from the current qty (`current_delivered`). Fewer units come back from the customer side (OUT01, or the konsinyasi lokasi for a KO) to the gudang row for Salah Kirim or RSK01 for Barang Rusak; more units come from sellable stock. Only changed lines are stored. The faktur then uses the current qty and the latest DE.
+
 ## Shape
 
 - Header: dokumen PK, order FK (SO/TO/KO/OO), tanggal, alasan. `backend/core/models/documents.py:546`
 - Lines: unique per barang, qty_asli ≥ 0, qty_selisih signed. `backend/core/models/documents.py:570`
-- `_agreement_plan`, `post_agreement`. `backend/core/sales/fulfillment.py:488`, `backend/core/sales/fulfillment.py:603`
+- `_agreement_plan`, `post_agreement`. `backend/core/sales/fulfillment.py:498`, `backend/core/sales/fulfillment.py:613`
 - Handed-off test. `backend/core/sales/state.py:33`
+- After close: `current_delivered`, `can_delivery_edit`, `post_delivery_edit`. `backend/core/sales/fulfillment.py`
 
 ## Connected to
 
@@ -32,7 +35,7 @@ At the agreement step the user enters `qty_diterima` per loaded line. If any lin
 
 ## If you change this
 
-- **Hits:** agreement plan and moves; faktur (`delivery_edit_id` column); WO state; StockLog negative-qty rule
+- **Hits:** agreement plan and moves; delivery edit after close; faktur (qty and `delivery_edit_id`); WO state; StockLog negative-qty rule; RSK01 and the gudang row
 - **Does not hit:** the order lines
 
 ## Surfaces
@@ -40,6 +43,7 @@ At the agreement step the user enters `qty_diterima` per loaded line. If any lin
 | Surface | Role |
 |---|---|
 | Work order page → Agreement | writes |
+| Work order page → Create Delivery Edit (also from the order page) | writes |
 
 ## See
 

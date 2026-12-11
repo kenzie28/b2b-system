@@ -23,7 +23,7 @@ A claim reserves qty on one row without moving it, so picking can happen later a
 - RP: stock_reservasi FK, lokasi FK (packing area), qty ≥ 0. `backend/core/models/documents.py:679`
 - SR written per walk slice. `backend/core/sales/reserve.py:208`
 - Open claims in SQL. `backend/core/sales/stock.py:85`, `backend/core/sales/stock.py:97`
-- Checkout and cancel. `backend/core/sales/fulfillment.py:286`, `backend/core/sales/fulfillment.py:186`
+- Checkout and cancel. `backend/core/sales/fulfillment.py:296`, `backend/core/sales/fulfillment.py:196`
 
 ## Connected to
 

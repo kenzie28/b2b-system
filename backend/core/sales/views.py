@@ -52,6 +52,7 @@ def _order_summary(kind, order, stock_cache):
     data.update({
         'state': state,
         'work_order': work_order.pk if work_order else None,
+        'can_delivery_edit': bool(work_order and state == 'CLOSED' and fulfillment.can_delivery_edit(work_order, state)),
         'lines': [line_json(line) for line in lines],
     })
     return data
@@ -284,6 +285,21 @@ def agreement_post(request, pk):
     data = _data(request)
     return _wo_call(
         fulfillment.post_agreement, pk, request.user, data.get('entries'), data.get('alasan'), data.get('tanggal'),
+        created=True,
+    )
+
+
+@master_api(['POST'])
+def delivery_edit_preview(request, pk):
+    data = _data(request)
+    return _wo_call(fulfillment.preview_delivery_edit, pk, data.get('entries'), data.get('alasan'), data.get('tanggal'))
+
+
+@master_api(['POST'])
+def delivery_edit_post(request, pk):
+    data = _data(request)
+    return _wo_call(
+        fulfillment.post_delivery_edit, pk, request.user, data.get('entries'), data.get('alasan'), data.get('tanggal'),
         created=True,
     )
 

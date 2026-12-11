@@ -22,7 +22,7 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 |---|---|---|
 | PB receive and PE increase (`_increase`) | the PB / PE is the trail | `backend/core/purchasing/service.py:428` |
 | PE decrease on the gudang row | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:479` |
-| checkout shortage (`set_stock_qty`) | the [stock-opname](stock-opname.md) row is the trail | `backend/core/sales/fulfillment.py:324` |
+| checkout shortage (`set_stock_qty`) | the [stock-opname](stock-opname.md) row is the trail | `backend/core/sales/fulfillment.py:334` |
 
 ## Shape
 

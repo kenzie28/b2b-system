@@ -32,7 +32,7 @@ An order needs a delivery address and a person to hand over to, which belong to 
 
 ## If you change this
 
-- **Hits:** `parse_header` and order CSV columns (`backend/core/sales/orders.py:166`); `resolve_address` (`backend/core/sales/orders.py:435`); KO agreement destination (`backend/core/sales/fulfillment.py:431`); print / faktur pages
+- **Hits:** `parse_header` and order CSV columns (`backend/core/sales/orders.py:166`); `resolve_address` (`backend/core/sales/orders.py:435`); KO agreement destination (`backend/core/sales/fulfillment.py:441`); print / faktur pages
 - **Does not hit:** OnlineOrder
 
 ## Surfaces

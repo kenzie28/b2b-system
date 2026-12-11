@@ -411,6 +411,64 @@ class CheckoutAndAgreementTests(SalesFixture):
         self.assertFalse(DeliveryEdit.objects.exists())
 
 
+class DeliveryEditAfterCloseTests(SalesFixture):
+    """Owner decisions 2026-12-11: any number of DEs on a closed, delivered order;
+    returns go to the gudang (Salah Kirim) or RSK01 (Barang Rusak); increases come
+    from sellable stock."""
+
+    reserved = CheckoutAndAgreementTests.reserved
+
+    def closed(self):
+        LokasiStock.objects.create(id='RSK01', nama='Rusak', tipe='GUDANG')
+        _, work_order, claim = self.reserved()
+        fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
+        fulfillment.post_load(work_order.pk, self.user)
+        return work_order
+
+    def test_not_before_close(self):
+        work_order = self.closed()
+        self.assertFalse(fulfillment.work_order_detail(work_order.pk)['can_delivery_edit'])
+        with self.assertRaises(PostError):
+            fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 3}, 'SALAH_KIRIM')
+
+    def test_returns_and_increase_chain(self):
+        work_order = self.closed()
+        fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 4})
+        self.assertTrue(fulfillment.work_order_detail(work_order.pk)['can_delivery_edit'])
+        self.assertEqual((qty('0001234', 'OUT01'), qty('0001234', 'GDG01')), (4, 2))
+
+        # Salah Kirim: one unit back to the gudang floor.
+        first = fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 3}, 'SALAH_KIRIM', '2026-12-11')
+        line = DeliveryEdit.objects.get(pk=first['delivery_edit']).details.get()
+        self.assertEqual((line.qty_asli, line.qty_selisih), (4, -1))
+        self.assertEqual((qty('0001234', 'OUT01'), qty('0001234', 'GDG01')), (3, 3))
+
+        # Barang Rusak: starts from 3, two units to RSK01.
+        fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 1}, 'BARANG_RUSAK')
+        self.assertEqual((qty('0001234', 'OUT01'), qty('0001234', 'RSK01')), (1, 2))
+
+        # Increase: one unit from sellable stock.
+        last = fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 2}, 'SALAH_KIRIM')
+        self.assertEqual((qty('0001234', 'OUT01'), qty('0001234', 'GDG01')), (2, 2))
+        self.assertEqual(DeliveryEdit.objects.filter(order_id=work_order.order_id).count(), 3)
+
+        _, text = fulfillment.faktur_csv(work_order.pk)
+        row = text.splitlines()[1].split(',')
+        self.assertIn(last['delivery_edit'], row)
+        self.assertIn('2', row)
+
+    def test_refuses_unchanged_and_short_stock(self):
+        work_order = self.closed()
+        fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 4})
+        with self.assertRaises(PostError):
+            fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 4}, 'SALAH_KIRIM')
+        with self.assertRaises(PostError):
+            fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 50}, 'SALAH_KIRIM')
+        with self.assertRaises(PostError):
+            fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 3}, None)
+        self.assertEqual(qty('0001234', 'OUT01'), 4)
+
+
 class KonsinyasiPenjualanTests(SalesFixture):
     def test_post_and_reject_duplicate_month(self):
         Stock.objects.create(barang=self.barang, lokasi=self.konsinyasi, qty=5)

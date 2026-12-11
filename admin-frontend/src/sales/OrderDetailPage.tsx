@@ -158,6 +158,9 @@ export default function OrderDetailPage() {
               Check Stock
             </Button>
           )}
+          {order.can_delivery_edit && (
+            <Button onClick={() => navigate(`/work-orders/${order.work_order}#delivery-edit`)}>Create Delivery Edit</Button>
+          )}
           {order.work_order && (
             <Button type="primary" onClick={() => navigate(`/work-orders/${order.work_order}`)}>
               Work Order
