@@ -8,10 +8,12 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.gudang import service
+from core.gudang import service, writeoff
 from core.models import (
     Barang,
+    BarangLost,
     BarangPindah,
+    BarangRusak,
     BarcodeHistori,
     Customer,
     LokasiCustomer,
@@ -25,7 +27,7 @@ from core.models import (
 from core.opname import service as opname
 from core.permissions import SESSION_HRD_TOKEN, SESSION_MUST_CHANGE_PASSWORD
 from core.sales import fulfillment, orders, reserve
-from core.sales.stock import PostError, computer_stock
+from core.sales.stock import PostError, computer_stock, write_off_balance
 
 
 def qty(barang, lokasi):
@@ -48,13 +50,12 @@ class GudangFixture(TestCase):
             hrg_beli_terakhir=Decimal('45000'), hrg_retail=Decimal('60000'),
         )
         self.barang2 = Barang.objects.create(id='0001235', nama='Pena', supplier_default=self.supplier)
-        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='GUDANG')
+        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='LANTAI')
         for pk in ('RAK01', 'RAK02', 'RAK03'):
-            LokasiStock.objects.create(id=pk, nama=pk, tipe='RAK', gudang=self.gudang)
-        LokasiStock.objects.create(id='RAK09', nama='Lama', tipe='RAK', gudang=self.gudang, aktif=False)
+            LokasiStock.objects.create(id=pk, nama=pk, tipe='RAK')
+        LokasiStock.objects.create(id='RAK09', nama='Lama', tipe='RAK', aktif=False)
         for pk, tipe in (
-            ('HIL01', 'GUDANG'), ('RSK01', 'GUDANG'), ('DLV01', 'DELIVERY'), ('OUT01', 'DELIVERY'),
-            ('PCK01', 'DELIVERY'), ('TOK01', 'TOKO'),
+            ('DLV01', 'DELIVERY'), ('OUT01', 'DELIVERY'), ('PCK01', 'PACKING'), ('TOK01', 'TOKO'),
         ):
             LokasiStock.objects.create(id=pk, nama=pk, tipe=tipe)
 
@@ -120,7 +121,7 @@ class PindahTests(GudangFixture):
         bad = [
             ('0001234', 'GDG01', 'RAK09', 1),  # into an inactive rak
             ('0001234', 'GDG01', 'PCK01', 1),  # into packing
-            ('0001234', 'GDG01', 'HIL01', 1),  # into hilang
+            ('0001234', 'GDG01', 'DLV01', 1),  # onto the truck
             ('0001234', 'GDG01', 'TOK01', 1),  # out of the warehouse
             ('0001234', 'DLV01', 'RAK01', 1),  # off the truck
             ('0001234', 'RAK01', 'RAK01', 1),  # same lokasi
@@ -152,8 +153,11 @@ class PindahTests(GudangFixture):
         customer = Customer.objects.create(id='CUST01', nama='Toko', alamat='Jl')
         lokasi = LokasiCustomer.objects.create(customer=customer, alamat_toko='a', alamat_kirim='b', nama_pic='c')
         put('0001234', 'RAK01', 5)
-        self.move(('0001234', 'RAK01', 'RSK01', 5))
+        rows = writeoff.catat('RUSAK', [{'barang': '0001234', 'lokasi': 'RAK01', 'qty': '5'}], self.user)
+        self.assertEqual((rows[0].dokumen.document_type, rows[0].qty), ('BR', 5))
+        self.assertEqual(qty('0001234', 'RAK01'), 0)
         self.assertEqual(computer_stock(['0001234'])['0001234'], 0)
+        self.assertFalse(StockLog.objects.exists())  # rusak is not a lokasi: no move is logged
         order = orders.create_order(orders.KINDS['SO'], {
             'tanggal': '2026-12-08', 'customer_lokasi': str(lokasi.pk), 'jenis_alamat': 'ALAMAT_KIRIM',
             'min_qty_ditunggu': '1',
@@ -161,9 +165,30 @@ class PindahTests(GudangFixture):
         with self.assertRaises(PostError):  # a Hold writes nothing; the order waits
             reserve.post_stock_check(order.pk, self.user)
         self.assertFalse(WorkOrder.objects.exists())
-        _, work_orders = self.move(('0001234', 'RSK01', 'RAK02', 5))
+        with self.assertRaises(PostError):  # more than is rusak
+            writeoff.kembali('RUSAK', [{'barang': '0001234', 'lokasi': 'RAK02', 'qty': '6'}], self.user)
+        with self.assertRaises(PostError):  # back onto packing is not allowed
+            writeoff.kembali('RUSAK', [{'barang': '0001234', 'lokasi': 'PCK01', 'qty': '1'}], self.user)
+        _, work_orders = writeoff.kembali('RUSAK', [{'barang': '0001234', 'lokasi': 'RAK02', 'qty': '5'}], self.user)
         self.assertEqual(len(work_orders), 1)
         self.assertEqual(computer_stock(['0001234'])['0001234'], 1)
+        self.assertEqual(write_off_balance(BarangRusak), {})
+
+    def test_mark_lost_checks_available_and_lokasi(self):
+        put('0001234', 'GDG01', 3)
+        put('0001234', 'DLV01', 3)
+        bad = [
+            [{'barang': '0001234', 'lokasi': 'GDG01', 'qty': '4'}],  # more than available
+            [{'barang': '0001234', 'lokasi': 'DLV01', 'qty': '1'}],  # not a warehouse lokasi
+            [{'barang': '0001234', 'lokasi': 'GDG01', 'qty': '0'}],
+        ]
+        for lines in bad:
+            with self.subTest(lines=lines), self.assertRaises(PostError):
+                writeoff.catat('LOST', lines, self.user)
+        self.assertFalse(BarangLost.objects.exists())
+        writeoff.catat('LOST', [{'barang': '0001234', 'lokasi': 'GDG01', 'qty': '2'}], self.user)
+        self.assertEqual((qty('0001234', 'GDG01'), write_off_balance(BarangLost)), (1, {'0001234': 2}))
+        self.assertEqual(writeoff.saldo('LOST'), [{'barang': '0001234', 'nama': 'Kertas', 'qty': 2}])
 
     def test_empty_inactive_rak_and_packing_leftover(self):
         put('0001234', 'RAK09', 2)
@@ -364,8 +389,22 @@ class ApiTests(GudangFixture):
         self.assertEqual(self.client.get(reverse('gudang-ringkasan')).json(), {'belum_di_rak_merah': 0, 'barcode_ganda': 0})
         lokasi = {row['id']: row['peran'] for row in self.client.get(reverse('gudang-lokasi')).json()}
         self.assertEqual(lokasi['RAK09'], 'RAK_NONAKTIF')
-        self.assertEqual(lokasi['RSK01'], 'RUSAK')
-        self.assertNotIn('HIL01', lokasi)
+        self.assertEqual((lokasi['GDG01'], lokasi['PCK01']), ('LANTAI', 'PACKING'))
+        self.assertNotIn('DLV01', lokasi)
+
+        marked = self.client.post(reverse('gudang-write-off', args=['rusak']), {
+            'lines': [{'barang': '0001234', 'lokasi': 'RAK01', 'qty': '1', 'keterangan': 'Sobek'}],
+        }, format='json')
+        self.assertEqual(marked.status_code, 201, marked.content)
+        self.assertTrue(marked.json()['rows'][0]['id'].startswith('A80BR'))
+        listed = self.client.get(reverse('gudang-write-off', args=['rusak'])).json()
+        self.assertEqual((listed['count'], listed['saldo']), (1, [{'barang': '0001234', 'nama': 'Kertas', 'qty': 1}]))
+        back = self.client.post(reverse('gudang-write-off-kembali', args=['rusak']), {
+            'lines': [{'barang': '0001234', 'lokasi': 'GDG01', 'qty': '1'}],
+        }, format='json')
+        self.assertEqual(back.status_code, 201, back.content)
+        self.assertEqual(self.client.get(reverse('gudang-write-off', args=['lost'])).json()['saldo'], [])
+        self.assertEqual(self.client.get('/api/gudang/hilang/').status_code, 404)
 
         cek = self.client.get(reverse('gudang-barcode-cek'), {'barcode': '899001', 'barang': '0001235'}).json()
         self.assertEqual(cek['dipakai'][0]['id'], '0001234')

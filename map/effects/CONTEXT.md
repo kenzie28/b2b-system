@@ -8,7 +8,7 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 |---|---|
 | a master column, kind or rule | [master-registry](../objects/platform/master-registry.md), the master's card, [master-registration](../processes/master-registration.md), [seed-test-data](../processes/seed-test-data.md) |
 | Barang fields or prices | [barang](../objects/masters/barang.md), [pembelian](../processes/pembelian.md), [order-csv-intake](../processes/order-csv-intake.md) (hrg_retail defaults) |
-| a lokasi type, a special id (GDG01, HIL01, RSK01, DLV01, OUT01, packing), or the one-gudang rule | [lokasi-stock](../objects/masters/lokasi-stock.md), [stock](../objects/stock/stock.md), [stock-check](../processes/stock-check.md), [pindah-barang](../processes/pindah-barang.md), [fulfillment](../processes/fulfillment.md), [pembelian](../processes/pembelian.md), [seed-test-data](../processes/seed-test-data.md) |
+| a lokasi type, a special id (GDG01 lantai, DLV01, OUT01), or the one-gudang rule | [lokasi-stock](../objects/masters/lokasi-stock.md), [barang-rusak-lost](../objects/stock/barang-rusak-lost.md), [stock](../objects/stock/stock.md), [stock-check](../processes/stock-check.md), [pindah-barang](../processes/pindah-barang.md), [fulfillment](../processes/fulfillment.md), [pembelian](../processes/pembelian.md), [seed-test-data](../processes/seed-test-data.md) |
 | customer, lokasi customer, online store | [customer](../objects/masters/customer.md), [lokasi-customer](../objects/masters/lokasi-customer.md), [online-store](../objects/masters/online-store.md), [order-csv-intake](../processes/order-csv-intake.md) |
 | a qty constraint helper or shared choice (CorrectionReason, JenisAlamat) | [partner-base](../objects/masters/partner-base.md), [penerimaan-barang-edit](../objects/inbound/penerimaan-barang-edit.md), [delivery-edit](../objects/outbound/delivery-edit.md) |
 | document ids, a new document type | [reference-document](../objects/documents/reference-document.md), [document-header](../objects/documents/document-header.md) |
@@ -19,8 +19,9 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 |---|---|
 | how stock rows change, locking, never-below-zero | [stock](../objects/stock/stock.md), [stock-log](../objects/stock/stock-log.md), then every process that posts stock: [pembelian](../processes/pembelian.md), [fulfillment](../processes/fulfillment.md), [pindah-barang](../processes/pindah-barang.md), [konsinyasi-penjualan](../processes/konsinyasi-penjualan.md) |
 | computer stock, the reserve walk, availability | [stock](../objects/stock/stock.md), [reservasi](../objects/stock/reservasi.md), [stock-check](../processes/stock-check.md), [waiting-retry](../processes/waiting-retry.md) |
-| claims (SR / BR / RP) | [reservasi](../objects/stock/reservasi.md), [work-order](../objects/outbound/work-order.md), [fulfillment](../processes/fulfillment.md), [pindah-barang](../processes/pindah-barang.md) (packed-waiting rule) |
+| claims (SR / RB / RP) | [reservasi](../objects/stock/reservasi.md), [work-order](../objects/outbound/work-order.md), [fulfillment](../processes/fulfillment.md), [pindah-barang](../processes/pindah-barang.md) (packed-waiting rule) |
 | StockLog rules or what states read from it | [stock-log](../objects/stock/stock-log.md), [work-order](../objects/outbound/work-order.md) (loaded / handed off) |
+| rusak or lost stock (BR / BL), kembali | [barang-rusak-lost](../objects/stock/barang-rusak-lost.md), [stock](../objects/stock/stock.md), [fulfillment](../processes/fulfillment.md), [delivery-edit](../objects/outbound/delivery-edit.md), [waiting-retry](../processes/waiting-retry.md) |
 | opname counts (building the later screens) | [stock-opname](../objects/stock/stock-opname.md), [tugas-opname](../objects/gudang/tugas-opname.md), `git show 07c6a30:docs/gudang-flow.md` "Opname counts (later)" |
 
 ## Pembelian
@@ -55,7 +56,6 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 
 ## Known drift to fix
 
-- One gudang (decided 2026-12-11) is not fully enforced in code: see [lokasi-stock](../objects/masters/lokasi-stock.md).
 - `/api/purchasing/putaway/` is leftover: no screen calls it ([barang-pindah](../objects/stock/barang-pindah.md)).
 
 ## What points in from outside

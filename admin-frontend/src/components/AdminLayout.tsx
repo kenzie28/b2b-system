@@ -37,6 +37,8 @@ const NAV: NavItem[] = [
   { label: 'Pindah Barang', to: '/pindah-barang', heading: 'Gudang' },
   { label: 'Belum Di Rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
   { label: 'Stock Per Lokasi', to: '/stock-per-lokasi' },
+  { label: 'Barang Rusak', to: '/barang-rusak' },
+  { label: 'Barang Lost', to: '/barang-lost' },
   { label: 'Cetak Barcode', to: '/cetak-barcode' },
   { label: 'Barcode Ganda', to: '/barcode-ganda', badge: 'barcode_ganda' },
   { label: 'Tugas Opname 🔒', to: '/opname/tugas', heading: 'Opname' },

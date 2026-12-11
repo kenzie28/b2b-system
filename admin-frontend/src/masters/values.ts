@@ -105,8 +105,5 @@ export function payloadFrom(
     }
     payload[column.name] = toPayload(column, values[column.name])
   }
-  if ('tipe' in payload && payload.tipe !== 'RAK') {
-    payload.gudang = ''
-  }
   return payload
 }

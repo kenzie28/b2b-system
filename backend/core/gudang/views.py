@@ -5,7 +5,7 @@ from core.models import Barang, BarangPindah
 from core.registration.views import MasterPagination, master_api
 from core.sales.stock import PostError
 
-from . import service
+from . import service, writeoff
 
 
 def _error(exc):
@@ -128,3 +128,37 @@ def cetak_barcode(request, pk):
 @master_api(['GET'])
 def barcode_ganda(request):
     return Response(service.barcode_ganda())
+
+
+@master_api(['GET', 'POST'])
+def write_off(request, jenis):
+    """Rusak or lost: GET the open balance and the documents, POST marks qty (BR / BL)."""
+    try:
+        model = writeoff.model_for(jenis)
+        if request.method == 'POST':
+            rows = writeoff.catat(jenis, _data(request).get('lines'), request.user)
+            return Response({'rows': [writeoff.serialize(row) for row in rows]}, status=status.HTTP_201_CREATED)
+    except PostError as exc:
+        return _error(exc)
+    qs = model.objects.select_related('dokumen', 'dokumen__user', 'barang')
+    barang = (request.query_params.get('barang') or '').strip()
+    if barang:
+        qs = qs.filter(barang_id=barang)
+    paginator = MasterPagination()
+    page = paginator.paginate_queryset(qs.order_by('-dokumen__dibuat', '-pk'), request)
+    response = paginator.get_paginated_response([writeoff.serialize(row) for row in page])
+    response.data['saldo'] = writeoff.saldo(jenis)
+    return response
+
+
+@master_api(['POST'])
+def write_off_kembali(request, jenis):
+    """Put rusak or lost qty back on the lantai or a rak."""
+    try:
+        rows, work_orders = writeoff.kembali(jenis, _data(request).get('lines'), request.user)
+    except PostError as exc:
+        return _error(exc)
+    return Response(
+        {'rows': [writeoff.serialize(row) for row in rows], 'work_orders': work_orders},
+        status=status.HTTP_201_CREATED,
+    )

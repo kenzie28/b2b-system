@@ -211,16 +211,7 @@ SPECS = {
         columns=(
             _col('id', 'alnum_id', required=True, length=5, max_length=5, immutable=True),
             _col('nama', 'text', required=True, max_length=100),
-            _col('tipe', 'choice', default='GUDANG', choices=tuple(LokasiStock.Tipe.values)),
-            _col(
-                'gudang',
-                'gudang',
-                length=5,
-                max_length=5,
-                model_field='gudang_id',
-                nullable=True,
-                locked_after_create=True,
-            ),
+            _col('tipe', 'choice', default='RAK', choices=tuple(LokasiStock.Tipe.values)),
             _col(
                 'customer_lokasi',
                 'lokasi_customer',
@@ -231,8 +222,8 @@ SPECS = {
         ),
         search_fields=('id', 'nama'),
         filters=('aktif', 'tipe'),
-        list_columns=('id', 'nama', 'tipe', 'gudang', 'aktif'),
-        select_related=('gudang', 'customer_lokasi'),
+        list_columns=('id', 'nama', 'tipe', 'aktif'),
+        select_related=('customer_lokasi',),
     ),
     'online_store': Spec(
         key='online_store',

@@ -7,7 +7,7 @@
 #   ./dev.sh --no-seed start the servers without loading sample masters
 #
 # For documents in every state (POs, orders, work orders, Delivery Edits, Opname),
-# run ./seed-test.py --fresh first, then ./dev.sh.
+# run ./seed-test.py first (it always rebuilds backend/db.sqlite3), then ./dev.sh.
 #
 # The admin UI is http://127.0.0.1:5140. The API is http://127.0.0.1:8040.
 # Port 5138 is left for the Docker app, which uses MySQL.

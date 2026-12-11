@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from . import views
 
@@ -9,6 +9,8 @@ urlpatterns = [
     path('available/', views.available, name='gudang-available'),
     path('belum-di-rak/', views.belum_di_rak, name='gudang-belum-di-rak'),
     path('stock/', views.stock_per_lokasi, name='gudang-stock'),
+    re_path(r'^(?P<jenis>rusak|lost)/$', views.write_off, name='gudang-write-off'),
+    re_path(r'^(?P<jenis>rusak|lost)/kembali/$', views.write_off_kembali, name='gudang-write-off-kembali'),
     path('barcode/cek/', views.barcode_cek, name='gudang-barcode-cek'),
     path('barcode/ganda/', views.barcode_ganda, name='gudang-barcode-ganda'),
     path('barcode/<str:pk>/', views.barcode_barang, name='gudang-barcode-barang'),

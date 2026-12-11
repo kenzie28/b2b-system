@@ -2,15 +2,15 @@
 # Processes
 
 - [Cetak Barcode](cetak-barcode.md) - Give a barang a barcode no other barang has (typed or generated EAN-13), record it, print labels; Barcode ganda lists clashes (verified)
-- [Fulfillment: cancel, checkout, load, agreement, faktur](fulfillment.md) - WO: cancel claims (BR) -> checkout to a packing area (RP, BR + opname for shortages) -> load to DLV01 -> agreement to OUT01 / konsinyasi (DE if qty differs) -> faktur CSV (verified)
+- [Fulfillment: cancel, checkout, load, agreement, faktur](fulfillment.md) - WO: cancel claims (RB) -> checkout to a PACKING lokasi (RP; RB + opname + Barang Lost for shortages) -> load to DLV01 -> agreement to OUT01 / konsinyasi (DE if qty differs) -> faktur CSV (verified)
 - [Konsinyasi penjualan](konsinyasi-penjualan.md) - Monthly sales per KONSINYASI lokasi, from form or CSV -> one KP per (periode, lokasi) -> StockLog lokasi -> OUT01 (verified)
 - [Master registration](master-registration.md) - Create/update masters: one record with children, several rows, or CSV upload -> preview -> confirm; all-or-nothing (verified)
 - [Order CSV intake](order-csv-intake.md) - New SO/KO/TO/OO only from CSV: upload -> stored -> preview grouped by grup -> confirm inserts every order or none (verified)
 - [Pembelian: PO, receive, correct](pembelian.md) - PO create/edit/cancel while OPEN -> one PB raises gudang stock and prices -> PEs correct it later (verified)
-- [Pindah barang](pindah-barang.md) - Move stock between warehouse roles (gudang, rak, packing, rusak): one BP + one StockLog per line, all or nothing; Belum di rak and Stock per lokasi read the result (verified)
+- [Pindah barang](pindah-barang.md) - Move stock between warehouse roles (lantai, rak, packing): one BP + one StockLog per line, all or nothing; Belum di rak and Stock per lokasi read the result (verified)
 - [Seed test data](seed-test-data.md) - manage.py seed_test_data [--reset] for sample masters; ./seed-test.py for documents in every flow and state (verified)
 - [Sign-in](sign-in.md) - Karyawan id + password -> HRD -> allowlist -> mirror user + session -> forced password change (verified)
 - [Stock check to work order](stock-check.md) - Preview each line (SHIP / WAIT / REMOVE) -> post under lock -> WO with SR claims, or HOLD; may create POs for short lines (verified)
 - [System Controls](system-controls.md) - System admin only: set the Opname password and the list of karyawan allowed to sign in (verified)
 - [Tugas Opname](tugas-opname.md) - Unlock the Opname module with its password -> assign a karyawan per lokasi for the month (grid, copy last month, or CSV) (verified)
-- [Waiting retry](waiting-retry.md) - After any post that adds sellable stock (receipt, cancel, agreement or delivery-edit returns, Pindah barang), give WAITING orders that are now covered a work order, oldest first (verified)
+- [Waiting retry](waiting-retry.md) - After any post that adds sellable stock (receipt, cancel, agreement or delivery-edit returns, Pindah barang, Rusak / Lost kembali), give WAITING orders that are now covered a work order, oldest first (verified)

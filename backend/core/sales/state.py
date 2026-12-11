@@ -3,7 +3,7 @@
 from django.db.models import Sum
 
 from core.models import (
-    BatalReservasi,
+    ReservasiBatal,
     DeliveryEdit,
     PurchaseOrderDetail,
     ReservasiPacking,
@@ -108,7 +108,7 @@ def missing_by_line(work_order):
         stock_reservasi_id__in=packed_claims
     ).values_list('stock_reservasi_id', 'dokumen__dibuat'):
         first_rp[claim_id] = min(first_rp.get(claim_id, doc_dibuat), doc_dibuat)
-    for claim_id, line_id, qty, dibuat in BatalReservasi.objects.filter(
+    for claim_id, line_id, qty, dibuat in ReservasiBatal.objects.filter(
         stock_reservasi_id__in=packed_claims
     ).values_list('stock_reservasi_id', 'stock_reservasi__work_order_detail_id', 'qty', 'dokumen__dibuat'):
         if dibuat >= first_rp[claim_id]:

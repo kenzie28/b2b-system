@@ -111,7 +111,6 @@ export interface Claim {
   barang: string
   nama: string
   lokasi: string
-  gudang: string | null
   qty: number
   qty_sisa: number
 }

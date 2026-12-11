@@ -1,5 +1,7 @@
 """In-warehouse stock admin: Pindah barang, Belum di rak, Stock per lokasi, Cetak Barcode.
 
+Rusak and lost stock (BarangRusak, BarangLost) is in writeoff.py.
+
 Map: map/processes/pindah-barang.md and cetak-barcode.md. Every stock change goes through the posting layer in
 core.sales.stock: lock_barang first, then post_log, so a row never goes below 0 and
 two posts on one barang run one after the other.
@@ -28,8 +30,6 @@ from core.models import (
 from core.registration.parsing import as_text, field_error
 from core.sales.stock import (
     DLV01,
-    OUT01,
-    RSK01,
     PostError,
     lock_barang,
     open_sisa_by_row,
@@ -42,30 +42,28 @@ INT_RE = re.compile(r'\d+')
 UMUR_MERAH = timedelta(hours=24)
 
 # Roles a lokasi can play inside the warehouse.
-GUDANG = 'GUDANG'
+LANTAI = 'LANTAI'
 RAK = 'RAK'
 RAK_NONAKTIF = 'RAK_NONAKTIF'
 PACKING = 'PACKING'
-RUSAK = 'RUSAK'
 
 ROLE_LABEL = {
-    GUDANG: 'Gudang (belum di rak)',
+    LANTAI: 'Lantai (belum di rak)',
     RAK: 'Rak',
     RAK_NONAKTIF: 'Rak nonaktif',
     PACKING: 'Area packing',
-    RUSAK: 'Barang rusak',
 }
 
 # dari role -> ke roles allowed. See map/processes/pindah-barang.md.
+# Rusak and lost are not lokasi: mark them in writeoff.py.
 ALLOWED = {
-    GUDANG: {RAK, RUSAK},
-    RAK: {RAK, GUDANG, RUSAK},
-    RAK_NONAKTIF: {RAK, GUDANG, RUSAK},
-    PACKING: {RAK, GUDANG, RUSAK},
-    RUSAK: {RAK, GUDANG},
+    LANTAI: {RAK},
+    RAK: {RAK, LANTAI},
+    RAK_NONAKTIF: {RAK, LANTAI},
+    PACKING: {RAK, LANTAI},
 }
 # Roles whose stock counts as computer stock. A move from outside into these runs the waiting retry.
-SELLABLE_ROLES = {GUDANG, RAK}
+SELLABLE_ROLES = {LANTAI, RAK}
 
 
 def _new_document(code, user):
@@ -84,13 +82,12 @@ def role_of(lokasi):
     """The role a LokasiStock plays inside the warehouse, or None when it is outside it."""
     if lokasi is None:
         return None
-    if lokasi.pk == settings.GUDANG_ID:
-        return GUDANG if lokasi.aktif and lokasi.tipe == LokasiStock.Tipe.GUDANG else None
-    if lokasi.pk == RSK01:
-        return RUSAK if lokasi.aktif else None
+    if lokasi.tipe == LokasiStock.Tipe.LANTAI:
+        # One gudang: only its floor settings.GUDANG_ID is a LANTAI.
+        return LANTAI if lokasi.aktif and lokasi.pk == settings.GUDANG_ID else None
     if lokasi.tipe == LokasiStock.Tipe.RAK:
         return RAK if lokasi.aktif else RAK_NONAKTIF
-    if lokasi.tipe == LokasiStock.Tipe.DELIVERY and lokasi.pk not in (DLV01, OUT01):
+    if lokasi.tipe == LokasiStock.Tipe.PACKING:
         return PACKING if lokasi.aktif else None
     return None
 
@@ -98,7 +95,7 @@ def role_of(lokasi):
 def warehouse_lokasi():
     """Every lokasi that plays a role inside the warehouse, with that role, in id order."""
     rows = LokasiStock.objects.filter(
-        Q(pk=settings.GUDANG_ID) | Q(pk=RSK01) | Q(tipe=LokasiStock.Tipe.RAK) | Q(tipe=LokasiStock.Tipe.DELIVERY)
+        Q(pk=settings.GUDANG_ID) | Q(tipe=LokasiStock.Tipe.RAK) | Q(tipe=LokasiStock.Tipe.PACKING)
     ).order_by('pk')
     result = []
     for row in rows:
@@ -148,7 +145,7 @@ def _check_ends(lines):
         ke_role = role_of(lokasi.get(line['ke']))
         if dari_role is None:
             errors.append(field_error(
-                'Asal harus gudang, rak, area packing, atau RSK01.', field='dari', index=index,
+                'Asal harus lantai gudang, rak, atau area packing.', field='dari', index=index,
             ))
         if ke_role is None or ke_role not in ALLOWED.get(dari_role, set()):
             errors.append(field_error(

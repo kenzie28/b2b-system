@@ -18,7 +18,9 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | Word | Meaning | Code |
 |---|---|---|
 | Barang | item / SKU, 7-digit id | `Barang` |
-| Lokasi stock | a stock place: the gudang (`settings.GUDANG_ID`, default `GDG01`), rak (shelf, under the gudang), toko, konsinyasi, delivery | `LokasiStock` |
+| Lokasi stock | a stock place. One gudang: its lantai (floor, `settings.GUDANG_ID`, default `GDG01`), rak (shelf), packing; outside it toko, konsinyasi, delivery | `LokasiStock` |
+| Lantai | the gudang floor: stock that has no rak yet | `LokasiStock` tipe LANTAI |
+| BR / BL | Barang Rusak / Barang Lost: stock that left every lokasi, and can come back (kembali) | `BarangRusak`, `BarangLost` |
 | Lokasi customer | a customer's store + ship-to address | `LokasiCustomer` |
 | PIC | contact person | `SupplierPIC`, `CustomerPIC` |
 | Pembelian | purchasing (inbound); sidebar "Pembelian" | PO, PB, PE |
@@ -27,9 +29,9 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | Penjualan | sales (outbound); sidebar group "Penjualan" | SO, KO, TO, OO, WO, DE, KP |
 | Konsinyasi | consignment: KO sends stock, KP reports monthly sales | `KonsinyasiOrder`, `KonsinyasiPenjualan` |
 | WO | work order: the picking list for one order | `WorkOrder` |
-| SR / BR / RP | claim stock / cancel a claim / pack a claim | `StockReservasi`, `BatalReservasi`, `ReservasiPacking` |
+| SR / RB / RP | claim stock / cancel a claim / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |
 | BP / Pindah barang | move stock between lokasi | `BarangPindah` |
-| Belum di rak | stock on the gudang row, not yet put on a rak | `Stock` rows at the gudang |
+| Belum di rak | stock on the lantai, not yet put on a rak | `Stock` rows at the lantai |
 | DE | delivery correction | `DeliveryEdit` |
 | Opname | stock count; Tugas Opname assigns who counts what | `StockOpname`, `TugasOpname` |
 | Surat jalan | delivery note (spec only; no model) | none |
@@ -37,4 +39,4 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 
 ## Status at a glance
 
-Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only, WO, claims, DE, KP), Gudang (Pindah barang, barcodes) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. Open owner question: the "one gudang" rule is only partly enforced, see [lokasi-stock](objects/masters/lokasi-stock.md).
+Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only, WO, claims, DE, KP), Gudang (Pindah barang, barcodes) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/lost as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).

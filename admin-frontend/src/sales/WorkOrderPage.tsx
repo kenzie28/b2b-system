@@ -51,10 +51,6 @@ function CsvButton({ grid, onRows, onErrors }: { grid: string; onRows: (rows: Re
   )
 }
 
-function claimLokasi(claim: Claim) {
-  return claim.gudang ? `${claim.lokasi} (${claim.gudang})` : claim.lokasi
-}
-
 export default function WorkOrderPage() {
   const { id = '' } = useParams()
   const { message } = AntApp.useApp()
@@ -95,8 +91,8 @@ export default function WorkOrderPage() {
     }
   }, [wo, location.hash])
   useEffect(() => {
-    listMasters('lokasi-stock', { tipe: 'DELIVERY', aktif: '1', pageSize: 100 })
-      .then((data) => setPackingOptions(data.results.filter((row) => !['DLV01', 'OUT01'].includes(String(row.id)))))
+    listMasters('lokasi-stock', { tipe: 'PACKING', aktif: '1', pageSize: 100 })
+      .then((data) => setPackingOptions(data.results))
       .catch(() => undefined)
   }, [])
 
@@ -182,7 +178,7 @@ export default function WorkOrderPage() {
         columns={[
           { title: 'SR', dataIndex: 'id' },
           { title: 'Barang', render: (_: unknown, claim: Claim) => `${claim.barang} · ${claim.nama}` },
-          { title: 'Lokasi', render: (_: unknown, claim: Claim) => claimLokasi(claim) },
+          { title: 'Lokasi', dataIndex: 'lokasi' },
           { title: 'Qty', dataIndex: 'qty' },
           { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
         ]}
@@ -198,7 +194,7 @@ export default function WorkOrderPage() {
             columns={[
               { title: 'SR', dataIndex: 'id' },
               { title: 'Barang', render: (_: unknown, claim: Claim) => `${claim.barang} · ${claim.nama}` },
-              { title: 'Lokasi', render: (_: unknown, claim: Claim) => claimLokasi(claim) },
+              { title: 'Lokasi', dataIndex: 'lokasi' },
               { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
               {
                 title: 'Batal Qty',
@@ -273,7 +269,7 @@ export default function WorkOrderPage() {
             columns={[
               { title: 'SR', dataIndex: 'id' },
               { title: 'Barang', render: (_: unknown, claim: Record<string, unknown>) => `${claim.barang} · ${claim.nama}` },
-              { title: 'Lokasi', render: (_: unknown, claim: Record<string, unknown>) => claimLokasi(claim as unknown as Claim) },
+              { title: 'Lokasi', dataIndex: 'lokasi' },
               { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
               {
                 title: 'Qty Packed',
@@ -437,7 +433,7 @@ export default function WorkOrderPage() {
                   type="warning"
                   title={`Mismatch: work order by ${String(agreement.penalty.work_order)}; load by ${(agreement.penalty.load as string[]).join(', ') || '—'}; short packs: ${
                     (agreement.penalty.short_pack as Record<string, string>[])
-                      .map((row) => `${row.barang} (BR ${row.batal_reservasi_user}, opname ${row.stock_opname_user ?? '—'})`)
+                      .map((row) => `${row.barang} (RB ${row.reservasi_batal_user}, opname ${row.stock_opname_user ?? '—'})`)
                       .join(', ') || 'none'
                   }`}
                 />

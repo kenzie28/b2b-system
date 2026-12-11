@@ -195,7 +195,7 @@ B2B_LOGIN_ALLOWLIST = _env_list('B2B_LOGIN_ALLOWLIST')
 # The one karyawan who sees System Controls (Opname password, who may sign in).
 SYSTEM_ADMIN_ID = os.environ.get('SYSTEM_ADMIN_ID', '0000003')
 
-# The one warehouse (LokasiStock, tipe GUDANG). Register it before receiving; the seed adds GDG01.
+# The one warehouse's floor (LokasiStock, tipe LANTAI). Register it before receiving; the seed adds GDG01.
 GUDANG_ID = os.environ.get('GUDANG_ID', 'GDG01').upper()
 
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/0')

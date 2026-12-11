@@ -129,7 +129,7 @@ def eligible(lokasi):
     if lokasi is None or not lokasi.aktif:
         return False
     if lokasi.pk == settings.GUDANG_ID:
-        return lokasi.tipe == LokasiStock.Tipe.GUDANG
+        return lokasi.tipe == LokasiStock.Tipe.LANTAI
     return lokasi.tipe == LokasiStock.Tipe.RAK
 
 

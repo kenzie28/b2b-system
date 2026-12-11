@@ -3,14 +3,14 @@ type: object
 cluster: documents
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 uncommitted (base c2eca45)
 entity: backend/core/models/documents.py:35
 description: Every document id (A80 + type + yymmdd + user + serial), dibuat, update_terakhir
 ---
 
 # ReferenceDocument
 
-The shared identity row behind every document: PO, PB, PE, SO, KO, KP, TO, OO, WO, DE, SR, BR, RP, BP. Each header uses it as its primary key. Code: `ReferenceDocument`.
+The shared identity row behind every document: PO, PB, PE, SO, KO, KP, TO, OO, WO, DE, SR, RB, RP, BP, BR, BL. Each header uses it as its primary key. Code: `ReferenceDocument`.
 
 ## Why this shape
 

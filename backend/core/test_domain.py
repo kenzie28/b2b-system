@@ -8,8 +8,9 @@ from django.test import TestCase
 from django.utils import timezone
 
 from core.models import (
-    BatalReservasi,
     Barang,
+    BarangLost,
+    BarangRusak,
     DeliveryEdit,
     DeliveryEditDetail,
     KonsinyasiPenjualan,
@@ -18,6 +19,7 @@ from core.models import (
     PurchaseOrder,
     PurchaseOrderDetail,
     ReferenceDocument,
+    ReservasiBatal,
     ReservasiPacking,
     StockLog,
     StockOpname,
@@ -37,8 +39,8 @@ class DomainConstraintTests(TestCase):
             nama='Kertas',
             supplier_default=self.supplier,
         )
-        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='GUDANG')
-        self.other = LokasiStock.objects.create(id='GDG02', nama='Gudang 2', tipe='GUDANG')
+        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='LANTAI')
+        self.other = LokasiStock.objects.create(id='RAK02', nama='Rak 2', tipe='RAK')
 
     def test_reference_document_identity_and_timestamp(self):
         doc = ReferenceDocument.buat('SO', self.user)
@@ -78,24 +80,23 @@ class DomainConstraintTests(TestCase):
         with self.assertRaises(ValidationError):
             PurchaseOrder.objects.create(dokumen=wrong, supplier=self.supplier)
 
-    def test_lokasi_gudang_rules(self):
-        toko = LokasiStock.objects.create(id='TOK01', nama='Toko', tipe='TOKO')
-        with self.assertRaises(ValidationError):
-            LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang=toko)
-        with self.assertRaises(ValidationError):
-            LokasiStock.objects.create(id='BAD01', nama='Bad', tipe='GUDANG', gudang=self.gudang)
-        LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang=self.gudang)
-
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                LokasiStock.objects.bulk_create([
-                    LokasiStock(id='RAK02', nama='Rak', tipe='RAK'),
-                ])
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                LokasiStock.objects.bulk_create([
-                    LokasiStock(id='BAD02', nama='Bad', tipe='TOKO', gudang=self.gudang),
-                ])
+    def test_lokasi_tipe_choices_and_write_off_documents(self):
+        self.assertEqual(
+            set(LokasiStock.Tipe.values), {'RAK', 'TOKO', 'KONSINYASI', 'DELIVERY', 'LANTAI', 'PACKING'},
+        )
+        self.assertFalse(hasattr(LokasiStock, 'gudang'))
+        rusak = BarangRusak.objects.create(
+            dokumen=ReferenceDocument.buat('BR', self.user), barang=self.barang, lokasi=self.gudang, qty=2,
+        )
+        self.assertEqual(rusak.dokumen.document_type, 'BR')
+        with self.assertRaises(ValidationError):  # a BL document cannot hold a BarangRusak
+            BarangRusak.objects.create(
+                dokumen=ReferenceDocument.buat('BL', self.user), barang=self.barang, lokasi=self.gudang, qty=1,
+            )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            BarangLost.objects.create(
+                dokumen=ReferenceDocument.buat('BL', self.user), barang=self.barang, lokasi=self.gudang, qty=0,
+            )
 
     def test_barang_arrival_order_and_positive_qty(self):
         with self.assertRaises(IntegrityError):
@@ -139,12 +140,12 @@ class DomainConstraintTests(TestCase):
             qty=5,
         )
         self.assertEqual(claim.qty_sisa, 5)
-        BatalReservasi.objects.create(
-            dokumen=ReferenceDocument.buat('BR', self.user),
+        ReservasiBatal.objects.create(
+            dokumen=ReferenceDocument.buat('RB', self.user),
             stock_reservasi=claim,
             qty=2,
         )
-        packing = LokasiStock.objects.create(id='DLV02', nama='Pack', tipe='DELIVERY')
+        packing = LokasiStock.objects.create(id='PCK02', nama='Pack', tipe='PACKING')
         ReservasiPacking.objects.create(
             dokumen=ReferenceDocument.buat('RP', self.user),
             stock_reservasi=claim,

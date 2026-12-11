@@ -26,7 +26,7 @@ export interface PrefillLine {
 
 let nextKey = 1
 
-/** Move qty inside the warehouse: floor to rak, rak to rak, back to the floor, packing or rusak back to a shelf. */
+/** Move qty inside the warehouse: lantai to rak, rak to rak, back to the lantai, packing back to a shelf. */
 export default function PindahPage() {
   const { message } = AntApp.useApp()
   const location = useLocation()
@@ -111,7 +111,7 @@ export default function PindahPage() {
 
   const onPickBarang = async (barang: { id: string; nama: string }) => {
     const line = await loadRows({ key: nextKey++, barang: barang.id, nama: barang.nama, dari: '', ke: '', qty: '', rows: [], saran: null })
-    const source = line.rows.find((row) => row.peran === 'GUDANG' && row.tersedia > 0) ?? line.rows.find((row) => row.tersedia > 0)
+    const source = line.rows.find((row) => row.peran === 'LANTAI' && row.tersedia > 0) ?? line.rows.find((row) => row.tersedia > 0)
     setLines((current) => [
       ...current,
       { ...line, dari: source?.lokasi ?? '', qty: source ? String(source.tersedia) : '', ke: line.saran && line.saran !== source?.lokasi ? line.saran : '' },
@@ -181,7 +181,7 @@ export default function PindahPage() {
             value={kosongkan}
             onChange={setKosongkan}
             style={{ minWidth: 220 }}
-            options={lokasi.filter((row) => row.peran !== 'GUDANG').map((row) => ({ value: row.id, label: lokasiLabel(row) }))}
+            options={lokasi.filter((row) => row.peran !== 'LANTAI').map((row) => ({ value: row.id, label: lokasiLabel(row) }))}
           />
           <Select
             allowClear

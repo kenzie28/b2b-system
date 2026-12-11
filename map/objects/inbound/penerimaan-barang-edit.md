@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 uncommitted (base c2eca45)
 entity: backend/core/models/documents.py:271
 description: Correction of a receipt: Salah Kirim or Barang Rusak, signed qty_delta per line
 ---
@@ -14,7 +14,7 @@ A later correction to a PB. Code: `PenerimaanBarangEdit`, `PenerimaanBarangEditD
 
 ## Why this shape
 
-A PB is never changed; each PE stacks on top, and the current receipt is the PB plus every PE in order (`current_receipt`). `qty_delta` is signed. Barang Rusak may only lower a barang already received; Salah Kirim may also introduce a new barang (positive delta). A decrease takes from the gudang row, first moving unclaimed rak qty back to the gudang with StockLogs referencing the PE. PE and DE are the only documents allowed negative StockLog qty.
+A PB is never changed; each PE stacks on top, and the current receipt is the PB plus every PE in order (`current_receipt`). `qty_delta` is signed. Barang Rusak may only lower a barang already received; Salah Kirim may also introduce a new barang (positive delta). A decrease takes from the lantai, first moving unclaimed rak qty back to the lantai with StockLogs referencing the PE. PE and DE are the only documents allowed negative StockLog qty.
 
 ## Shape
 

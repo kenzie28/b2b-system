@@ -12,8 +12,8 @@
 # MySQL and does not see these rows.
 #
 # --reset deletes only the sample ids (SUP1, SUP2, OFF1, CUST01, CUST02,
-# 0001001-0001003, GDG01, GDG02, RAK01, RAK02, TOK01, KNS01, DLV01, HIL01,
-# OUT01, PCK01, 01, 02), their PIC and lokasi rows, and the sample barang stock rows.
+# 0001001-0001003, GDG01, RAK01, RAK02, PCK01, TOK01, KNS01, DLV01,
+# OUT01, 01, 02), their PIC and lokasi rows, and the sample barang stock rows.
 
 set -euo pipefail
 
@@ -70,7 +70,7 @@ if [ "${mode}" != "check" ]; then
     echo "Supplier SUP1 and SUP2, inactive OFF1."
     echo "Customer CUST01 (with a PIC and two lokasi) and inactive CUST02."
     echo "Barang 0001001, 0001002, and inactive 0001003."
-    echo "Stock lokasi GDG01, GDG02, RAK01, RAK02, TOK01, KNS01, DLV01."
+    echo "Stock lokasi GDG01 (LANTAI), RAK01, RAK02, PCK01, TOK01, KNS01, DLV01, OUT01."
     echo "Online store 01 (SHOPEE) and 02 (TIKTOK)."
     echo
     echo "Browse them with ./dev.sh. Port 5138 is the Docker app and uses a different database."

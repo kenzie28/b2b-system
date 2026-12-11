@@ -16,7 +16,7 @@ Loads fixed sample data into the local database for development and tests.
 
 The input is constants in the command. Masters go through `create_record` / `save_rows`, so they pass the same validation as the UI; existing ids are skipped. Sample stock rows are written straight to `Stock` (no StockLog, no document). `--reset` deletes those ids first.
 
-`./seed-test.py --fresh` (repo root) deletes the local SQLite file, migrates, runs `seed_test_data`, then drives every flow through the real services: POs (received, with a Penerimaan Edit, open, cancelled), Pindah barang and Cetak Barcode, SO, KO and TO in all seven states and OO in its five (online orders never wait, so no Waiting or Blocked), Entered SO/KO/TO in every stock case against barang 0001007 (exactly 10 in stock: stock covers qty, between min_qty and qty, below min_qty, each with min_qty_ditunggu off and on, except on + below min_qty, which is Waiting by definition), plus closed SO variants (exact, agreement DE, two DEs after close, short checkout, cancelled), a Konsinyasi Penjualan from the closed KO, Tugas Opname with password `opname123`, and System Controls rows. Stock comes only from PB logs, so it adds up. It refuses a database that already has documents, and never touches MySQL.
+`./seed-test.py` (repo root) always deletes the local SQLite file (owner, 2026-12-11: test data is never kept), migrates, runs `seed_test_data`, then drives every flow through the real services: POs (received, with a Penerimaan Edit, open, cancelled), Pindah barang and Cetak Barcode, a Barang Rusak marked on RAK01 and partly back (kembali), SO, KO and TO in all seven states and OO in its five (online orders never wait, so no Waiting or Blocked), Entered SO/KO/TO in every stock case against barang 0001007 (exactly 10 in stock: stock covers qty, between min_qty and qty, below min_qty, each with min_qty_ditunggu off and on, except on + below min_qty, which is Waiting by definition), plus closed SO variants (exact, agreement DE, two DEs after close, short checkout, which writes a Barang Lost, cancelled; the later DE with Barang Rusak writes a Barang Rusak), a Konsinyasi Penjualan from the closed KO, Tugas Opname with password `opname123`, and System Controls rows. Stock comes only from PB logs, so it adds up. It never touches MySQL.
 
 ## Why this shape
 
@@ -33,7 +33,7 @@ Seeding masters through the services keeps sample data valid when rules change: 
 
 ## If you change this
 
-- **Hits:** `seed-test.py` (any change to a service signature or rule it drives; `test_seed.py` fails first); `test.sh` reset id list (comment at top); `test_seed.py`; the special lokasi ids the code relies on (HIL01, RSK01, DLV01, OUT01, PCK01)
+- **Hits:** `seed-test.py` (any change to a service signature or rule it drives; `test_seed.py` fails first); `test.sh` reset id list (comment at top); `test_seed.py`; the lokasi the code relies on (GDG01 LANTAI, DLV01, OUT01, PCK01 PACKING)
 - **Does not hit:** the Docker MySQL database; seeding writes local SQLite only
 
 ## Surfaces

@@ -125,22 +125,20 @@ BARANG = (
 )
 
 LOKASI = (
-    {'id': 'GDG01', 'nama': 'Gudang Pusat', 'tipe': 'GUDANG'},
-    {'id': 'GDG02', 'nama': 'Gudang Timur', 'tipe': 'GUDANG'},
-    {'id': 'RAK01', 'nama': 'Rak A1', 'tipe': 'RAK', 'gudang': 'GDG01'},
-    {'id': 'RAK02', 'nama': 'Rak B2', 'tipe': 'RAK', 'gudang': 'GDG02'},
+    # The one gudang: its floor (LANTAI, settings.GUDANG_ID) and its rak.
+    {'id': 'GDG01', 'nama': 'Lantai gudang', 'tipe': 'LANTAI'},
+    {'id': 'RAK01', 'nama': 'Rak A1', 'tipe': 'RAK'},
+    {'id': 'RAK02', 'nama': 'Rak B2', 'tipe': 'RAK'},
+    {'id': 'PCK01', 'nama': 'Area packing', 'tipe': 'PACKING'},
     {'id': 'KNS01', 'nama': 'Konsinyasi Senja', 'tipe': 'KONSINYASI'},
     {'id': 'DLV01', 'nama': 'Dalam pengiriman', 'tipe': 'DELIVERY'},
-    {'id': 'HIL01', 'nama': 'Barang hilang', 'tipe': 'GUDANG'},
-    {'id': 'RSK01', 'nama': 'Barang rusak', 'tipe': 'GUDANG'},
     {'id': 'OUT01', 'nama': 'Sudah diserahkan', 'tipe': 'DELIVERY'},
-    {'id': 'PCK01', 'nama': 'Area packing', 'tipe': 'DELIVERY'},
 )
 
 SAMPLE_STOCK = (
     ('0001001', 'GDG01', 20),
     ('0001001', 'RAK01', 5),
-    ('0001002', 'GDG02', 8),
+    ('0001002', 'RAK02', 8),
 )
 
 STORES = (
@@ -286,8 +284,7 @@ class Command(BaseCommand):
         steps = (
             ('stock', Stock.objects.filter(barang_id__in=sample_barang)),
             ('barang', Barang.objects.filter(pk__in=[row['id'] for row in BARANG])),
-            ('stock lokasi', LokasiStock.objects.filter(pk__in=('RAK01', 'RAK02', 'TOK01', 'KNS01', 'DLV01', 'HIL01', 'RSK01', 'OUT01', 'PCK01'))),
-            ('stock lokasi', LokasiStock.objects.filter(pk__in=('GDG01', 'GDG02'))),
+            ('stock lokasi', LokasiStock.objects.filter(pk__in=[row['id'] for row in LOKASI] + ['TOK01'])),
             ('lokasi customer', LokasiCustomer.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer PIC', CustomerPIC.objects.filter(customer_id__in=[row['id'] for row in CUSTOMERS])),
             ('customer', Customer.objects.filter(pk__in=[row['id'] for row in CUSTOMERS])),

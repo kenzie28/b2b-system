@@ -145,7 +145,7 @@ export default function TugasOpnamePage() {
             title: 'Lokasi',
             render: (_: unknown, row: TugasRow) => (
               <span style={{ opacity: row.aktif ? 1 : 0.5 }}>
-                {row.lokasi} · {row.lokasi_nama} {row.tipe === 'GUDANG' ? <Tag>Floor</Tag> : null}
+                {row.lokasi} · {row.lokasi_nama} {row.tipe === 'LANTAI' ? <Tag>Lantai</Tag> : null}
                 {row.aktif ? null : <Tag>Inactive</Tag>}
               </span>
             ),

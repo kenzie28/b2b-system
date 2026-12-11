@@ -504,13 +504,13 @@ def _waiting_retry(barang_ids):
 def the_gudang():
     """The one warehouse: LokasiStock settings.GUDANG_ID. Every receipt lands here.
 
-    Raises PostError when that row is missing, inactive, or not a GUDANG, so a post
-    writes nothing instead of guessing another lokasi.
+    Its floor is the LANTAI row with that id. Raises PostError when that row is missing,
+    inactive, or not LANTAI, so a post writes nothing instead of guessing another lokasi.
     """
     row = LokasiStock.objects.filter(pk=settings.GUDANG_ID).first()
-    if row is None or not row.aktif or row.tipe != LokasiStock.Tipe.GUDANG:
+    if row is None or not row.aktif or row.tipe != LokasiStock.Tipe.LANTAI:
         raise PostError(
-            f'Gudang {settings.GUDANG_ID} harus terdaftar, aktif, dan bertipe GUDANG.',
+            f'Gudang {settings.GUDANG_ID} harus terdaftar, aktif, dan bertipe LANTAI.',
             errors=[field_error(f'Gudang {settings.GUDANG_ID} tidak tersedia.', field='gudang')],
         )
     return row

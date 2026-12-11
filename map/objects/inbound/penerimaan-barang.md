@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 uncommitted (base c2eca45)
 entity: backend/core/models/documents.py:227
 description: Goods receipt against a PO: raises gudang stock and supplier prices; writes no StockLog
 ---
@@ -14,7 +14,7 @@ The one receipt of a PO. Code: `PenerimaanBarang`, `PenerimaanBarangDetail`.
 
 ## Why this shape
 
-Receiving is where stock enters the system, so it also owns cost: each line updates Barang and BarangSupplier last price, moving average and arrival dates. Lines may only be barang on the PO; blank dpp/ppn are scaled from the PO line. Quantity lands on the gudang row (`settings.GUDANG_ID`) through `_increase`, **not** `post_log`, so a PB writes no [stock-log](../stock/stock-log.md); the trail is the PB itself. After the increase it runs the waiting retry, so WAITING orders this receipt now covers get a work order in the same transaction.
+Receiving is where stock enters the system, so it also owns cost: each line updates Barang and BarangSupplier last price, moving average and arrival dates. Lines may only be barang on the PO; blank dpp/ppn are scaled from the PO line. Quantity lands on the lantai (`settings.GUDANG_ID`, tipe LANTAI) through `_increase`, **not** `post_log`, so a PB writes no [stock-log](../stock/stock-log.md); the trail is the PB itself. After the increase it runs the waiting retry, so WAITING orders this receipt now covers get a work order in the same transaction.
 
 ## Shape
 

@@ -195,17 +195,19 @@ class RegistrationApiTests(TestCase):
         created = self._post(
             '/api/masters/lokasi-stock/bulk/',
             {'rows': [
-                {'id': 'gdg01', 'nama': 'Gudang'},
-                {'id': 'RAK01', 'nama': 'Rak', 'tipe': 'RAK', 'gudang': 'GDG01'},
+                {'id': 'gdg01', 'nama': 'Gudang', 'tipe': 'LANTAI'},
+                {'id': 'RAK01', 'nama': 'Rak'},
                 {'id': 'TOK01', 'nama': 'Toko', 'tipe': 'TOKO', 'customer_lokasi': str(lokasi_id)},
             ]},
         )
         self.assertEqual(created.status_code, 201, created.content)
-        self.assertEqual(LokasiStock.objects.get(pk='RAK01').gudang_id, 'GDG01')
+        self.assertEqual(LokasiStock.objects.get(pk='RAK01').tipe, 'RAK')  # the default tipe
 
-        blocked = self._patch('/api/masters/lokasi-stock/RAK01/', {'gudang': 'GDG01', 'tipe': 'TOKO'})
+        blocked = self._patch('/api/masters/lokasi-stock/RAK01/', {'tipe': 'LANTAI'})  # one gudang, one lantai
         self.assertEqual(blocked.status_code, 400)
         self.assertEqual(LokasiStock.objects.get(pk='RAK01').tipe, 'RAK')
+        unknown = self._patch('/api/masters/lokasi-stock/RAK01/', {'gudang': 'GDG01'})
+        self.assertEqual(unknown.status_code, 400)
         renamed = self._patch('/api/masters/lokasi-stock/GDG01/', {'nama': 'Gudang utama'})
         self.assertEqual(renamed.status_code, 200)
         self.assertEqual(renamed.json()['nama'], 'Gudang utama')
@@ -304,18 +306,18 @@ class RegistrationApiTests(TestCase):
         again = self._upload('/api/masters/supplier-pics/import/', 'supplier,nama,no_hp\nSUP1,Ana,\n')
         self.assertFalse(again.json()['can_confirm'])
 
-        early = self._upload(
+        second_lantai = self._upload(
             '/api/masters/lokasi-stock/import/',
-            'id,nama,tipe,gudang\nRAK01,Rak,RAK,GDG01\nGDG01,Gudang,GUDANG,\n',
+            'id,nama,tipe\nGDG01,Gudang,LANTAI\nLNT02,Lantai 2,LANTAI\n',
         )
-        self.assertFalse(early.json()['can_confirm'])
+        self.assertFalse(second_lantai.json()['can_confirm'])
         ordered = self._upload(
             '/api/masters/lokasi-stock/import/',
-            'id,nama,tipe,gudang\nGDG01,Gudang,GUDANG,\nRAK01,Rak,RAK,GDG01\n',
+            'id,nama,tipe\nRAK01,Rak,RAK\nGDG01,Gudang,LANTAI\nPCK01,Packing,PACKING\n',
         )
         self.assertTrue(ordered.json()['can_confirm'], ordered.json())
         self.assertEqual(self._post('/api/masters/lokasi-stock/import/confirm/', {}).status_code, 201)
-        self.assertEqual(LokasiStock.objects.get(pk='RAK01').gudang_id, 'GDG01')
+        self.assertEqual(LokasiStock.objects.get(pk='PCK01').tipe, 'PACKING')
 
     def test_file_over_row_limit_is_rejected_before_insert(self):
         lines = ''.join(f'S{index:03d},Nama\n' for index in range(50_001))

@@ -173,23 +173,24 @@ class Barang(models.Model):
 
 
 class LokasiStock(models.Model):
+    """A place stock sits. Map: map/objects/masters/lokasi-stock.md.
+
+    There is one gudang. Its floor is the LANTAI row settings.GUDANG_ID (stock that has no
+    rak yet); its shelves are RAK rows. Rusak and lost stock is not a lokasi: see
+    BarangRusak and BarangLost.
+    """
+
     class Tipe(models.TextChoices):
-        GUDANG = 'GUDANG', 'Gudang'
         RAK = 'RAK', 'Rak'
         TOKO = 'TOKO', 'Toko'
         KONSINYASI = 'KONSINYASI', 'Konsinyasi'
         DELIVERY = 'DELIVERY', 'Delivery'
+        LANTAI = 'LANTAI', 'Lantai'
+        PACKING = 'PACKING', 'Packing'
 
     id = UpperCaseCharField(primary_key=True, max_length=5, validators=[alnum_id(5)])
     nama = models.CharField(max_length=100)
-    tipe = models.CharField(max_length=10, choices=Tipe.choices, default=Tipe.GUDANG)
-    gudang = models.ForeignKey(
-        'self',
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name='rak',
-    )
+    tipe = models.CharField(max_length=10, choices=Tipe.choices, default=Tipe.RAK)
     customer_lokasi = models.ForeignKey(
         LokasiCustomer,
         on_delete=models.PROTECT,
@@ -201,35 +202,11 @@ class LokasiStock(models.Model):
 
     class Meta:
         ordering = ['id']
-        constraints = [
-            models.CheckConstraint(
-                check=(
-                    (models.Q(tipe='RAK') & models.Q(gudang__isnull=False))
-                    | (~models.Q(tipe='RAK') & models.Q(gudang__isnull=True))
-                ),
-                name='lokasi_stock_gudang_only_for_rak',
-            ),
-        ]
         verbose_name = 'lokasi stock'
         verbose_name_plural = 'lokasi stock'
 
     def __str__(self):
         return f'{self.pk} - {self.nama}'
-
-    def save(self, *args, **kwargs):
-        if self.tipe == self.Tipe.RAK:
-            if not self.gudang_id:
-                raise ValidationError({'gudang': 'Rak wajib memiliki gudang.'})
-            if self.gudang_id == self.id:
-                raise ValidationError({'gudang': 'Rak tidak dapat menunjuk dirinya sendiri.'})
-            parent_tipe = (
-                type(self).objects.filter(pk=self.gudang_id).values_list('tipe', flat=True).first()
-            )
-            if parent_tipe != self.Tipe.GUDANG:
-                raise ValidationError({'gudang': 'Gudang harus bertipe GUDANG.'})
-        elif self.gudang_id:
-            raise ValidationError({'gudang': 'Gudang diisi hanya jika tipe RAK.'})
-        super().save(*args, **kwargs)
 
 
 class OnlineStore(models.Model):

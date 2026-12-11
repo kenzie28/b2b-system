@@ -73,15 +73,6 @@ function supplierLoad(query: string) {
   )
 }
 
-function gudangLoad(query: string) {
-  return listMasters('lokasi-stock', { q: query, tipe: 'GUDANG', pageSize: 20 }).then((data) =>
-    data.results.map((row) => ({
-      value: String(row.id),
-      label: `${row.id} - ${String(row.nama ?? '')}`,
-    })),
-  )
-}
-
 function lokasiLoad(query: string) {
   return listMasters('customer-lokasi', { q: query, pageSize: 20 }).then((data) =>
     data.results.map((row) => ({
@@ -110,9 +101,6 @@ function control(column: Column, disabled?: boolean) {
   if (column.kind === 'supplier') {
     return <RemoteSelect disabled={disabled} load={supplierLoad} />
   }
-  if (column.kind === 'gudang') {
-    return <RemoteSelect disabled={disabled} load={gudangLoad} />
-  }
   if (column.kind === 'lokasi_customer') {
     return <RemoteSelect disabled={disabled} allowClear load={lokasiLoad} />
   }
@@ -139,9 +127,6 @@ export function MasterField({
   disabled?: boolean
   enforceRequired?: boolean
 }) {
-  if (column.kind === 'gudang' && !disabled) {
-    return <GudangField name={name} />
-  }
   const required = enforceRequired && column.required
   return (
     <Form.Item
@@ -152,18 +137,6 @@ export function MasterField({
       rules={required ? [{ required: true, message: 'Wajib diisi.' }] : undefined}
     >
       {control(column, disabled)}
-    </Form.Item>
-  )
-}
-
-function GudangField({ name }: { name?: (string | number)[] }) {
-  const tipe = Form.useWatch('tipe')
-  if (tipe !== 'RAK') {
-    return null
-  }
-  return (
-    <Form.Item name={name ?? 'gudang'} label="Gudang" required rules={[{ required: true, message: 'Wajib diisi.' }]}>
-      <RemoteSelect load={gudangLoad} />
     </Form.Item>
   )
 }

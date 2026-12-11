@@ -150,7 +150,7 @@ def gudang_lookup(request):
     return Response({
         'id': settings.GUDANG_ID,
         'nama': gudang.nama if gudang else '',
-        'ready': bool(gudang and gudang.aktif and gudang.tipe == LokasiStock.Tipe.GUDANG),
+        'ready': bool(gudang and gudang.aktif and gudang.tipe == LokasiStock.Tipe.LANTAI),
         'rak': [{'id': row.pk, 'nama': row.nama} for row in rak],
     })
 

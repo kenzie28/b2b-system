@@ -45,9 +45,11 @@ class ReferenceDocument(models.Model):
         WORK_ORDER = 'WO', 'Work Order'
         DELIVERY_EDIT = 'DE', 'Delivery Edit'
         STOCK_RESERVASI = 'SR', 'Stock Reservasi'
-        BATAL_RESERVASI = 'BR', 'Batal Reservasi'
+        RESERVASI_BATAL = 'RB', 'Reservasi Batal'
         RESERVASI_PACKING = 'RP', 'Reservasi Packing'
         BARANG_PINDAH = 'BP', 'Barang Pindah'
+        BARANG_RUSAK = 'BR', 'Barang Rusak'
+        BARANG_LOST = 'BL', 'Barang Lost'
 
     ID_PREFIX = 'A80'
     MAX_USER_ID = 9_999_999
@@ -654,10 +656,10 @@ class StockReservasi(DocumentHeader):
         return self.qty - batal - packed
 
 
-class BatalReservasi(DocumentHeader):
-    DOCUMENT_TYPE = ReferenceDocument.DocumentType.BATAL_RESERVASI
+class ReservasiBatal(DocumentHeader):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.RESERVASI_BATAL
 
-    dokumen = document_pk('batal_reservasi')
+    dokumen = document_pk('reservasi_batal')
     stock_reservasi = models.ForeignKey(
         StockReservasi,
         on_delete=models.PROTECT,
@@ -667,7 +669,7 @@ class BatalReservasi(DocumentHeader):
 
     class Meta:
         constraints = [
-            positive_qty('qty', 'batal_reservasi_qty_positive'),
+            positive_qty('qty', 'reservasi_batal_qty_positive'),
         ]
         verbose_name = 'batal reservasi'
         verbose_name_plural = 'batal reservasi'
@@ -723,6 +725,56 @@ class BarangPindah(DocumentHeader):
         if self.dari_id and self.dari_id == self.ke_id:
             raise ValidationError({'ke': 'Lokasi awal dan tujuan harus berbeda.'})
         super().save(*args, **kwargs)
+
+
+class StockWriteOff(DocumentHeader):
+    """Stock that left every lokasi (rusak or lost), or came back from it.
+
+    qty > 0: taken off ``lokasi``. qty < 0: put back on ``lokasi`` (kembali). The open
+    balance per barang is the sum of qty and never goes below 0. ``sumber`` is the document
+    that caused it (a DE or a WO checkout), empty when marked in Gudang.
+    Map: map/objects/stock/barang-rusak-lost.md.
+    """
+
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='%(class)s_rows')
+    lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='%(class)s_rows')
+    qty = models.IntegerField()
+    sumber = models.ForeignKey(
+        ReferenceDocument,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='%(class)s_caused',
+    )
+    keterangan = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return self.pk
+
+
+class BarangRusak(StockWriteOff):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.BARANG_RUSAK
+
+    dokumen = document_pk('barang_rusak')
+
+    class Meta:
+        constraints = [nonzero_qty('qty', 'barang_rusak_qty_nonzero')]
+        verbose_name = 'barang rusak'
+        verbose_name_plural = 'barang rusak'
+
+
+class BarangLost(StockWriteOff):
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.BARANG_LOST
+
+    dokumen = document_pk('barang_lost')
+
+    class Meta:
+        constraints = [nonzero_qty('qty', 'barang_lost_qty_nonzero')]
+        verbose_name = 'barang lost'
+        verbose_name_plural = 'barang lost'
 
 
 class StockOpname(models.Model):

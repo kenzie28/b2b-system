@@ -3,34 +3,34 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 uncommitted (base c2eca45)
 entity: backend/core/models/documents.py:593
 description: Qty per (barang, lokasi); computer stock = sellable rows minus open claims
 ---
 
 # Stock
 
-How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over sellable rows (active gudang rows except HIL01/RSK01, and their active rak) minus open claims.
+How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over sellable rows (the active rak, then the lantai `settings.GUDANG_ID`) minus open claims. Rusak and lost stock is on no row: see [barang-rusak-lost](barang-rusak-lost.md).
 
 ## Why this shape
 
-One row per (barang, lokasi), never negative. Almost every change goes through `post_log`, which writes a [stock-log](stock-log.md) and applies both sides, decrease first, so a shortfall fails before anything increases. Callers first `lock_barang`, which row-locks the Barang and its Stock rows: two posts on one barang run one after the other. `masuk_sejak` records when a row last went from empty to holding qty; on the gudang row it is the Belum di rak age.
+One row per (barang, lokasi), never negative. Almost every change goes through `post_log`, which writes a [stock-log](stock-log.md) and applies both sides, decrease first, so a shortfall fails before anything increases. Callers first `lock_barang`, which row-locks the Barang and its Stock rows: two posts on one barang run one after the other. `masuk_sejak` records when a row last went from empty to holding qty; on the lantai it is the Belum di rak age.
 
-**Three writers bypass `post_log`, so they leave no StockLog:**
+**These writers bypass `post_log`, so they leave no StockLog:**
 
 | Writer | Why | Where |
 |---|---|---|
 | PB receive and PE increase (`_increase`) | the PB / PE is the trail | `backend/core/purchasing/service.py:428` |
-| PE decrease on the gudang row | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:479` |
-| checkout shortage (`set_stock_qty`) | the [stock-opname](stock-opname.md) row is the trail | `backend/core/sales/fulfillment.py:334` |
+| PE decrease on the lantai | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:479` |
+| `write_off`: mark / kembali rusak or lost, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:274` |
 
 ## Shape
 
-- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:593`
+- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:595`
 - `masuk_sejak` kept in `save()`. `backend/core/models/documents.py:613`
 - `lock_barang`. `backend/core/sales/stock.py:60`
-- `_change_row`, `post_log`, `set_stock_qty`. `backend/core/sales/stock.py:207`, `backend/core/sales/stock.py:223`, `backend/core/sales/stock.py:249`
-- Sellable walk and computer stock. `backend/core/sales/stock.py:110`, `backend/core/sales/stock.py:156`
+- `_change_row`, `post_log`, `set_stock_qty`, `write_off`. `backend/core/sales/stock.py:200`, `backend/core/sales/stock.py:216`, `backend/core/sales/stock.py:242`, `backend/core/sales/stock.py:274`
+- Sellable walk and computer stock. `backend/core/sales/stock.py:111`, `backend/core/sales/stock.py:149`
 
 ## Connected to
 

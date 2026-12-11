@@ -10,28 +10,29 @@ took. ``Stock`` rows are locked too, so a post that only reads them still waits.
 from collections import defaultdict
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.db.models import F, IntegerField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from core.models import (
-    BatalReservasi,
     Barang,
+    BarangLost,
+    BarangRusak,
     LokasiStock,
+    ReferenceDocument,
+    ReservasiBatal,
     ReservasiPacking,
     Stock,
     StockLog,
     StockReservasi,
 )
 
-HIL01 = 'HIL01'
+# Registered DELIVERY ids (map/objects/masters/lokasi-stock.md). Rusak and lost stock is
+# not a lokasi: it is a BarangRusak / BarangLost document (see write_off below).
 DLV01 = 'DLV01'
 OUT01 = 'OUT01'
-# Damaged stock waiting for a decision (map/objects/masters/lokasi-stock.md). Registered like HIL01.
-RSK01 = 'RSK01'
-SPECIAL_LOKASI = frozenset({HIL01, DLV01, OUT01, RSK01})
-# Gudang-tipe holding bins that are never sold from.
-NOT_SELLABLE = frozenset({HIL01, RSK01})
+SPECIAL_LOKASI = frozenset({DLV01, OUT01})
 
 
 class PostError(Exception):
@@ -85,7 +86,7 @@ def _sum_subquery(model, total_field='qty'):
 def claims_with_sisa():
     """StockReservasi annotated with ``sisa`` (qty_sisa computed in SQL)."""
     return StockReservasi.objects.annotate(
-        batal_total=_sum_subquery(BatalReservasi),
+        batal_total=_sum_subquery(ReservasiBatal),
         packing_total=_sum_subquery(ReservasiPacking),
     ).annotate(sisa_db=F('qty') - F('batal_total') - F('packing_total'))
 
@@ -110,26 +111,18 @@ def open_sisa_by_row(barang_ids):
 def sellable_walk():
     """Lokasi ids a reserve can take, in the reserve walk order.
 
-    Active gudang other than HIL01 and RSK01 in id order. Inside each, its active rak in
-    id order, then the gudang's own row.
+    The one gudang: its active rak in id order, then its floor (the LANTAI row
+    settings.GUDANG_ID) when that row is active.
     """
-    gudang_ids = list(
-        LokasiStock.objects.filter(tipe=LokasiStock.Tipe.GUDANG, aktif=True)
-        .exclude(pk__in=NOT_SELLABLE)
+    walk = list(
+        LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, aktif=True)
         .order_by('pk')
         .values_list('pk', flat=True)
     )
-    rak_by_gudang = defaultdict(list)
-    for rak_id, gudang_id in (
-        LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, aktif=True, gudang_id__in=gudang_ids)
-        .order_by('pk')
-        .values_list('pk', 'gudang_id')
-    ):
-        rak_by_gudang[gudang_id].append(rak_id)
-    walk = []
-    for gudang_id in gudang_ids:
-        walk.extend(rak_by_gudang[gudang_id])
-        walk.append(gudang_id)
+    if LokasiStock.objects.filter(
+        pk=settings.GUDANG_ID, tipe=LokasiStock.Tipe.LANTAI, aktif=True,
+    ).exists():
+        walk.append(settings.GUDANG_ID)
     return walk
 
 
@@ -262,3 +255,42 @@ def stock_qty(barang_id, lokasi_id):
         Stock.objects.filter(barang_id=barang_id, lokasi_id=lokasi_id).values_list('qty', flat=True).first()
         or 0
     )
+
+
+# Rusak and lost ------------------------------------------------------------------
+
+WRITE_OFF_MODELS = {'RUSAK': BarangRusak, 'LOST': BarangLost}
+
+
+def write_off_balance(model, barang_ids=None):
+    """{barang_id: open qty} still rusak (BarangRusak) or lost (BarangLost)."""
+    qs = model.objects.all()
+    if barang_ids is not None:
+        qs = qs.filter(barang_id__in=list(barang_ids))
+    rows = qs.values('barang_id').annotate(total=Sum('qty')).values_list('barang_id', 'total')
+    return {barang_id: total for barang_id, total in rows if total}
+
+
+def write_off(model, *, barang_id, lokasi_id, qty, user, sumber=None, keterangan='', when=None):
+    """Write one BarangRusak / BarangLost and apply it to Stock.
+
+    qty > 0 takes qty off lokasi. qty < 0 puts -qty back on lokasi (kembali), and only up to
+    the open balance of that barang. The caller holds lock_barang.
+    """
+    if qty == 0:
+        return None
+    if qty < 0:
+        open_qty = write_off_balance(model, [barang_id]).get(barang_id, 0)
+        if -qty > open_qty:
+            raise PostError(f'{barang_id}: hanya {open_qty} yang tercatat {model._meta.verbose_name}.')
+    when = when or timezone.now()
+    row = model.objects.create(
+        dokumen=ReferenceDocument.buat(model.DOCUMENT_TYPE, user),
+        barang_id=barang_id,
+        lokasi_id=lokasi_id,
+        qty=qty,
+        sumber=sumber,
+        keterangan=keterangan[:200],
+    )
+    _change_row(barang_id, lokasi_id, -qty, timezone.localdate(when))
+    return row

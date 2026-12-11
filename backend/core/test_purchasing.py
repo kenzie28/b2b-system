@@ -48,9 +48,8 @@ class PurchaseFixture(TestCase):
         self.barang2 = Barang.objects.create(
             id='0001235', nama='Pena', supplier_default=self.supplier, hrg_beli_terakhir=D('5000'),
         )
-        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='GUDANG')
-        self.rak = LokasiStock.objects.create(id='RAK01', nama='Rak 1', tipe='RAK', gudang=self.gudang)
-        LokasiStock.objects.create(id='HIL01', nama='Hilang', tipe='GUDANG')
+        self.gudang = LokasiStock.objects.create(id='GDG01', nama='Gudang', tipe='LANTAI')
+        self.rak = LokasiStock.objects.create(id='RAK01', nama='Rak 1', tipe='RAK')
 
     def make_po(self, lines=None, supplier='SUP1', tanggal='2026-12-08'):
         if lines is None:
@@ -400,7 +399,7 @@ class PutawayTests(PurchaseFixture):
 
     def test_rejections(self):
         Stock.objects.create(barang=self.barang, lokasi=self.gudang, qty=5)
-        LokasiStock.objects.create(id='RAK02', nama='R2', tipe='RAK', gudang=self.gudang, aktif=False)
+        LokasiStock.objects.create(id='RAK02', nama='R2', tipe='RAK', aktif=False)
         LokasiStock.objects.create(id='TOK01', nama='Toko', tipe='TOKO')
         for raw in (
             {'rak': 'RAK02', 'barang': '0001234', 'qty': '1'},

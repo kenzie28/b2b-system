@@ -14,7 +14,7 @@ An opname assignment. Code: `TugasOpname`. Screen: Opname → Tugas Opname (behi
 
 ## Why this shape
 
-One row per (periode, lokasi); periode is the 1st of the month. Only the gudang row and active rak are eligible. `karyawan_id` is an HRD id stored as text (the picker offers every active karyawan from HRD `/api/system/karyawan/`, falling back to people who have signed in here when HRD cannot answer). A month before the current one is read only: it is the record of who was responsible. Rows can be saved from the grid, copied from last month, or uploaded as CSV.
+One row per (periode, lokasi); periode is the 1st of the month. Only the lantai (`settings.GUDANG_ID`) and active rak are eligible. `karyawan_id` is an HRD id stored as text (the picker offers every active karyawan from HRD `/api/system/karyawan/`, falling back to people who have signed in here when HRD cannot answer). A month before the current one is read only: it is the record of who was responsible. Rows can be saved from the grid, copied from last month, or uploaded as CSV.
 
 ## Shape
 

@@ -16,7 +16,7 @@ type Preview = {
 
 const ALASAN = [
   { value: 'SALAH_KIRIM', label: 'Salah Kirim (Returns Go To The Gudang)' },
-  { value: 'BARANG_RUSAK', label: 'Barang Rusak (Returns Go To RSK01)' },
+  { value: 'BARANG_RUSAK', label: 'Barang Rusak (Returns Become A Barang Rusak)' },
 ]
 
 /** Correct what a closed order delivered. Any number of times; each starts from the current qty. */

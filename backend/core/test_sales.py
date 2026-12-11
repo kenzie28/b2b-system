@@ -7,8 +7,9 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from core.models import (
-    BatalReservasi,
     Barang,
+    BarangLost,
+    BarangRusak,
     Customer,
     DeliveryEdit,
     KonsinyasiPenjualan,
@@ -17,6 +18,7 @@ from core.models import (
     OnlineStore,
     PurchaseOrder,
     PurchaseOrderDetail,
+    ReservasiBatal,
     ReservasiPacking,
     SalesOrder,
     Stock,
@@ -28,7 +30,7 @@ from core.models import (
 )
 from core.permissions import SESSION_HRD_TOKEN, SESSION_MUST_CHANGE_PASSWORD
 from core.sales import fulfillment, konsinyasi, orders, reserve
-from core.sales.stock import PostError, computer_stock
+from core.sales.stock import PostError, computer_stock, write_off_balance
 
 
 def qty(barang, lokasi):
@@ -52,8 +54,8 @@ class SalesFixture(TestCase):
             customer=self.customer, alamat_toko='Jl Toko', alamat_kirim='Jl Kirim', nama_pic='Ani', no_hp='0812',
         )
         for pk, tipe in (
-            ('GDG01', 'GUDANG'), ('HIL01', 'GUDANG'), ('DLV01', 'DELIVERY'), ('OUT01', 'DELIVERY'),
-            ('PCK01', 'DELIVERY'),
+            ('GDG01', 'LANTAI'), ('DLV01', 'DELIVERY'), ('OUT01', 'DELIVERY'),
+            ('PCK01', 'PACKING'),
         ):
             LokasiStock.objects.create(id=pk, nama=pk, tipe=tipe)
         self.konsinyasi = LokasiStock.objects.create(
@@ -106,12 +108,14 @@ class WorkedExampleTests(SalesFixture):
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 5})
         rp = ReservasiPacking.objects.get()
         self.assertEqual(rp.qty, 5)
-        self.assertEqual(BatalReservasi.objects.get().qty, 1)
+        self.assertEqual(ReservasiBatal.objects.get().qty, 1)
         opname = StockOpname.objects.get()
         self.assertEqual((opname.qty_komputer, opname.qty_fisik), (1, 0))
         self.assertEqual(qty('0001234', 'GDG01'), 0)
         self.assertEqual(qty('0001234', 'PCK01'), 5)
-        self.assertEqual(qty('0001234', 'HIL01'), 0)
+        lost = BarangLost.objects.get()
+        self.assertEqual((lost.lokasi_id, lost.qty, lost.sumber_id), ('GDG01', 1, work_order.pk))
+        self.assertEqual(write_off_balance(BarangLost), {'0001234': 1})
         detail.refresh_from_db()
         self.assertEqual((detail.qty_ketemu, detail.qty_diminta), (5, 6))
         claim.refresh_from_db()
@@ -221,11 +225,11 @@ class StockCheckRuleTests(SalesFixture):
         self.assertFalse(plan['can_post'])
 
     def test_reserve_walk_order_uses_rak_first(self):
-        rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang_id='GDG01')
+        rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK')
         Stock.objects.create(barang=self.barang, lokasi=rak, qty=2)
-        LokasiStock.objects.create(id='RAK02', nama='Rak mati', tipe='RAK', gudang_id='GDG01', aktif=False)
+        LokasiStock.objects.create(id='RAK02', nama='Rak mati', tipe='RAK', aktif=False)
         Stock.objects.create(barang=self.barang, lokasi_id='RAK02', qty=50)
-        Stock.objects.create(barang=self.barang, lokasi_id='HIL01', qty=50)
+        Stock.objects.create(barang=self.barang, lokasi_id='PCK01', qty=50)  # packing is not sellable
         self.assertEqual(computer_stock(['0001234'])['0001234'], 8)
         order = self.make_order(lines=[{'barang': '0001234', 'qty': '5', 'min_qty': '0'}])
         _, result = reserve.post_stock_check(order.pk, self.user)
@@ -367,7 +371,7 @@ class CheckoutAndAgreementTests(SalesFixture):
         fulfillment.post_load(work_order.pk, self.user)
         waiting = self.make_order(lines=[{'barang': '0001234', 'qty': '5', 'min_qty': '5'}], min_qty_ditunggu='1')
         self.assertEqual(computer_stock(['0001234'])['0001234'], 2)
-        result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 0}, 'BARANG_RUSAK')
+        result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 0}, 'SALAH_KIRIM')
         edit = DeliveryEdit.objects.get(pk=result['delivery_edit'])
         self.assertEqual(edit.details.get().qty_final, 0)
         self.assertEqual(qty('0001234', 'PCK01'), 0)
@@ -381,8 +385,23 @@ class CheckoutAndAgreementTests(SalesFixture):
         self.assertEqual(fulfillment.work_order_detail(work_order.pk)['state'], 'CLOSED')
         self.assertIsNone(fulfillment.faktur_csv(work_order.pk))
 
+    def test_rusak_short_units_become_barang_rusak(self):
+        """Owner 2026-12-11: at the agreement, short units with alasan Barang Rusak are a BR, not sellable."""
+        _, work_order, claim = self.reserved()
+        fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
+        fulfillment.post_load(work_order.pk, self.user)
+        waiting = self.make_order(lines=[{'barang': '0001234', 'qty': '5', 'min_qty': '5'}], min_qty_ditunggu='1')
+        preview = fulfillment.preview_agreement(work_order.pk, {'0001234': 1}, 'BARANG_RUSAK')
+        self.assertIn({'kind': 'RUSAK', 'barang': '0001234', 'dari': 'DLV01', 'ke': 'RUSAK', 'qty': 3}, preview['moves'])
+        result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 1}, 'BARANG_RUSAK')
+        rusak = BarangRusak.objects.get()
+        self.assertEqual((rusak.lokasi_id, rusak.qty, rusak.sumber_id), ('DLV01', 3, result['delivery_edit']))
+        self.assertEqual((qty('0001234', 'DLV01'), qty('0001234', 'OUT01'), qty('0001234', 'GDG01')), (0, 1, 2))
+        self.assertEqual(result['work_orders_created'], [])
+        self.assertFalse(WorkOrder.objects.filter(order_id=waiting.pk).exists())
+
     def test_returns_split_across_two_claims(self):
-        rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK', gudang_id='GDG01')
+        rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK')
         Stock.objects.create(barang=self.barang, lokasi=rak, qty=2)
         order = self.make_order(lines=[{'barang': '0001234', 'qty': '8', 'min_qty': '0'}])
         _, result = reserve.post_stock_check(order.pk, self.user)
@@ -394,7 +413,7 @@ class CheckoutAndAgreementTests(SalesFixture):
         result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 1}, 'SALAH_KIRIM', '2026-12-11')
         returns = StockLog.objects.filter(reference_doc_id=result['delivery_edit'], qty__lt=0)
         self.assertEqual(sum(log.qty for log in returns), -7)
-        self.assertEqual({log.dari_id for log in returns}, {'GDG01'})  # rak picks return to the rak's gudang
+        self.assertEqual({log.dari_id for log in returns}, {'GDG01'})  # rak picks return to the lantai
         self.assertEqual(qty('0001234', 'PCK01'), 0)
         self.assertEqual(qty('0001234', 'GDG01'), 7)
         self.assertEqual(qty('0001234', 'RAK01'), 0)
@@ -413,13 +432,12 @@ class CheckoutAndAgreementTests(SalesFixture):
 
 class DeliveryEditAfterCloseTests(SalesFixture):
     """Owner decisions 2026-12-11: any number of DEs on a closed, delivered order;
-    returns go to the gudang (Salah Kirim) or RSK01 (Barang Rusak); increases come
-    from sellable stock."""
+    returns go to the gudang (Salah Kirim) or a Barang Rusak document (Barang Rusak);
+    increases come from sellable stock."""
 
     reserved = CheckoutAndAgreementTests.reserved
 
     def closed(self):
-        LokasiStock.objects.create(id='RSK01', nama='Rusak', tipe='GUDANG')
         _, work_order, claim = self.reserved()
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
         fulfillment.post_load(work_order.pk, self.user)
@@ -443,9 +461,12 @@ class DeliveryEditAfterCloseTests(SalesFixture):
         self.assertEqual((line.qty_asli, line.qty_selisih), (4, -1))
         self.assertEqual((qty('0001234', 'OUT01'), qty('0001234', 'GDG01')), (3, 3))
 
-        # Barang Rusak: starts from 3, two units to RSK01.
-        fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 1}, 'BARANG_RUSAK')
-        self.assertEqual((qty('0001234', 'OUT01'), qty('0001234', 'RSK01')), (1, 2))
+        # Barang Rusak: starts from 3, two units leave OUT01 into an open BR.
+        second = fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 1}, 'BARANG_RUSAK')
+        self.assertEqual((qty('0001234', 'OUT01'), qty('0001234', 'GDG01')), (1, 3))
+        rusak = BarangRusak.objects.get()
+        self.assertEqual((rusak.lokasi_id, rusak.qty, rusak.sumber_id), ('OUT01', 2, second['delivery_edit']))
+        self.assertEqual(write_off_balance(BarangRusak), {'0001234': 2})
 
         # Increase: one unit from sellable stock.
         last = fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 2}, 'SALAH_KIRIM')

@@ -3,18 +3,18 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 uncommitted (base c2eca45)
 entity: backend/core/models/documents.py:624
-description: SR / BR / RP: claim stock at a lokasi for a WO line; cancel part of a claim; pack it to a packing area
+description: SR / RB / RP: claim stock at a lokasi for a WO line; cancel part of a claim; pack it to a packing area
 ---
 
-# StockReservasi, BatalReservasi, ReservasiPacking
+# StockReservasi, ReservasiBatal, ReservasiPacking
 
-Claims on stock for a work order. Code: `StockReservasi` (SR), `BatalReservasi` (BR), `ReservasiPacking` (RP); each is a document with its own ReferenceDocument.
+Claims on stock for a work order. Code: `StockReservasi` (SR), `ReservasiBatal` (RB; was `BatalReservasi` BR until 2026-12-11, when BR went to [Barang Rusak](barang-rusak-lost.md)), `ReservasiPacking` (RP); each is a document with its own ReferenceDocument.
 
 ## Why this shape
 
-A claim reserves qty on one row without moving it, so picking can happen later and other orders see the reduced availability. `qty_sisa = qty − BR − RP` is never stored. Checkout writes one RP per claim (qty found, may be 0) and moves the found qty to the packing lokasi with a StockLog referencing the RP; any missing qty becomes a BR plus a [stock-opname](stock-opname.md) correction. Cancel writes BRs and lowers the WO line's `qty_diminta`. The three are always edited together because the open-claim sum is shared by every availability check.
+A claim reserves qty on one row without moving it, so picking can happen later and other orders see the reduced availability. `qty_sisa = qty − RB − RP` is never stored. Checkout writes one RP per claim (qty found, may be 0) and moves the found qty to the packing lokasi with a StockLog referencing the RP; any missing qty becomes an RB plus a [stock-opname](stock-opname.md) correction. Cancel writes RBs and lowers the WO line's `qty_diminta`. The three are always edited together because the open-claim sum is shared by every availability check.
 
 ## Shape
 

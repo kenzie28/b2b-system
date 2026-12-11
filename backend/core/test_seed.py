@@ -36,7 +36,8 @@ class SeedTestDataTests(TestCase):
 
         rak = LokasiStock.objects.get(pk='RAK01')
         self.assertEqual(rak.tipe, 'RAK')
-        self.assertEqual(rak.gudang_id, 'GDG01')
+        self.assertEqual(LokasiStock.objects.get(pk='GDG01').tipe, 'LANTAI')
+        self.assertEqual(LokasiStock.objects.get(pk='PCK01').tipe, 'PACKING')
         toko = LokasiStock.objects.get(pk='TOK01')
         self.assertEqual(toko.customer_lokasi.nama_pic, 'Ani')
         self.assertEqual(OnlineStore.objects.get(pk='01').platform, 'SHOPEE')
@@ -52,7 +53,7 @@ class SeedTestDataTests(TestCase):
     def test_seed_stock_flag_sets_sample_stock(self):
         call_command('seed_test_data', stock=True)
         self.assertEqual(Stock.objects.get(barang_id='0001001', lokasi_id='GDG01').qty, 20)
-        self.assertTrue(LokasiStock.objects.filter(pk__in=('HIL01', 'OUT01', 'PCK01')).count() == 3)
+        self.assertEqual(LokasiStock.objects.filter(pk__in=('DLV01', 'OUT01', 'PCK01')).count(), 3)
         call_command('seed_test_data', reset=True, stock=True)
         self.assertEqual(Stock.objects.count(), 3)
 
@@ -110,3 +111,10 @@ class SeedTestScriptTests(TestCase):
         self.assertEqual(KonsinyasiPenjualan.objects.count(), 1)
         self.assertEqual(TugasOpname.objects.count(), 2)
         self.assertEqual(AksesB2B.objects.count(), 3)
+        # Rusak: 2 still open from Gudang, plus the Delivery Edit Barang Rusak. Lost: the short checkout.
+        from core.models import BarangLost, BarangRusak
+        from core.sales.stock import write_off_balance
+
+        self.assertTrue(BarangRusak.objects.filter(sumber__document_type='DE').exists())
+        self.assertGreaterEqual(write_off_balance(BarangRusak).get('0001001', 0), 2)
+        self.assertTrue(BarangLost.objects.filter(sumber__document_type='WO').exists())

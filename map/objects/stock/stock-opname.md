@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 uncommitted (base c2eca45)
 entity: backend/core/models/documents.py:728
 description: A counted stock correction; today written only by checkout when units are missing
 ---
@@ -14,7 +14,7 @@ A recorded count: computer qty vs physical qty at one row. Code: `StockOpname`.
 
 ## Why this shape
 
-Today only checkout writes it: when a picker finds fewer units than claimed, the shortfall becomes a BR, a StockOpname (`keterangan` names the WO and claim) and a direct `set_stock_qty` to the physical count, with no StockLog. The `tugas` FK to [tugas-opname](../gudang/tugas-opname.md) exists for the opname counting screens, which `git show 07c6a30:docs/gudang-flow.md` lists as later. It is **live** through checkout, but no counting screen writes it.
+Today only checkout writes it: when a picker finds fewer units than claimed, the shortfall becomes an RB, a StockOpname (`keterangan` names the WO and claim) and a [Barang Lost](barang-rusak-lost.md) that takes the missing qty off the row, with no StockLog. The `tugas` FK to [tugas-opname](../gudang/tugas-opname.md) exists for the opname counting screens, which `git show 07c6a30:docs/gudang-flow.md` lists as later. It is **live** through checkout, but no counting screen writes it.
 
 ## Shape
 

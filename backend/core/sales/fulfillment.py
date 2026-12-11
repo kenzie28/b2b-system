@@ -9,11 +9,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.models import (
-    BatalReservasi,
+    BarangLost,
+    BarangRusak,
     DeliveryEdit,
     DeliveryEditDetail,
     LokasiStock,
     ReferenceDocument,
+    ReservasiBatal,
     ReservasiPacking,
     StockLog,
     StockOpname,
@@ -38,7 +40,6 @@ from .state import (
 from .stock import (
     DLV01,
     OUT01,
-    RSK01,
     PostError,
     claims_with_sisa,
     konsinyasi_lokasi_for,
@@ -47,10 +48,14 @@ from .stock import (
     require_lokasi,
     round_money,
     sellable_walk,
-    set_stock_qty,
     stock_qty,
     take_slices,
+    write_off,
 )
+
+
+# Delivery Edit Barang Rusak sends returns here: not a lokasi, a BarangRusak document.
+RUSAK = 'RUSAK'
 
 
 def load_work_order(wo_id, *, lock=False):
@@ -71,7 +76,7 @@ def _claims(work_order, *, open_only=False):
     qs = (
         claims_with_sisa()
         .filter(work_order_detail__work_order=work_order)
-        .select_related('lokasi', 'lokasi__gudang', 'work_order_detail', 'work_order_detail__barang', 'dokumen__user')
+        .select_related('lokasi', 'work_order_detail', 'work_order_detail__barang', 'dokumen__user')
         .order_by('work_order_detail__barang_id', 'lokasi_id')
     )
     if open_only:
@@ -85,7 +90,6 @@ def _claim_json(claim):
         'barang': claim.work_order_detail.barang_id,
         'nama': claim.work_order_detail.barang.nama,
         'lokasi': claim.lokasi_id,
-        'gudang': claim.lokasi.gudang_id,
         'qty': claim.qty,
         'qty_sisa': claim.sisa_db,
     }
@@ -206,15 +210,15 @@ def post_cancel(wo_id, user, raw_entries):
         created = []
         lines = {line.barang_id: line for line in _lines(work_order)}
         for row in rows:
-            doc = ReferenceDocument.buat('BR', user)
-            batal = BatalReservasi.objects.create(dokumen=doc, stock_reservasi_id=row['id'], qty=row['batal'])
+            doc = ReferenceDocument.buat('RB', user)
+            batal = ReservasiBatal.objects.create(dokumen=doc, stock_reservasi_id=row['id'], qty=row['batal'])
             created.append(batal.pk)
             line = lines[row['barang']]
             line.qty_diminta -= row['batal']
             line.save(update_fields=['qty_diminta'])
         touch(work_order.pk)
         retried = run_waiting_retry(candidates, user)
-        return {'batal_reservasi': created, 'work_orders_created': retried}
+        return {'reservasi_batal': created, 'work_orders_created': retried}
 
 
 # Checkout -----------------------------------------------------------------------
@@ -222,12 +226,7 @@ def post_cancel(wo_id, user, raw_entries):
 def _packing_lokasi(lokasi_id):
     lokasi_id = (lokasi_id or '').strip().upper()
     row = LokasiStock.objects.filter(pk=lokasi_id).first()
-    if (
-        row is None
-        or not row.aktif
-        or row.tipe != LokasiStock.Tipe.DELIVERY
-        or row.pk in (DLV01, OUT01)
-    ):
+    if row is None or not row.aktif or row.tipe != LokasiStock.Tipe.PACKING:
         return None
     return row
 
@@ -260,7 +259,7 @@ def _checkout_plan(work_order, lokasi_id, raw_entries):
     packing = _packing_lokasi(lokasi_id)
     if packing is None:
         errors.append(field_error(
-            'Lokasi packing harus stock lokasi DELIVERY yang aktif, selain DLV01 dan OUT01.',
+            'Lokasi packing harus stock lokasi PACKING yang aktif.',
             field='lokasi',
         ))
     claims = _claims(work_order, open_only=True)
@@ -318,8 +317,8 @@ def post_checkout(wo_id, user, lokasi_id, raw_entries):
                     user=user,
                 )
             if missing > 0:
-                br_doc = ReferenceDocument.buat('BR', user)
-                BatalReservasi.objects.create(dokumen=br_doc, stock_reservasi=claim, qty=missing)
+                rb_doc = ReferenceDocument.buat('RB', user)
+                ReservasiBatal.objects.create(dokumen=rb_doc, stock_reservasi=claim, qty=missing)
                 komputer = stock_qty(barang_id, claim.lokasi_id)
                 fisik = komputer - missing
                 StockOpname.objects.create(
@@ -331,7 +330,16 @@ def post_checkout(wo_id, user, lokasi_id, raw_entries):
                     user=user,
                     keterangan=f'Checkout {work_order.pk}, reservasi {claim.pk}',
                 )
-                set_stock_qty(barang_id, claim.lokasi_id, fisik)
+                # The missing qty is lost, not gone: a BL keeps it until it is found (kembali).
+                write_off(
+                    BarangLost,
+                    barang_id=barang_id,
+                    lokasi_id=claim.lokasi_id,
+                    qty=missing,
+                    user=user,
+                    sumber=work_order.dokumen,
+                    keterangan=f'Checkout {work_order.pk}, reservasi {claim.pk}',
+                )
             found_by_line[claim.work_order_detail_id] = found_by_line.get(claim.work_order_detail_id, 0) + found
         for line in lines:
             line.qty_ketemu = found_by_line.get(line.pk, 0)
@@ -452,7 +460,7 @@ def _penalty_users(work_order):
     from django.db.models import Q
 
     claims = work_order_claim_ids(work_order)
-    short_batal = BatalReservasi.objects.filter(
+    short_batal = ReservasiBatal.objects.filter(
         stock_reservasi_id__in=claims,
         dokumen__dibuat__gte=_first_packing_time(work_order),
     ).select_related('dokumen__user', 'stock_reservasi__lokasi', 'stock_reservasi__work_order_detail')
@@ -473,7 +481,7 @@ def _penalty_users(work_order):
         )
         users['short_pack'].append({
             'barang': barang_id,
-            'batal_reservasi_user': batal.dokumen.user.username,
+            'reservasi_batal_user': batal.dokumen.user.username,
             'stock_opname_user': opname.user.username if opname and opname.user else None,
         })
     return users
@@ -537,18 +545,18 @@ def _agreement_plan(work_order, raw_entries, alasan, tanggal_text):
     return kind, order, loaded, rows, differs, tanggal, errors
 
 
-def _plan_moves(work_order, kind, order, loaded, rows, destination, walk):
-    """Planned logs for the agreement: returns, extras, and exits."""
-    # Short units go back to the gudang they were picked from: the claim's
-    # gudang, or the rak's gudang when the claim was on a rak.
+def _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan=None):
+    """Planned moves for the agreement: returns (or rusak), extras, and exits."""
+    # Short units go back to the one gudang's lantai (settings.GUDANG_ID), also when
+    # they were picked from a rak: putting them back on a rak is a Pindah barang.
+    # With alasan Barang Rusak they leave the truck into a BarangRusak instead.
     picked_by_barang = {}
     for packing in (
         ReservasiPacking.objects.filter(stock_reservasi__work_order_detail__work_order=work_order, qty__gt=0)
-        .select_related('stock_reservasi__lokasi', 'stock_reservasi__work_order_detail')
+        .select_related('stock_reservasi__work_order_detail')
         .order_by('pk')
     ):
-        lokasi = packing.stock_reservasi.lokasi
-        gudang_id = lokasi.gudang_id or lokasi.pk
+        gudang_id = settings.GUDANG_ID
         barang_id = packing.stock_reservasi.work_order_detail.barang_id
         picked = picked_by_barang.setdefault(barang_id, {})
         picked[gudang_id] = picked.get(gudang_id, 0) + packing.qty
@@ -564,6 +572,9 @@ def _plan_moves(work_order, kind, order, loaded, rows, destination, walk):
         from_truck = asli - short
         row.update({'short': short, 'extra': extra, 'from_truck': from_truck})
         remaining = short
+        if short and alasan == CorrectionReason.BARANG_RUSAK:
+            moves.append({'kind': RUSAK, 'barang': line.barang_id, 'dari': DLV01, 'ke': RUSAK, 'qty': short})
+            remaining = 0
         for gudang_id, picked_qty in picked_by_barang.get(line.barang_id, {}).items():
             if remaining <= 0:
                 break
@@ -597,7 +608,7 @@ def preview_agreement(wo_id, raw_entries, alasan=None, tanggal=None):
         destination = None
         errors.append(field_error(exc.message))
     if destination:
-        moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, sellable_walk())
+        moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, sellable_walk(), alasan)
         errors.extend(move_errors)
     return {
         'rows': rows,
@@ -623,11 +634,11 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
         require_lokasi(DLV01, LokasiStock.Tipe.DELIVERY)
         destination = _destination(kind, order)
         walk = sellable_walk()
-        moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, walk)
+        moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan)
         errors.extend(move_errors)
         if errors:
             raise PostError('Agreement tidak dapat disimpan.', errors=errors, payload={'rows': rows})
-        # Returns land on sellable gudang rows, so they can release waiting orders.
+        # Returns land on the lantai, so they can release waiting orders. Rusak units do not.
         returned = {move['barang'] for move in moves if move['kind'] == 'RETURN'}
         candidates = waiting_candidates(returned)
         reference = work_order.dokumen
@@ -649,6 +660,18 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
             reference = de_doc
         when = timezone.now()
         for move in moves:
+            if move['kind'] == RUSAK:
+                write_off(
+                    BarangRusak,
+                    barang_id=move['barang'],
+                    lokasi_id=move['dari'],
+                    qty=move['qty'],
+                    user=user,
+                    sumber=reference,
+                    keterangan=f'Agreement {work_order.pk}',
+                    when=when,
+                )
+                continue
             post_log(
                 barang_id=move['barang'],
                 dari_id=move['dari'],
@@ -744,7 +767,7 @@ def faktur_csv(wo_id):
 # A closed order that reached the customer can be corrected any number of times.
 # Each DE starts from the current delivered qty (after every earlier DE).
 # Fewer units: they come back from the destination (OUT01, or the konsinyasi lokasi
-# for a KO) to the gudang floor for Salah Kirim, or to RSK01 for Barang Rusak.
+# for a KO) to the gudang floor for Salah Kirim, or into a Barang Rusak (BR) for Barang Rusak.
 # More units: taken from sellable stock along the reserve walk, as an agreement extra.
 
 
@@ -807,7 +830,8 @@ def _delivery_edit_plan(work_order, raw_entries, alasan, tanggal_text):
 
 def _delivery_edit_moves(kind, order, rows, alasan, walk):
     destination = _destination(kind, order)
-    back_to = settings.GUDANG_ID if alasan == CorrectionReason.SALAH_KIRIM else RSK01
+    # RUSAK is not a lokasi: the returned units become an open BarangRusak.
+    back_to = settings.GUDANG_ID if alasan == CorrectionReason.SALAH_KIRIM else RUSAK
     moves, errors = [], []
     for row in rows:
         selisih = row['qty_selisih']
@@ -818,8 +842,14 @@ def _delivery_edit_moves(kind, order, rows, alasan, walk):
                     f"{row['barang']}: hanya {available} di {destination} yang bisa dikembalikan.", field='qty_final',
                 ))
                 continue
-            # Negative log on the DE: the destination loses the units, back_to gains them.
-            moves.append({'kind': 'RETURN', 'barang': row['barang'], 'dari': back_to, 'ke': destination, 'qty': selisih})
+            if back_to == RUSAK:
+                # A BR on the DE takes the units off the destination.
+                moves.append({'kind': RUSAK, 'barang': row['barang'], 'dari': destination, 'ke': RUSAK, 'qty': -selisih})
+            else:
+                # Negative log on the DE: the destination loses the units, back_to gains them.
+                moves.append({
+                    'kind': 'RETURN', 'barang': row['barang'], 'dari': back_to, 'ke': destination, 'qty': selisih,
+                })
         elif selisih > 0:
             slices = take_slices(row['barang'], selisih, walk)
             if slices is None:
@@ -854,9 +884,7 @@ def post_delivery_edit(wo_id, user, raw_entries, alasan=None, tanggal=None):
         lock_barang([line.barang_id for line in _lines(work_order)])
         kind, order, rows, tanggal_value, errors = _delivery_edit_plan(work_order, raw_entries, alasan, tanggal)
         if alasan == CorrectionReason.SALAH_KIRIM:
-            require_lokasi(settings.GUDANG_ID, LokasiStock.Tipe.GUDANG)
-        else:
-            require_lokasi(RSK01, LokasiStock.Tipe.GUDANG)
+            require_lokasi(settings.GUDANG_ID, LokasiStock.Tipe.LANTAI)
         walk = sellable_walk()
         destination, back_to, moves, move_errors = _delivery_edit_moves(kind, order, rows, alasan, walk)
         errors = errors + move_errors
@@ -878,6 +906,18 @@ def post_delivery_edit(wo_id, user, raw_entries, alasan=None, tanggal=None):
         ])
         when = timezone.now()
         for move in moves:
+            if move['kind'] == RUSAK:
+                write_off(
+                    BarangRusak,
+                    barang_id=move['barang'],
+                    lokasi_id=move['dari'],
+                    qty=move['qty'],
+                    user=user,
+                    sumber=doc,
+                    keterangan=f'Delivery Edit {doc.pk}',
+                    when=when,
+                )
+                continue
             post_log(
                 barang_id=move['barang'],
                 dari_id=move['dari'],

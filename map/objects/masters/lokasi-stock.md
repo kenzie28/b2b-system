@@ -3,47 +3,52 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 uncommitted (base c2eca45)
 entity: backend/core/models/masters.py:175
-description: Stock places: the gudang (settings.GUDANG_ID), RAK under it, TOKO, KONSINYASI, DELIVERY, and special ids
+description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, TOKO, KONSINYASI, DELIVERY (DLV01, OUT01)
 ---
 
 # LokasiStock
 
-A place where stock can sit. Code: `LokasiStock`, 5-char id, `tipe` in GUDANG, RAK, TOKO, KONSINYASI, DELIVERY.
+A place where stock can sit. Code: `LokasiStock`, 5-char id, `tipe` in RAK, TOKO, KONSINYASI, DELIVERY, LANTAI, PACKING.
 
 ## Why this shape
 
-Every quantity is a [stock](../stock/stock.md) row keyed by (barang, lokasi), so states like "on the truck" or "lost" are lokasi too, not flags. Code relies on **registered ids**, not just `tipe`:
+Every quantity is a [stock](../stock/stock.md) row keyed by (barang, lokasi), so states like "on the truck" are lokasi too, not flags.
 
-| Id | Role | Named in |
+**Decision (owner, 2026-12-11): one gudang, no GUDANG tipe.** The gudang is not a row. Inside it, stock sits on the **LANTAI** (the floor: received, no rak yet) or on a **RAK**; a **PACKING** row is a packing area. There is one LANTAI, `settings.GUDANG_ID` (default `GDG01`): registration refuses LANTAI on any other id, and code reads the floor by that id. A RAK has no parent: the old `gudang` FK and its "RAK must have a GUDANG parent" rule are gone.
+
+**Decision (owner, 2026-12-11): rusak and lost are not lokasi.** The old HIL01 (lost) and RSK01 (damaged) rows are gone. Rusak and lost stock is a [Barang Rusak / Barang Lost](../stock/barang-rusak-lost.md) document: it takes qty off a lokasi into an open balance and can be put back.
+
+Code relies on these ids and tipes:
+
+| Id / tipe | Role | Named in |
 |---|---|---|
-| `settings.GUDANG_ID` (default `GDG01`) | the warehouse floor; every receipt lands here | `backend/b2b_system/settings.py:199` |
-| `HIL01` | lost (GUDANG tipe, never sold from) | `backend/core/sales/stock.py:27` |
-| `RSK01` | damaged, waiting for a decision (GUDANG tipe) | `backend/core/sales/stock.py:31` |
-| `DLV01` | on the truck (load) | `backend/core/sales/stock.py:28` |
-| `OUT01` | handed to the customer | `backend/core/sales/stock.py:29` |
-| other DELIVERY rows (e.g. `PCK01`) | packing area | `backend/core/gudang/service.py:83` |
+| `settings.GUDANG_ID` (default `GDG01`), tipe LANTAI | the gudang floor; every receipt lands here; Belum di rak | `backend/b2b_system/settings.py:199` |
+| tipe RAK | shelves of the one gudang; sellable when active | `backend/core/sales/stock.py:111` |
+| tipe PACKING (e.g. `PCK01`) | packing areas; checkout moves picks here | `backend/core/sales/fulfillment.py:226` |
+| `DLV01`, tipe DELIVERY | on the truck (load) | `backend/core/sales/stock.py:33` |
+| `OUT01`, tipe DELIVERY | handed to the customer | `backend/core/sales/stock.py:33` |
+| tipe KONSINYASI | one per konsinyasi customer lokasi (`customer_lokasi`) | `backend/core/sales/stock.py:187` |
 
-**Decision (owner, 2026-12-11): one gudang.** The code has not caught up yet: `git show 07c6a30:docs/gudang-flow.md` says one GUDANG row read through `LokasiStock.gudang()`. On main that method does not exist; purchasing and gudang read `settings.GUDANG_ID` directly, but the sales reserve walk takes **every** active GUDANG-tipe row except HIL01/RSK01 (`backend/core/sales/stock.py:110`), and the seed registers a second gudang `GDG02` with `RAK02` and stock under it. The `gudang` FK and the "RAK must have a GUDANG parent" rule are still in the model. No migration creates the gudang row: only the seed registers `GDG01` (the settings comment now says so). These are drift to fix, not open questions.
+Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. No migration creates the LANTAI row: only the seed registers `GDG01`.
 
 ## Shape
 
-- id, nama, tipe, gudang FK self (RAK only), customer_lokasi FK (KONSINYASI), aktif. `backend/core/models/masters.py:175`
-- Check: gudang set iff tipe RAK; `save()` requires the parent to be GUDANG. `backend/core/models/masters.py:204`, `backend/core/models/masters.py:219`
-- Registration checks the same in bulk, and refuses to deactivate a RAK that still holds stock. `backend/core/registration/services.py:158`, `backend/core/registration/services.py:521`
-- Warehouse roles for Pindah barang. `backend/core/gudang/service.py:83`
+- id, nama, tipe (default RAK), customer_lokasi FK (KONSINYASI), aktif. `backend/core/models/masters.py:175`
+- Registration: LANTAI only for `settings.GUDANG_ID`; refuses to deactivate a RAK that still holds stock. `backend/core/registration/services.py:159`, `backend/core/registration/services.py:477`
+- Warehouse roles for Pindah barang and Rusak / Lost: LANTAI, RAK, RAK_NONAKTIF, PACKING. `backend/core/gudang/service.py:81`
 
 ## Connected to
 
-- **owns:** RAK children (via `gudang`)
+- **owns:** none
 - **owned-by:** none
-- **joins:** [stock](../stock/stock.md), [stock-log](../stock/stock-log.md), [barang-pindah](../stock/barang-pindah.md), [reservasi](../stock/reservasi.md), [tugas-opname](../gudang/tugas-opname.md), [konsinyasi-penjualan](../outbound/konsinyasi-penjualan.md), [lokasi-customer](lokasi-customer.md)
+- **joins:** [stock](../stock/stock.md), [stock-log](../stock/stock-log.md), [barang-pindah](../stock/barang-pindah.md), [barang-rusak-lost](../stock/barang-rusak-lost.md), [reservasi](../stock/reservasi.md), [tugas-opname](../gudang/tugas-opname.md), [konsinyasi-penjualan](../outbound/konsinyasi-penjualan.md), [lokasi-customer](lokasi-customer.md)
 - **looks-like-but-is-not:** [lokasi-customer](lokasi-customer.md)
 
 ## If you change this
 
-- **Hits:** `SPECS['lokasi_stock']`; the special-id constants in `core/sales/stock.py`; `sellable_walk` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:504`); opname eligibility (`backend/core/opname/service.py:126`); seed lokasi list and `test.sh --reset` ids
+- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `sellable_walk` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:504`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `KonsinyasiPages.tsx` KONSINYASI, `TugasOpnamePage.tsx` LANTAI)
 - **Does not hit:** [lokasi-customer](lokasi-customer.md) rows, except through KONSINYASI links
 
 ## Surfaces

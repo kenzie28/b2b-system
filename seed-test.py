@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Fill the local dev database with test data for every part of the system.
 
-    ./seed-test.py --fresh    delete backend/db.sqlite3, migrate, then seed (the usual way)
-    ./seed-test.py            seed an empty database (refuses if documents already exist)
-    ./dev.sh                  then start the servers and sign in as 0000003
+    ./seed-test.py    delete backend/db.sqlite3, migrate, then seed. It always starts over.
+    ./dev.sh          then start the servers and sign in as 0000003
 
 Everything goes through the same service functions the API uses, so stock logs,
 work orders and states are real. Only the local SQLite database is touched.
@@ -11,7 +10,8 @@ work orders and states are real. Only the local SQLite database is touched.
 What you get (ids are printed at the end):
 - Masters: suppliers, customers with PICs and lokasi, barang, stock lokasi, online stores.
 - Pembelian: a received PO, a received PO with a Penerimaan Edit, an open PO, a cancelled PO.
-- Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and in the gudang.
+- Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and on the lantai (GDG01),
+  Barang Rusak marked and partly back on the rak, and Barang Lost from a short checkout.
 - Entered orders for SO, KO and TO in every stock case: stock covers qty, stock between
   min_qty and qty, stock below min_qty, each with min_qty_ditunggu 0 and 1 (except 1 + below
   min_qty, which is Waiting by definition).
@@ -52,8 +52,7 @@ def setup_django():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--fresh', action='store_true', help='delete the local SQLite database first')
-    args = parser.parse_args()
+    parser.parse_args()
 
     setup_django()
     from django.conf import settings
@@ -63,17 +62,13 @@ def main():
     if db['ENGINE'] != 'django.db.backends.sqlite3':
         sys.exit('seed-test.py only seeds the local SQLite database.')
     db_path = Path(db['NAME'])
-    if args.fresh and db_path.exists():
+    # Always start over: the seed needs an empty database, and test data is never kept.
+    if db_path.exists():
         print(f'==> Deleting {db_path}')
         db_path.unlink()
 
     print('==> Migrations')
     call_command('migrate', '--noinput', verbosity=0)
-
-    from core.models import ReferenceDocument
-
-    if ReferenceDocument.objects.exists():
-        sys.exit('The database already has documents. Run ./seed-test.py --fresh to start over.')
 
     print('==> Masters')
     call_command('seed_test_data', stdout=io.StringIO())
@@ -181,6 +176,16 @@ class Seeder:
         barang = service.cetak_barcode('0001004', {'otomatis': True}, self.user)
         self.note('Pindah barang', '0001001 x40 and 0001004 x30, GDG01 to RAK01')
         self.note('Cetak Barcode', f'0001004 got {barang.barcode}')
+
+        from core.gudang import writeoff
+
+        rusak = writeoff.catat('RUSAK', [
+            {'barang': '0001001', 'lokasi': 'RAK01', 'qty': '3', 'keterangan': 'Kemasan sobek'},
+        ], self.user)
+        writeoff.kembali('RUSAK', [
+            {'barang': '0001001', 'lokasi': 'RAK01', 'qty': '1', 'keterangan': 'Sudah diperbaiki'},
+        ], self.user)
+        self.note('Barang Rusak', f'{rusak[0].pk}: 0001001 x3 from RAK01, 1 back on RAK01 (2 open)')
 
     # Penjualan -----------------------------------------------------------------------
 

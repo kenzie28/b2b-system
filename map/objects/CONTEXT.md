@@ -12,4 +12,4 @@ One card per noun. Open the cluster's `_index.md` first; it is generated.
 | [gudang](gudang/_index.md) | warehouse and Opname module tables: locks, barcode history, Tugas Opname, the Opname password |
 | [platform](platform/_index.md) | sign-in, API key, registration registry, pending CSV |
 
-Detail lines (`*Detail`) live on their header's card. SO, KO and TO share one card (`outbound-orders.md`), and SR, BR and RP share one (`reservasi.md`): each group shares a base class or a quantity rule, so it is always edited together.
+Detail lines (`*Detail`) live on their header's card. SO, KO and TO share one card (`outbound-orders.md`), and SR, RB and RP share one (`reservasi.md`), and BR and BL share one (`barang-rusak-lost.md`): each group shares a base class or a quantity rule, so it is always edited together.

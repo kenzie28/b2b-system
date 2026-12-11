@@ -8,8 +8,9 @@ from .base import (
     percent_field,
 )
 from .documents import (
-    BatalReservasi,
+    BarangLost,
     BarangPindah,
+    BarangRusak,
     DeliveryEdit,
     DeliveryEditDetail,
     KonsinyasiOrder,
@@ -25,6 +26,7 @@ from .documents import (
     PurchaseOrder,
     PurchaseOrderDetail,
     ReferenceDocument,
+    ReservasiBatal,
     ReservasiPacking,
     SalesOrder,
     SalesOrderDetail,
@@ -52,10 +54,11 @@ from .masters import (
 )
 
 __all__ = [
-    'BatalReservasi',
     'Barang',
+    'BarangLost',
     'BarcodeHistori',
     'BarangPindah',
+    'BarangRusak',
     'BarangSupplier',
     'CorrectionReason',
     'Customer',
@@ -84,6 +87,7 @@ __all__ = [
     'PurchaseOrder',
     'PurchaseOrderDetail',
     'ReferenceDocument',
+    'ReservasiBatal',
     'ReservasiPacking',
     'SalesOrder',
     'SalesOrderDetail',
