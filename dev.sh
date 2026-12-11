@@ -115,18 +115,46 @@ if [ "${use_stand_in}" -eq 1 ]; then
     echo "==> Local sign-in stand-in on port ${HRD_PORT}"
     python3 -u - <<'PY' &
 import os
+import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from datetime import date
 
-state = {
-    'token': 'local-dev',
-    'karyawan': {
-        'karyawan_id': '0000003',
-        'nama': 'Local Tester',
-        'level': 3,
-        'must_change_password': False,
-    },
+# Real names from the sibling hrd-system database (read only), so the stand-in shows
+# the same names HRD would. Falls back to a few sample names without that file.
+HRD_DB = os.environ.get('HRD_STAND_IN_DB', '../hrd-system/backend/db.sqlite3')
+SAMPLE = {
+    '0000003': ('Local Tester', True), '0000011': ('Picker Gudang', True), '0000012': ('Admin Gudang', True),
+    '0000013': ('Admin Penjualan', True), '0000014': ('Mantan Karyawan', False),
 }
+
+
+def hrd_people(ids=None):
+    """{karyawan_id: (nama, aktif)} from hrd-system's SQLite, or the samples."""
+    try:
+        con = sqlite3.connect(f'file:{HRD_DB}?mode=ro', uri=True)
+        try:
+            columns = {row[1] for row in con.execute('PRAGMA table_info(karyawan_karyawan)')}
+            keluar = 'tanggal_keluar' if 'tanggal_keluar' in columns else 'NULL'
+            sql = f'SELECT karyawan_id, nama, {keluar} FROM karyawan_karyawan'
+            rows = con.execute(sql).fetchall()
+        finally:
+            con.close()
+        today = date.today().isoformat()
+        people = {pk: (nama, keluar is None or keluar >= today) for pk, nama, keluar in rows}
+    except sqlite3.Error:
+        people = dict(SAMPLE)
+    if ids is not None:
+        return {pk: people[pk] for pk in ids if pk in people}
+    return {pk: row for pk, row in people.items() if row[1]}
+
+
+def karyawan_for(karyawan_id):
+    nama = hrd_people([karyawan_id]).get(karyawan_id, ('Local Tester', True))[0]
+    return {'karyawan_id': karyawan_id, 'nama': nama, 'level': 3, 'must_change_password': False}
+
+
+state = {'token': 'local-dev', 'karyawan': karyawan_for('0000003')}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -135,15 +163,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, state['karyawan'])
             return
         if '/system/karyawan' in self.path:
-            # A few names for System Controls and Tugas Opname (stands in for HRD /api/system/karyawan/).
-            people = {
-                '0000003': 'Local Tester', '0000011': 'Picker Gudang', '0000012': 'Admin Gudang',
-                '0000013': 'Admin Penjualan', '0000014': 'Mantan Karyawan',
-            }
+            # Stands in for HRD /api/system/karyawan/ (System Controls, Tugas Opname).
             query = self.path.split('?ids=', 1)
-            ids = query[1].split(',') if len(query) == 2 else [pk for pk in people if pk != '0000014']
+            people = hrd_people(query[1].split(',') if len(query) == 2 else None)
             self._send(200, {'karyawan': [
-                {'karyawan_id': pk, 'nama': people[pk], 'aktif': pk != '0000014'} for pk in ids if pk in people
+                {'karyawan_id': pk, 'nama': nama, 'aktif': aktif} for pk, (nama, aktif) in sorted(people.items())
             ]})
             return
         self._send(404, {'detail': 'not found'})
@@ -154,12 +178,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(raw.decode() or '{}')
         path = self.path.rstrip('/')
         if path.endswith('portal/login'):
-            state['karyawan'] = {
-                'karyawan_id': str(body.get('karyawan_id') or '0000003'),
-                'nama': 'Local Tester',
-                'level': 3,
-                'must_change_password': False,
-            }
+            state['karyawan'] = karyawan_for(str(body.get('karyawan_id') or '0000003'))
             self._send(200, {
                 'token': state['token'],
                 'must_change_password': False,

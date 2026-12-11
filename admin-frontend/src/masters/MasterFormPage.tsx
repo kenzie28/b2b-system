@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Card, Form, Typography } from 'antd'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { createMaster, errorsOf, getMaster } from './api.ts'
+import { useNavigate } from 'react-router-dom'
+import { createMaster, errorsOf } from './api.ts'
 import { MasterField } from './fields.tsx'
 import { useMaster, useSchema } from './schema.tsx'
 import type { ChildSpec, RowError } from './types.ts'
-import { defaultValues, formatError, isEmptyChild, payloadFrom, recordToForm } from './values.ts'
+import { defaultValues, formatError, isEmptyChild, payloadFrom } from './values.ts'
 
 export default function MasterFormPage({ masterPath }: { masterPath: string }) {
   const master = useMaster(masterPath)
   const schema = useSchema()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const copyId = params.get('copy')
   const [form] = Form.useForm()
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
@@ -21,7 +19,6 @@ export default function MasterFormPage({ masterPath }: { masterPath: string }) {
     if (!master) {
       return
     }
-    let cancelled = false
     const initial = defaultValues(master.columns, schema.today)
     const picChild = master.children.find((child) => child.form_key === 'pics')
     if (picChild) {
@@ -29,34 +26,7 @@ export default function MasterFormPage({ masterPath }: { masterPath: string }) {
       initial.pics = [defaultValues(picFields, schema.today)]
     }
     form.setFieldsValue(initial)
-    if (!copyId) {
-      return
-    }
-    getMaster(master.path, copyId)
-      .then((record) => {
-        if (cancelled) {
-          return
-        }
-        const values = recordToForm(master.columns, record)
-        values.id = undefined
-        if (master.key === 'barang') {
-          values.barcode = undefined
-        }
-        if (picChild) {
-          const picFields = picChild.columns.filter((column) => column.name !== picChild.parent_field)
-          values.pics = [defaultValues(picFields, schema.today)]
-        }
-        form.setFieldsValue(values)
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setErrors(errorsOf(error))
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [master, schema.today, copyId, form])
+  }, [master, schema.today, form])
 
   if (!master) {
     return <Alert type="error" showIcon title="Unknown master." />
@@ -96,7 +66,7 @@ export default function MasterFormPage({ masterPath }: { masterPath: string }) {
   return (
     <div className="page-card form-card">
       <div className="page-heading">
-        <Typography.Title level={3}>{copyId ? `Copy ${master.label}` : `New ${master.label}`}</Typography.Title>
+        <Typography.Title level={3}>New {master.label}</Typography.Title>
         <Button onClick={() => navigate(`/${master.path}`)}>Back</Button>
       </div>
       {errors.length > 0 && (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, App as AntApp, Button, Descriptions, Form, Input, Pagination, Select, Space, Table, Typography } from 'antd'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { listMasters } from '../masters/api.ts'
 import type { MasterRecord, RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
@@ -10,6 +10,7 @@ import SalesCsvModal from './SalesCsvModal.tsx'
 import { downloadCsv, errorsOf, salesJson, salesPost } from './api.ts'
 import { KONSINYASI_EXAMPLE } from './csvExamples.ts'
 import { titleCase } from '../titleCase.ts'
+import { rowLink } from '../components/rowLink.ts'
 
 const BASE = '/api/sales/konsinyasi-penjualan'
 const FIELDS = ['barang', 'qty', 'hrg_jual', 'diskon_persentase']
@@ -91,8 +92,9 @@ export function KonsinyasiListPage() {
         rowKey="id"
         pagination={false}
         dataSource={rows}
+        onRow={rowLink<Kp>(navigate, (row) => `/konsinyasi-penjualan/${row.id}`)}
         columns={[
-          { title: 'Id', dataIndex: 'id', render: (id: string) => <Link to={`/konsinyasi-penjualan/${id}`}>{id}</Link> },
+          { title: 'Id', dataIndex: 'id' },
           { title: 'Periode', dataIndex: 'periode', render: (value: string) => value.slice(0, 7) },
           { title: 'Lokasi', render: (_: unknown, row: Kp) => `${row.lokasi} · ${row.lokasi_nama}` },
           { title: 'Customer', dataIndex: 'customer' },

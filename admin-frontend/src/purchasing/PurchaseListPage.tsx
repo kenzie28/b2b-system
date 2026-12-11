@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Button, Input, Pagination, Segmented, Table, Tag, Typography } from 'antd'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { STATUS_COLORS, STATUS_LABELS, errorsOf, formatMoney, listPurchaseOrders } from './api.ts'
 import type { PoStatus, PurchaseOrder } from './api.ts'
 import { Errors } from './shared.tsx'
+import { rowLink } from '../components/rowLink.ts'
 
 export default function PurchaseListPage() {
   const navigate = useNavigate()
@@ -74,8 +75,9 @@ export default function PurchaseListPage() {
         pagination={false}
         dataSource={rows}
         scroll={{ x: 'max-content' }}
+        onRow={rowLink<PurchaseOrder>(navigate, (row) => `/purchase-orders/${row.id}`)}
         columns={[
-          { title: 'Id', dataIndex: 'id', render: (id: string) => <Link to={`/purchase-orders/${id}`}>{id}</Link> },
+          { title: 'Id', dataIndex: 'id', },
           { title: 'Supplier', render: (_: unknown, row: PurchaseOrder) => `${row.supplier} · ${row.supplier_nama}` },
           { title: 'Tanggal', dataIndex: 'tanggal' },
           { title: 'DPP', dataIndex: 'dpp', align: 'right' as const, render: formatMoney },

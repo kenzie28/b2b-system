@@ -7,6 +7,7 @@ import { useMaster } from './schema.tsx'
 import type { MasterRecord, RowError } from './types.ts'
 import { formatError } from './values.ts'
 import { titleCase } from '../titleCase.ts'
+import { rowLink } from '../components/rowLink.ts'
 
 function cell(value: unknown): string {
   if (value == null || value === '') {
@@ -169,28 +170,13 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
         dataSource={rows}
         pagination={false}
         scroll={{ x: 'max-content' }}
+        onRow={rowLink<MasterRecord>(navigate, (record) => `/${master.path}/${record.id}`)}
         columns={[
           ...master.list_columns.map((name) => ({
             title: titleCase(name),
             dataIndex: name,
             render: (value: unknown) => cell(value),
           })),
-          {
-            title: '',
-            render: (_value: unknown, record: MasterRecord) => (
-              <Space>
-                <Button type="link" onClick={() => navigate(`/${master.path}/${record.id}`)}>
-                  Open
-                </Button>
-                <Button
-                  type="link"
-                  onClick={() => navigate(`/${master.path}/new?copy=${encodeURIComponent(String(record.id))}`)}
-                >
-                  Copy
-                </Button>
-              </Space>
-            ),
-          },
         ]}
       />
       {total > 20 && (

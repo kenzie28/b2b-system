@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Alert, App as AntApp, Button, Checkbox, Dropdown, Input, Pagination, Segmented, Space, Table, Tag, Typography } from 'antd'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
 import SalesCsvModal from './SalesCsvModal.tsx'
 import { ORDER_EXAMPLES } from './csvExamples.ts'
 import { ORDER_TYPES, STATE_COLORS, STATE_LABELS, errorsOf, listOrders } from './api.ts'
 import type { Order, OrderType } from './api.ts'
+import { rowLink } from '../components/rowLink.ts'
 
 const ALL_TYPES = ORDER_TYPES.map((item) => item.code as string)
 
@@ -24,6 +25,7 @@ function typeSummary(types: string[]) {
 
 /** All orders, or one type's orders when `fixedType` is set (the per-type pages under Penjualan). */
 export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) {
+  const navigate = useNavigate()
   const { message } = AntApp.useApp()
   const [page, setPage] = useState(1)
   const [types, setTypes] = useState<string[]>(fixedType ? [fixedType] : ALL_TYPES)
@@ -148,8 +150,9 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
         pagination={false}
         dataSource={rows}
         scroll={{ x: 'max-content' }}
+        onRow={rowLink<Order>(navigate, (row) => `/orders/${row.id}`)}
         columns={[
-          { title: 'Order', dataIndex: 'id', render: (id: string) => <Link to={`/orders/${id}`}>{id}</Link> },
+          { title: 'Order', dataIndex: 'id' },
           { title: 'Type', dataIndex: 'type' },
           { title: 'Tanggal', dataIndex: 'tanggal' },
           {

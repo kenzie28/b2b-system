@@ -7,6 +7,7 @@ import { useMaster, useSchema } from './schema.tsx'
 import type { ChildSpec, MasterRecord, RowError } from './types.ts'
 import { defaultValues, formatError, payloadFrom, recordToForm } from './values.ts'
 import { titleCase } from '../titleCase.ts'
+import { rowClick } from '../components/rowLink.ts'
 
 function show(value: unknown): string {
   if (value == null || value === '') {
@@ -194,7 +195,7 @@ function ChildTable({
   onChanged: () => void
 }) {
   const columns = child.columns.filter((column) => column.name !== child.parent_field)
-  const [draft, setDraft] = useState<{ mode: 'create' | 'edit' | 'copy'; record?: MasterRecord } | null>(null)
+  const [draft, setDraft] = useState<{ mode: 'create' | 'edit'; record?: MasterRecord } | null>(null)
   const [form] = Form.useForm()
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
@@ -244,6 +245,7 @@ function ChildTable({
         pagination={false}
         dataSource={rows}
         scroll={{ x: 'max-content' }}
+        onRow={rowClick<MasterRecord>((row) => setDraft({ mode: 'edit', record: row }))}
         columns={[
           { title: 'Id', dataIndex: 'id', render: (value: unknown) => show(value) },
           ...columns.map((column) => ({
@@ -251,19 +253,6 @@ function ChildTable({
             dataIndex: column.name,
             render: (value: unknown) => show(value),
           })),
-          {
-            title: '',
-            render: (_value: unknown, row: MasterRecord) => (
-              <Space>
-                <Button type="link" onClick={() => setDraft({ mode: 'edit', record: row })}>
-                  Edit
-                </Button>
-                <Button type="link" onClick={() => setDraft({ mode: 'copy', record: row })}>
-                  Copy
-                </Button>
-              </Space>
-            ),
-          },
         ]}
       />
       <Modal

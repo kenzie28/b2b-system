@@ -37,7 +37,7 @@ The checks below are the same for all three. A save or a file with any error wri
 
 Each list has Create. Customer and Supplier open a form for the parent and any number of starting child rows. Barang, a stock lokasi, and Online store are a single form. Empty child blocks are dropped. Save inserts the parent and the remaining children in one transaction.
 
-The list has Copy on an existing row. Copy opens that form with the id cleared. Barang copy also clears `barcode`. Every other field on the form is filled from the source. Children are not copied.
+Clicking a row in the list opens that record. There is no Copy: a new record starts from a blank form (owner decision, 2026-12-11). In a detail page's child table (PICs, lokasi), clicking a row opens its edit form.
 
 After the row exists, its detail page edits it and adds further children, one block or several rows at a time.
 
@@ -223,7 +223,7 @@ Required header: `id`, `nama`, `supplier_default`.
 
 `supplier_default` is required on every barang. A blank cell rejects the row. The edit form can change it to another supplier and cannot clear it.
 
-`supplier_terakhir` and `supplier_history` are not on the form, the grid, or the CSV. A column by either name, or a `BarangSupplier` file, is rejected. A new barang stores `supplier_terakhir` empty and has no supplier history. Copy leaves both behind. The barang detail may show them and does not accept edits. A penerimaan or a penerimaan edit is what writes them, as described in [pembelian-flow.md](pembelian-flow.md).
+`supplier_terakhir` and `supplier_history` are not on the form, the grid, or the CSV. A column by either name, or a `BarangSupplier` file, is rejected. A new barang stores `supplier_terakhir` empty and has no supplier history. The barang detail may show them and does not accept edits. A penerimaan or a penerimaan edit is what writes them, as described in [pembelian-flow.md](pembelian-flow.md).
 
 `tanggal_pertama_datang`, `tanggal_terakhir_datang`, `hrg_beli_terakhir`, and `hrg_beli_rata_rata` may be set here as the opening values. A later penerimaan updates them as described in [pembelian-flow.md](pembelian-flow.md).
 
@@ -286,7 +286,7 @@ The field is `name`, as on the model.
 
 ## After the row exists
 
-The single form edits every registered field except the id. The id stays as registered. `gudang` stays as registered. A later edit of `tipe` is rejected when the stored `gudang` would break the rule for that tipe. `supplier_terakhir` and `supplier_history` stay off that form. Copy is how a similar new id is started.
+The single form edits every registered field except the id. The id stays as registered. `gudang` stays as registered. A later edit of `tipe` is rejected when the stored `gudang` would break the rule for that tipe. `supplier_terakhir` and `supplier_history` stay off that form.
 
 CSV and Add many insert new rows. If any id in the file is already stored, the file is rejected and no row from it is inserted.
 
