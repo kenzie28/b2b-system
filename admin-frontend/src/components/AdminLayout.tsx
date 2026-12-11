@@ -7,11 +7,23 @@ import { SchemaProvider } from '../masters/schema.tsx'
 
 type Badge = 'belum_di_rak_merah' | 'barcode_ganda'
 
-const NAV: { label: string; to: string; end?: boolean; badge?: Badge; heading?: string }[] = [
+type NavItem = { label: string; to: string; end?: boolean; badge?: Badge; heading?: string; children?: NavItem[] }
+
+const NAV: NavItem[] = [
   { label: 'Home', to: '/', end: true },
-  { label: 'Orders', to: '/orders' },
-  { label: 'Konsinyasi penjualan', to: '/konsinyasi-penjualan' },
-  { label: 'Purchase orders', to: '/purchase-orders' },
+  {
+    label: 'Penjualan',
+    to: '/penjualan',
+    children: [
+      { label: 'All Orders', to: '/orders' },
+      { label: 'Sales Order', to: '/sales-orders' },
+      { label: 'Konsinyasi Order', to: '/konsinyasi-orders' },
+      { label: 'Transfer Order', to: '/transfer-orders' },
+      { label: 'Online Order', to: '/online-orders' },
+      { label: 'Konsinyasi Penjualan', to: '/konsinyasi-penjualan' },
+    ],
+  },
+  { label: 'Pembelian', to: '/purchase-orders' },
   { label: 'Pindah barang', to: '/pindah-barang', heading: 'Gudang' },
   { label: 'Belum di rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
   { label: 'Stock per lokasi', to: '/stock-per-lokasi' },
@@ -47,6 +59,10 @@ export default function AdminLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(readSidebarOpen)
   const [badges, setBadges] = useState<Record<Badge, number>>({ belum_di_rak_merah: 0, barcode_ganda: 0 })
   const location = useLocation()
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
+
+  const isUnder = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`)
+  const groupActive = (item: NavItem) => (item.children ?? []).some((child) => isUnder(child.to))
 
   useEffect(() => {
     ringkasan()
@@ -94,14 +110,46 @@ export default function AdminLayout() {
             {NAV.map((item) => (
               <div key={item.to}>
                 {item.heading ? <div className="app-nav-heading">{item.heading}</div> : null}
-                <NavLink
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) => `app-nav-item${isActive ? ' active' : ''}`}
-                >
-                  {item.label}
-                  {item.badge && badges[item.badge] ? <span className="app-nav-badge">{badges[item.badge]}</span> : null}
-                </NavLink>
+                {item.children ? (
+                  (() => {
+                    const open = openGroups[item.to] ?? groupActive(item)
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          className="app-nav-item app-nav-group-toggle"
+                          aria-expanded={open}
+                          onClick={() => setOpenGroups((current) => ({ ...current, [item.to]: !open }))}
+                        >
+                          <span>{item.label}</span>
+                          <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+                        </button>
+                        {open ? (
+                          <div className="app-nav-children">
+                            {item.children.map((child) => (
+                              <NavLink
+                                key={child.to}
+                                to={child.to}
+                                className={({ isActive }) => `app-nav-item app-nav-child${isActive ? ' active' : ''}`}
+                              >
+                                {child.label}
+                              </NavLink>
+                            ))}
+                          </div>
+                        ) : null}
+                      </>
+                    )
+                  })()
+                ) : (
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) => `app-nav-item${isActive ? ' active' : ''}`}
+                  >
+                    {item.label}
+                    {item.badge && badges[item.badge] ? <span className="app-nav-badge">{badges[item.badge]}</span> : null}
+                  </NavLink>
+                )}
               </div>
             ))}
           </div>

@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Alert, App as AntApp, Button, Input, Pagination, Select, Space, Table, Tag, Typography } from 'antd'
-import { Link, useNavigate } from 'react-router-dom'
+import { Alert, App as AntApp, Button, Checkbox, Input, Pagination, Space, Table, Tag, Typography } from 'antd'
+import { Link } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
 import SalesCsvModal from './SalesCsvModal.tsx'
+import { ORDER_EXAMPLES } from './csvExamples.ts'
 import { ORDER_TYPES, STATE_COLORS, STATE_LABELS, errorsOf, listOrders } from './api.ts'
 import type { Order, OrderType } from './api.ts'
 
-export default function OrderListPage() {
-  const navigate = useNavigate()
+const ALL_TYPES = ORDER_TYPES.map((item) => item.code as string)
+const ALL_STATES = Object.keys(STATE_LABELS)
+
+/** All orders, or one type's orders when `fixedType` is set (the per-type pages under Penjualan). */
+export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) {
   const { message } = AntApp.useApp()
   const [page, setPage] = useState(1)
-  const [type, setType] = useState<string | undefined>()
-  const [state, setState] = useState<string | undefined>()
+  const [types, setTypes] = useState<string[]>(fixedType ? [fixedType] : ALL_TYPES)
+  const [states, setStates] = useState<string[]>(ALL_STATES)
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [rows, setRows] = useState<Order[]>([])
@@ -24,8 +28,20 @@ export default function OrderListPage() {
 
   useEffect(() => {
     let cancelled = false
+    if (types.length === 0 || states.length === 0) {
+      setRows([])
+      setTotal(0)
+      setErrors([])
+      return
+    }
     setLoading(true)
-    listOrders({ page, type, state, q: query })
+    listOrders({
+      page,
+      // Everything checked means no filter.
+      type: !fixedType && types.length === ALL_TYPES.length ? undefined : types.join(','),
+      state: states.length === ALL_STATES.length ? undefined : states.join(','),
+      q: query,
+    })
       .then((data) => {
         if (!cancelled) {
           setRows(data.results)
@@ -38,50 +54,47 @@ export default function OrderListPage() {
     return () => {
       cancelled = true
     }
-  }, [page, type, state, query, tick])
+  }, [page, types, states, query, tick])
 
   return (
     <div className="page-card">
       <div className="page-heading">
-        <Typography.Title level={3}>Orders</Typography.Title>
+        <Typography.Title level={3}>{fixedType ? ORDER_TYPES.find((item) => item.code === fixedType)?.label : 'Orders'}</Typography.Title>
         <div className="toolbar">
-          {ORDER_TYPES.map((item) => (
-            <Button key={item.code} type={item.code === 'SO' ? 'primary' : 'default'} onClick={() => navigate(`/orders/new/${item.code}`)}>
+          {ORDER_TYPES.filter((item) => !fixedType || item.code === fixedType).map((item) => (
+            <Button key={item.code} onClick={() => setCsvType(item.code)}>
               New {item.code}
             </Button>
           ))}
-          <Select
-            placeholder="Import CSV"
-            style={{ width: 150 }}
-            value={null}
-            options={ORDER_TYPES.map((item) => ({ value: item.code, label: `Import ${item.code} CSV` }))}
-            onChange={(value: OrderType) => setCsvType(value)}
+        </div>
+      </div>
+      <div className="order-filters" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+        {!fixedType && (
+          <div>
+            <Typography.Text strong style={{ marginRight: 12 }}>Type</Typography.Text>
+            <Checkbox.Group
+              value={types}
+              options={ORDER_TYPES.map((item) => ({ value: item.code, label: `${item.code} · ${item.label}` }))}
+              onChange={(value) => {
+                setTypes(value as string[])
+                setPage(1)
+              }}
+            />
+          </div>
+        )}
+        <div>
+          <Typography.Text strong style={{ marginRight: 12 }}>State</Typography.Text>
+          <Checkbox.Group
+            value={states}
+            options={Object.entries(STATE_LABELS).map(([value, label]) => ({ value, label }))}
+            onChange={(value) => {
+              setStates(value as string[])
+              setPage(1)
+            }}
           />
         </div>
       </div>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Select
-          allowClear
-          placeholder="Type"
-          style={{ width: 180 }}
-          value={type}
-          options={ORDER_TYPES.map((item) => ({ value: item.code, label: `${item.code} · ${item.label}` }))}
-          onChange={(value) => {
-            setType(value)
-            setPage(1)
-          }}
-        />
-        <Select
-          allowClear
-          placeholder="State"
-          style={{ width: 170 }}
-          value={state}
-          options={Object.entries(STATE_LABELS).map(([value, label]) => ({ value, label }))}
-          onChange={(value) => {
-            setState(value)
-            setPage(1)
-          }}
-        />
         <Input.Search
           placeholder="Order id, customer, store"
           value={draft}
@@ -139,10 +152,11 @@ export default function OrderListPage() {
       {csvType && (
         <SalesCsvModal
           open
-          title={`${csvType} order`}
+          title={`New ${csvType} · ${ORDER_TYPES.find((item) => item.code === csvType)?.label}`}
           base="/api/sales/orders"
           query={`?type=${csvType}`}
           templateName={`order-${csvType}.csv`}
+          example={ORDER_EXAMPLES[csvType]}
           onClose={() => setCsvType(null)}
           onDone={(created) => {
             message.success(`${created.length} order${created.length === 1 ? '' : 's'} saved.`)

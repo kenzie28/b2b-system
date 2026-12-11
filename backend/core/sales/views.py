@@ -57,23 +57,14 @@ def _order_summary(kind, order, stock_cache):
     return data
 
 
-@master_api(['GET', 'POST'])
+@master_api(['GET'])
 def order_collection(request):
-    if request.method == 'POST':
-        data = _data(request)
-        kind = orders.KINDS.get(str(data.get('type') or '').upper())
-        if kind is None:
-            return Response({'detail': 'Tipe order harus SO, KO, TO, atau OO.'}, status=400)
-        try:
-            order = orders.create_order(kind, data.get('header'), data.get('lines'), request.user)
-        except PostError as exc:
-            return _error(exc)
-        return Response(_order_summary(kind, order, {}), status=status.HTTP_201_CREATED)
-
+    # New orders come only from the CSV import.
     qs = ReferenceDocument.objects.filter(document_type__in=('SO', 'KO', 'TO', 'OO'))
-    code = (request.query_params.get('type') or '').upper()
-    if code in orders.KINDS:
-        qs = qs.filter(document_type=code)
+    # type and state take one value or a comma-separated list.
+    codes = {c.strip() for c in (request.query_params.get('type') or '').upper().split(',')} & set(orders.KINDS)
+    if codes:
+        qs = qs.filter(document_type__in=codes)
     query = (request.query_params.get('q') or '').strip()
     if query:
         qs = qs.filter(
@@ -83,15 +74,15 @@ def order_collection(request):
             | Q(transfer_order__customer_lokasi__customer__nama__icontains=query)
             | Q(online_order__online_store__name__icontains=query)
         )
-    wanted_state = (request.query_params.get('state') or '').upper()
+    wanted_states = {c.strip() for c in (request.query_params.get('state') or '').upper().split(',')} & set(STATES)
     stock_cache = {}
-    if wanted_state in STATES:
+    if wanted_states:
         # State is derived, so filter in Python.
         items = []
         for doc_id in qs.order_by('-dibuat').values_list('pk', flat=True):
             kind, order = orders.load_order(doc_id)
             summary = _order_summary(kind, order, stock_cache)
-            if summary['state'] == wanted_state:
+            if summary['state'] in wanted_states:
                 items.append(summary)
         paginator = MasterPagination()
         page = paginator.paginate_queryset(items, request)

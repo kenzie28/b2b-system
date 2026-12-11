@@ -6,27 +6,22 @@ import type { MasterRecord, RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
 import LineGrid, { emptyRows } from './LineGrid.tsx'
 import type { GridRow } from './LineGrid.tsx'
-import { LINE_FIELDS, ORDER_TYPES, createOrder, errorsOf, getOrder, updateOrder } from './api.ts'
+import { LINE_FIELDS, errorsOf, getOrder, updateOrder } from './api.ts'
 import type { OrderType } from './api.ts'
 
 const ALAMAT = ['ALAMAT_KIRIM', 'ALAMAT_TOKO', 'ALAMAT_PT']
 
-function today() {
-  const now = new Date()
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
+/** Edit an order. New orders are created only from CSV on the Orders page. */
 export default function OrderFormPage() {
   const params = useParams()
-  const editId = params.id
+  const editId = params.id ?? ''
   const navigate = useNavigate()
   const { message } = AntApp.useApp()
-  const [type, setType] = useState<OrderType>((params.type as OrderType) || 'SO')
+  const [type, setType] = useState<OrderType>('SO')
   const fields = LINE_FIELDS[type]
   const customerKind = type !== 'OO'
 
-  const [tanggal, setTanggal] = useState(today())
+  const [tanggal, setTanggal] = useState('')
   const [customer, setCustomer] = useState<string | undefined>()
   const [customerOptions, setCustomerOptions] = useState<MasterRecord[]>([])
   const [lokasiOptions, setLokasiOptions] = useState<MasterRecord[]>([])
@@ -96,8 +91,8 @@ export default function OrderFormPage() {
       ? { tanggal, customer_lokasi: lokasi ?? '', jenis_alamat: jenisAlamat, min_qty_ditunggu: wait ? '1' : '0' }
       : { tanggal, online_store: store ?? '' }
     try {
-      const order = editId ? await updateOrder(editId, header, rows) : await createOrder(type, header, rows)
-      message.success(editId ? 'Order saved.' : `Order ${order.id} created.`)
+      const order = await updateOrder(editId, header, rows)
+      message.success('Order saved.')
       navigate(`/orders/${order.id}`)
     } catch (error: unknown) {
       setErrors(errorsOf(error))
@@ -106,14 +101,11 @@ export default function OrderFormPage() {
     }
   }
 
-  const label = ORDER_TYPES.find((item) => item.code === type)?.label
   const headerErrors = errors.filter((error) => error.index == null)
 
   return (
     <div className="page-card">
-      <Typography.Title level={3}>
-        {editId ? `Edit ${editId}` : `New ${label}`}
-      </Typography.Title>
+      <Typography.Title level={3}>Edit {editId}</Typography.Title>
       {headerErrors.length > 0 && (
         <Alert
           type="error"
@@ -190,7 +182,7 @@ export default function OrderFormPage() {
         <Button type="primary" loading={busy} onClick={() => void save()}>
           Save
         </Button>
-        <Button onClick={() => navigate(editId ? `/orders/${editId}` : '/orders')}>Cancel</Button>
+        <Button onClick={() => navigate(`/orders/${editId}`)}>Cancel</Button>
       </Space>
     </div>
   )

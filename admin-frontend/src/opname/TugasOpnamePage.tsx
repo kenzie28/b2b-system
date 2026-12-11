@@ -7,6 +7,7 @@ import SalesCsvModal from '../sales/SalesCsvModal.tsx'
 import { downloadCsv, errorsOf, getTugas, listKaryawan, salinTugas, saveTugas } from './api.ts'
 import type { TugasMonth, TugasRow } from './api.ts'
 import { reportLocked } from './OpnameGate.tsx'
+import { TUGAS_OPNAME_EXAMPLE } from '../sales/csvExamples.ts'
 
 /** Tugas Opname: for one month, who counts each rak and the gudang floor. */
 export default function TugasOpnamePage() {
@@ -184,6 +185,7 @@ export default function TugasOpnamePage() {
         base="/api/opname/tugas"
         query={`?periode=${periode}`}
         templateName="tugas-opname.csv"
+        example={TUGAS_OPNAME_EXAMPLE}
         onClose={() => setCsvOpen(false)}
         onDone={(created) => {
           setCsvOpen(false)

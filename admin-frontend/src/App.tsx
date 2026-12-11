@@ -57,7 +57,10 @@ export default function App() {
       >
         <Route path="/" element={<HomePage />} />
         <Route path="/orders" element={<OrderListPage />} />
-        <Route path="/orders/new/:type" element={<OrderFormPage />} />
+        <Route path="/sales-orders" element={<OrderListPage key="SO" fixedType="SO" />} />
+        <Route path="/konsinyasi-orders" element={<OrderListPage key="KO" fixedType="KO" />} />
+        <Route path="/transfer-orders" element={<OrderListPage key="TO" fixedType="TO" />} />
+        <Route path="/online-orders" element={<OrderListPage key="OO" fixedType="OO" />} />
         <Route path="/orders/:id/edit" element={<OrderFormPage />} />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
         <Route path="/work-orders/:id" element={<WorkOrderPage />} />

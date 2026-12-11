@@ -406,3 +406,28 @@ body {
   line-height: 18px;
   text-align: center;
 }
+
+.app-nav-group-toggle {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-nav-children {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid rgba(148, 163, 184, 0.3);
+  margin-left: 0.75rem;
+}
+
+.app-nav-child {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.95em;
+}

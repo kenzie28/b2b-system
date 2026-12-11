@@ -8,6 +8,7 @@ import LineGrid, { emptyRows } from './LineGrid.tsx'
 import type { GridRow } from './LineGrid.tsx'
 import SalesCsvModal from './SalesCsvModal.tsx'
 import { downloadCsv, errorsOf, salesJson, salesPost } from './api.ts'
+import { KONSINYASI_EXAMPLE } from './csvExamples.ts'
 
 const BASE = '/api/sales/konsinyasi-penjualan'
 const FIELDS = ['barang', 'qty', 'hrg_jual', 'diskon_persentase']
@@ -103,6 +104,7 @@ export function KonsinyasiListPage() {
         title="Konsinyasi penjualan"
         base={BASE}
         templateName="konsinyasi-penjualan.csv"
+        example={KONSINYASI_EXAMPLE}
         onClose={() => setCsvOpen(false)}
         onDone={(created) => {
           message.success(`${created.length} document${created.length === 1 ? '' : 's'} posted.`)

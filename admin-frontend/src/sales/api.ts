@@ -167,9 +167,6 @@ export function listOrders(params: { page?: number; type?: string; state?: strin
 
 export const getOrder = (id: string) => json<Order>(`/api/sales/orders/${enc(id)}/`)
 
-export const createOrder = (type: OrderType, header: unknown, lines: unknown[]) =>
-  post<Order>('/api/sales/orders/', { type, header, lines })
-
 export const updateOrder = (id: string, header: unknown, lines: unknown[]) =>
   json<Order>(`/api/sales/orders/${enc(id)}/`, { method: 'PUT', body: JSON.stringify({ header, lines }) })
 

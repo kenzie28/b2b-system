@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -444,16 +445,24 @@ class SalesApiTests(SalesFixture):
         session.save()
 
     def test_create_order_and_check(self):
-        response = self.client.post(reverse('sales-orders'), {
-            'type': 'SO',
-            'header': {
-                'tanggal': '2026-12-08', 'customer_lokasi': str(self.lokasi_customer.pk),
-                'jenis_alamat': 'ALAMAT_KIRIM',
-            },
-            'lines': [{'barang': '0001234', 'qty': '10', 'min_qty': '4'}, {}],
-        }, format='json')
+        # Orders are created only from CSV.
+        response = self.client.post(reverse('sales-orders'), {'type': 'SO'}, format='json')
+        self.assertEqual(response.status_code, 405)
+        text = (
+            'grup,tanggal,customer_lokasi,jenis_alamat,min_qty_ditunggu,barang,qty,min_qty,msrp,diskon\n'
+            f'1,2026-12-08,{self.lokasi_customer.pk},ALAMAT_KIRIM,0,0001234,10,4,,\n'
+        )
+        response = self.client.post(
+            reverse('sales-orders-import') + '?type=SO',
+            {'file': SimpleUploadedFile('so.csv', text.encode('utf-8'), content_type='text/csv')},
+            format='multipart',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.json()['can_confirm'], response.content)
+        response = self.client.post(reverse('sales-orders-import-confirm') + '?type=SO', {}, format='json')
         self.assertEqual(response.status_code, 201, response.content)
-        order_id = response.json()['id']
+        order_id = response.json()['created'][0]
+        response = self.client.get(reverse('sales-order-detail', args=[order_id]))
         self.assertEqual(response.json()['state'], 'ENTERED')
         self.assertEqual(response.json()['lines'][0]['computer_stock'], 6)
 
