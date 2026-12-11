@@ -55,3 +55,28 @@ class SeedTestDataTests(TestCase):
         self.assertTrue(LokasiStock.objects.filter(pk__in=('HIL01', 'OUT01', 'PCK01')).count() == 3)
         call_command('seed_test_data', reset=True, stock=True)
         self.assertEqual(Stock.objects.count(), 3)
+
+
+class SeedTestScriptTests(TestCase):
+    """./seed-test.py drives every flow through the services; keep it working as they change."""
+
+    def test_seed_test_script_runs(self):
+        import importlib.util
+        from io import StringIO
+        from pathlib import Path
+
+        from core.models import AksesB2B, DeliveryEdit, KonsinyasiPenjualan, TugasOpname
+
+        path = Path(__file__).resolve().parents[2] / 'seed-test.py'
+        spec = importlib.util.spec_from_file_location('seed_test', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        call_command('seed_test_data', stdout=StringIO())
+        seeder = module.Seeder()
+        seeder.report = lambda: None
+        seeder.run()
+
+        self.assertEqual(DeliveryEdit.objects.count(), 3)
+        self.assertEqual(KonsinyasiPenjualan.objects.count(), 1)
+        self.assertEqual(TugasOpname.objects.count(), 2)
+        self.assertEqual(AksesB2B.objects.count(), 3)

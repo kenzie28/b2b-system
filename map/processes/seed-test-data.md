@@ -1,9 +1,9 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 865c149 + seed-test.py
 universe: live
-description: manage.py seed_test_data [--reset]: sample masters through the registration services, then sample stock rows
+description: manage.py seed_test_data [--reset] for sample masters; ./seed-test.py for documents in every flow and state
 consumes: [../objects/platform/master-registry.md]
 produces: [../objects/masters/supplier.md, ../objects/masters/customer.md, ../objects/masters/barang.md, ../objects/masters/lokasi-stock.md, ../objects/masters/online-store.md, ../objects/stock/stock.md]
 ---
@@ -16,21 +16,24 @@ Loads fixed sample data into the local database for development and tests.
 
 The input is constants in the command. Masters go through `create_record` / `save_rows`, so they pass the same validation as the UI; existing ids are skipped. Sample stock rows are written straight to `Stock` (no StockLog, no document). `--reset` deletes those ids first.
 
+`./seed-test.py --fresh` (repo root) deletes the local SQLite file, migrates, runs `seed_test_data`, then drives every flow through the real services: POs (received, with a Penerimaan Edit, open, cancelled), Pindah barang and Cetak Barcode, one SO per state (and closed variants: exact, agreement DE, two DEs after close, short checkout, cancelled), KO into KNS01 plus a Konsinyasi Penjualan, TO and OO, Tugas Opname with password `opname123`, and System Controls rows. Stock comes only from PB logs, so it adds up. It refuses a database that already has documents, and never touches MySQL.
+
 ## Why this shape
 
 Seeding masters through the services keeps sample data valid when rules change: a broken rule fails the seed. Note the seed registers a second gudang `GDG02`, which goes against the one-gudang decision (see [lokasi-stock](../objects/masters/lokasi-stock.md)).
 
 ## Steps
 
-1. `./dev.sh` or `./test.sh --seed` → `python3 manage.py seed_test_data`. `dev.sh:98`
+1. `./dev.sh` or `./test.sh --seed` → `python3 manage.py seed_test_data`. `dev.sh:101`
 2. `handle` → suppliers, customers, toko, simple masters. `backend/core/management/commands/seed_test_data.py:167`
 3. `insert` / `insert_rows` → registration services. `backend/core/management/commands/seed_test_data.py:262`
 4. `ensure_stock` → `Stock.objects.get_or_create`. `backend/core/management/commands/seed_test_data.py:247`
 5. `--reset` deletes in dependency order. `backend/core/management/commands/seed_test_data.py:282`
+6. `./seed-test.py` → `Seeder.run`. Kept working by `SeedTestScriptTests`. `backend/core/test_seed.py`
 
 ## If you change this
 
-- **Hits:** `test.sh` reset id list (comment at top); `test_seed.py`; the special lokasi ids the code relies on (HIL01, RSK01, DLV01, OUT01, PCK01)
+- **Hits:** `seed-test.py` (any change to a service signature or rule it drives; `test_seed.py` fails first); `test.sh` reset id list (comment at top); `test_seed.py`; the special lokasi ids the code relies on (HIL01, RSK01, DLV01, OUT01, PCK01)
 - **Does not hit:** the Docker MySQL database; seeding writes local SQLite only
 
 ## Surfaces

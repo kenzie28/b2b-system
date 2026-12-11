@@ -27,6 +27,7 @@ A B2B inventory system for purchasing, sales and stock. It has a Django API (`ba
 ## Commands (run from the repo root)
 
 - `./dev.sh` runs migrate, seed and starts the API on :8040 and the UI on :5140. If HRD is down it starts a sign-in stand-in.
+- `./seed-test.py --fresh` rebuilds the local SQLite database with test data for every flow and state; then run `./dev.sh`.
 - `./test.sh --check` runs the Django tests and the admin typecheck.
 - `./md-to-pdf.sh` rebuilds the root PDFs after a `docs/` edit.
 - `python -I map/_tools/links.py` checks that every map link resolves.

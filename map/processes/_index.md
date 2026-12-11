@@ -8,7 +8,7 @@
 - [Order CSV intake](order-csv-intake.md) - New SO/KO/TO/OO only from CSV: upload -> stored -> preview grouped by grup -> confirm inserts every order or none (verified)
 - [Pembelian: PO, receive, correct](pembelian.md) - PO create/edit/cancel while OPEN -> one PB raises gudang stock and prices -> PEs correct it later (verified)
 - [Pindah barang](pindah-barang.md) - Move stock between warehouse roles (gudang, rak, packing, rusak): one BP + one StockLog per line, all or nothing; Belum di rak and Stock per lokasi read the result (verified)
-- [Seed test data](seed-test-data.md) - manage.py seed_test_data [--reset]: sample masters through the registration services, then sample stock rows (verified)
+- [Seed test data](seed-test-data.md) - manage.py seed_test_data [--reset] for sample masters; ./seed-test.py for documents in every flow and state (verified)
 - [Sign-in](sign-in.md) - Karyawan id + password -> HRD -> allowlist -> mirror user + session -> forced password change (verified)
 - [Stock check to work order](stock-check.md) - Preview each line (SHIP / WAIT / REMOVE) -> post under lock -> WO with SR claims, or HOLD; may create POs for short lines (verified)
 - [System Controls](system-controls.md) - System admin only: set the Opname password and the list of karyawan allowed to sign in (verified)
