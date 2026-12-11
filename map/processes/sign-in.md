@@ -39,6 +39,7 @@ A password check here would split the source of truth with HRD. Without the 403 
 | Surface | Role |
 |---|---|
 | LoginPage, ChangePasswordPage | start it |
+| Sidebar → Account → Settings: Change Password, Log Out | change password later; end the session |
 | HRD | verifies |
 
 ## See

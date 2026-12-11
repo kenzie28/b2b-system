@@ -7,7 +7,17 @@ import { SchemaProvider } from '../masters/schema.tsx'
 
 type Badge = 'belum_di_rak_merah' | 'barcode_ganda'
 
-type NavItem = { label: string; to: string; end?: boolean; badge?: Badge; heading?: string; children?: NavItem[]; systemAdmin?: boolean }
+type NavItem = {
+  label: string
+  to: string
+  end?: boolean
+  badge?: Badge
+  heading?: string
+  children?: NavItem[]
+  systemAdmin?: boolean
+  /** A menu entry that runs an action instead of opening a page. */
+  action?: 'logout'
+}
 
 const NAV: NavItem[] = [
   { label: 'Home', to: '/', end: true },
@@ -35,6 +45,15 @@ const NAV: NavItem[] = [
   { label: 'Barang', to: '/barang' },
   { label: 'Stock Lokasi', to: '/lokasi-stock' },
   { label: 'Online Store', to: '/online-stores' },
+  {
+    label: 'Settings',
+    to: '/settings',
+    heading: 'Account',
+    children: [
+      { label: 'Change Password', to: '/change-password' },
+      { label: 'Log Out', to: '#logout', action: 'logout' },
+    ],
+  },
   { label: 'System Controls', to: '/system-controls', heading: 'System', systemAdmin: true },
 ]
 
@@ -127,7 +146,18 @@ export default function AdminLayout() {
                         </button>
                         {open ? (
                           <div className="app-nav-children">
-                            {item.children.map((child) => (
+                            {item.children.map((child) =>
+                              child.action === 'logout' ? (
+                                <button
+                                  key={child.to}
+                                  type="button"
+                                  className="app-nav-item app-nav-child app-nav-action"
+                                  disabled={loggingOut}
+                                  onClick={() => void onLogout()}
+                                >
+                                  {loggingOut ? 'Logging Out…' : child.label}
+                                </button>
+                              ) : (
                               <NavLink
                                 key={child.to}
                                 to={child.to}
@@ -135,7 +165,8 @@ export default function AdminLayout() {
                               >
                                 {child.label}
                               </NavLink>
-                            ))}
+                              ),
+                            )}
                           </div>
                         ) : null}
                       </>
@@ -184,12 +215,6 @@ export default function AdminLayout() {
                 {user.nama || user.karyawan_id} ({user.karyawan_id})
               </span>
             ) : null}
-            <button type="button" className="topbar-action" onClick={() => navigate('/change-password')}>
-              Change Password
-            </button>
-            <button type="button" className="topbar-action" disabled={loggingOut} onClick={onLogout}>
-              Log Out
-            </button>
           </div>
         </header>
         <section className="app-content">

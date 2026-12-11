@@ -126,8 +126,7 @@ body {
 }
 
 .app-nav-item:focus-visible,
-.sidebar-toggle:focus-visible,
-.topbar-action:focus-visible {
+.sidebar-toggle:focus-visible {
   outline: 4px solid #facc15;
   outline-offset: 3px;
   box-shadow:
@@ -162,27 +161,6 @@ body {
 
 .topbar-user {
   font-weight: 600;
-}
-
-.topbar-action {
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #1f2937;
-  padding: 0.45rem 0.75rem;
-  min-height: 2.5rem;
-  font: inherit;
-  font-size: 0.88rem;
-  cursor: pointer;
-}
-
-.topbar-action:hover {
-  background: #f8fafc;
-}
-
-.topbar-action:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .app-content {
@@ -416,6 +394,19 @@ body {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.app-nav-action {
+  width: 100%;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-nav-action:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .app-nav-children {
