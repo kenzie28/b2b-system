@@ -7,12 +7,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
+from core import karyawan
 from core.models import LokasiStock, OpnameAkses, TugasOpname
 from core.registration.parsing import (
     NOT_SAVED,
@@ -133,18 +133,13 @@ def eligible(lokasi):
 
 
 def karyawan_names(ids):
-    user_model = get_user_model()
-    return dict(user_model.objects.filter(username__in=list(ids)).values_list('username', 'first_name'))
+    """Names from HRD (local sign-ins if HRD cannot answer)."""
+    return karyawan.names(ids)
 
 
 def karyawan_options():
-    """People known locally (everyone who has signed in). HRD has no list endpoint yet."""
-    user_model = get_user_model()
-    return [
-        {'karyawan_id': username, 'nama': nama}
-        for username, nama in user_model.objects.order_by('username').values_list('username', 'first_name')
-        if KARYAWAN_RE.fullmatch(username or '')
-    ]
+    """Every active karyawan from HRD (local sign-ins if HRD cannot answer)."""
+    return karyawan.options()
 
 
 def tugas_list(periode):

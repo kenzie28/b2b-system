@@ -134,6 +134,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.rstrip('/').endswith('portal/me'):
             self._send(200, state['karyawan'])
             return
+        if '/system/karyawan' in self.path:
+            # A few names for System Controls and Tugas Opname (stands in for HRD /api/system/karyawan/).
+            people = {
+                '0000003': 'Local Tester', '0000011': 'Picker Gudang', '0000012': 'Admin Gudang',
+                '0000013': 'Admin Penjualan', '0000014': 'Mantan Karyawan',
+            }
+            query = self.path.split('?ids=', 1)
+            ids = query[1].split(',') if len(query) == 2 else [pk for pk in people if pk != '0000014']
+            self._send(200, {'karyawan': [
+                {'karyawan_id': pk, 'nama': people[pk], 'aktif': pk != '0000014'} for pk in ids if pk in people
+            ]})
+            return
         self._send(404, {'detail': 'not found'})
 
     def do_POST(self):
@@ -189,10 +201,17 @@ PY
     fi
     export HRD_API_URL="http://127.0.0.1:${HRD_PORT}/api"
     export HRD_API_KEY=""
+    export HRD_SYSTEM_KEY="local-dev-system-key"
 else
     echo "==> Using HRD at http://127.0.0.1:8028/api"
     export HRD_API_URL="http://127.0.0.1:8028/api"
     export HRD_API_KEY="$(env_file_value HRD_API_KEY)"
+    # Employee names: docker/.env, else the sibling hrd-system Docker key, else hrd dev/dev.sh's default.
+    system_key="$(env_file_value HRD_SYSTEM_KEY)"
+    if [ -z "${system_key}" ] && [ -f ../hrd-system/docker/.env ]; then
+        system_key="$(grep -E '^SYSTEM_API_KEY=' ../hrd-system/docker/.env | head -n 1 | cut -d= -f2- | tr -d '"' || true)"
+    fi
+    export HRD_SYSTEM_KEY="${system_key:-local-dev-system-key}"
 fi
 
 if [ ! -d admin-frontend/node_modules ]; then

@@ -26,7 +26,7 @@ class HrdAuthError(Exception):
         self.body = body
 
 
-def call(method, path, *, token=None, payload=None):
+def call(method, path, *, token=None, payload=None, system=False):
     """Send one request to HRD and return ``(status, body)``.
 
     Raises HrdUnavailable only when HRD cannot be reached at all.
@@ -42,6 +42,8 @@ def call(method, path, *, token=None, payload=None):
         headers['Content-Type'] = 'application/json'
     if token:
         headers['Authorization'] = f'Token {token}'
+    if system:
+        headers['X-System-Key'] = settings.HRD_SYSTEM_KEY
 
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
@@ -92,3 +94,23 @@ def change_password(token, new_password):
         token=token,
         payload={'new_password': new_password},
     )
+
+
+def karyawan(ids=None):
+    """Names from HRD: {karyawan_id: {'nama', 'aktif'}}. ``ids=None`` means every active karyawan.
+
+    Raises HrdUnavailable when HRD cannot answer (down, no HRD_SYSTEM_KEY, key rejected).
+    """
+    if not settings.HRD_SYSTEM_KEY:
+        raise HrdUnavailable('HRD_SYSTEM_KEY is not configured.')
+    path = 'system/karyawan/'
+    if ids is not None:
+        path += '?ids=' + ','.join(sorted(ids))
+    status, body = call('GET', path, system=True)
+    if status != 200:
+        raise HrdUnavailable(f'HRD system/karyawan returned HTTP {status}: {body.get("detail", "")}')
+    return {
+        str(row.get('karyawan_id')): {'nama': row.get('nama') or '', 'aktif': bool(row.get('aktif'))}
+        for row in body.get('karyawan') or []
+        if isinstance(row, dict)
+    }

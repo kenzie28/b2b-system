@@ -23,9 +23,9 @@ Keeping past months fixed makes the table the record of who was responsible. The
 ## Steps
 
 1. Gate: `akses`, `unlock`, `lock`; `opname_api` on every view. `backend/core/opname/views.py:60`, `backend/core/opname/views.py:65`, `backend/core/opname/views.py:74`, `backend/core/opname/views.py:32`
-2. List and save: `tugas` → `tugas_list`, `save_tugas`. `backend/core/opname/views.py:80`, `backend/core/opname/service.py:150`, `backend/core/opname/service.py:240`
-3. Copy: `tugas_salin` → `copy_previous`. `backend/core/opname/views.py:91`, `backend/core/opname/service.py:250`
-4. CSV: `tugas_import` → `inspect_csv`; `tugas_import_confirm` → `confirm_csv`. `backend/core/opname/views.py:119`, `backend/core/opname/views.py:145`, `backend/core/opname/service.py:292`, `backend/core/opname/service.py:313`
+2. List and save: `tugas` → `tugas_list`, `save_tugas`. `backend/core/opname/views.py:80`, `backend/core/opname/service.py:145`, `backend/core/opname/service.py:235`
+3. Copy: `tugas_salin` → `copy_previous`. `backend/core/opname/views.py:91`, `backend/core/opname/service.py:245`
+4. CSV: `tugas_import` → `inspect_csv`; `tugas_import_confirm` → `confirm_csv`. `backend/core/opname/views.py:119`, `backend/core/opname/views.py:145`, `backend/core/opname/service.py:287`, `backend/core/opname/service.py:308`
 
 ## If you change this
 

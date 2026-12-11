@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-11 dc30430 + HRD names
 entity: backend/core/views.py:88
 description: Sign-in through HRD: session keys, local mirror User, allowlist, HasChangedPassword on every API
 ---
@@ -16,10 +16,13 @@ Who is signed in. HRD (the separate `hrd-system` service) owns credentials; this
 
 Passwords never live here: the mirror user gets an unusable password. The local row exists because sessions and every `user` FK (ReferenceDocument, StockLog, BarcodeHistori, TugasOpname, PendingMasterFile) need one, and `ReferenceDocument` puts `user.pk` in the document id. The only gate is "signed in through HRD + allowed + no longer on the default password"; allowed means the system admin, the env list, or an [akses-b2b](akses-b2b.md) row. There are no roles beyond the one system admin. The Opname module adds its own password ([opname-akses](../gudang/opname-akses.md)).
 
+**Employee names** come from HRD's server-to-server endpoint `/api/system/karyawan/` (`?ids=` or every active karyawan), sent with `HRD_SYSTEM_KEY` in `X-System-Key`. That key is HRD's `SYSTEM_API_KEY` and is separate from `HRD_API_KEY`, because HRD's nginx adds `API_KEY` to every browser request. `core/karyawan.py` caches names for 10 minutes and falls back to the local mirror. Used by System Controls and Tugas Opname.
+
 ## Shape
 
-- HRD client `login`, `me`, `change_password` with `HRD_API_KEY`. `backend/core/hrd.py:76`
-- Allowlist `B2B_LOGIN_ALLOWLIST`. `backend/core/views.py:32`, `backend/b2b_system/settings.py:190`
+- HRD client `login`, `me`, `change_password` with `HRD_API_KEY`. `backend/core/hrd.py:78`
+- Employee names: `hrd.karyawan`, `karyawan.lookup` / `options`. `backend/core/hrd.py`, `backend/core/karyawan.py`
+- Allowlist `B2B_LOGIN_ALLOWLIST`. `backend/core/views.py:32`, `backend/b2b_system/settings.py:193`
 - `_mirror_user`. `backend/core/views.py:61`
 - Session keys. `backend/core/permissions.py:3`
 - `HasChangedPassword`. `backend/core/permissions.py:8`

@@ -23,7 +23,7 @@ A password check here would split the source of truth with HRD. Without the 403 
 ## Steps
 
 1. The UI fetches `/api/auth/csrf/`, then POSTs `/api/auth/login/`. `admin-frontend/src/auth/api.ts`
-2. `login_view` → `hrd.login`. `backend/core/views.py:88`, `backend/core/hrd.py:76`
+2. `login_view` → `hrd.login`. `backend/core/views.py:88`, `backend/core/hrd.py:78`
 3. Allowlist, `_mirror_user`, `login()`, `_store_session`. `backend/core/views.py:116`
 4. `/api/auth/me/` re-reads HRD on load; an HRD 401 ends the session. `backend/core/views.py:137`
 5. `change_password_view` → HRD, session stored again with `must_change_password=False`. `backend/core/views.py:162`

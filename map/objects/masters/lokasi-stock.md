@@ -18,7 +18,7 @@ Every quantity is a [stock](../stock/stock.md) row keyed by (barang, lokasi), so
 
 | Id | Role | Named in |
 |---|---|---|
-| `settings.GUDANG_ID` (default `GDG01`) | the warehouse floor; every receipt lands here | `backend/b2b_system/settings.py:196` |
+| `settings.GUDANG_ID` (default `GDG01`) | the warehouse floor; every receipt lands here | `backend/b2b_system/settings.py:199` |
 | `HIL01` | lost (GUDANG tipe, never sold from) | `backend/core/sales/stock.py:27` |
 | `RSK01` | damaged, waiting for a decision (GUDANG tipe) | `backend/core/sales/stock.py:31` |
 | `DLV01` | on the truck (load) | `backend/core/sales/stock.py:28` |

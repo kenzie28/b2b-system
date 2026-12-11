@@ -184,6 +184,9 @@ API_KEY = os.environ.get('API_KEY', '')
 HRD_API_URL = os.environ.get('HRD_API_URL', 'http://127.0.0.1:8028/api')
 HRD_API_KEY = os.environ.get('HRD_API_KEY', '')
 HRD_API_TIMEOUT = float(os.environ.get('HRD_API_TIMEOUT', '10'))
+# Server-to-server key for HRD's /api/system/ (employee names). HRD's SYSTEM_API_KEY.
+# Blank: names come only from people who have signed in here.
+HRD_SYSTEM_KEY = os.environ.get('HRD_SYSTEM_KEY', '')
 
 # karyawan_id values allowed into the B2B System from the environment. System Controls
 # adds more (AksesB2B rows). The system admin is always allowed.

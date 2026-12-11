@@ -2,7 +2,6 @@
 
 import re
 
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import BasePermission, IsAuthenticated
@@ -10,6 +9,7 @@ from rest_framework.response import Response
 
 from django.conf import settings
 
+from core import karyawan
 from core.authentication import SessionAuthentication
 from core.models import AksesB2B, OpnameAkses
 from core.opname.service import set_password
@@ -41,17 +41,21 @@ def _data(request):
     return request.data if isinstance(request.data, dict) else {}
 
 
+def _person(pk, info):
+    row = info.get(pk) or {}
+    return {'karyawan_id': pk, 'nama': row.get('nama', ''), 'aktif': row.get('aktif'), 'di_hrd': row.get('di_hrd')}
+
+
 def _akses_payload():
     rows = list(AksesB2B.objects.select_related('ditambah_oleh'))
     ids = {row.karyawan_id for row in rows} | set(settings.B2B_LOGIN_ALLOWLIST) | {settings.SYSTEM_ADMIN_ID}
-    names = dict(get_user_model().objects.filter(username__in=ids).values_list('username', 'first_name'))
+    info = karyawan.lookup(ids)
     return {
-        'system_admin': {'karyawan_id': settings.SYSTEM_ADMIN_ID, 'nama': names.get(settings.SYSTEM_ADMIN_ID, '')},
-        'env': [{'karyawan_id': pk, 'nama': names.get(pk, '')} for pk in settings.B2B_LOGIN_ALLOWLIST],
+        'system_admin': _person(settings.SYSTEM_ADMIN_ID, info),
+        'env': [_person(pk, info) for pk in settings.B2B_LOGIN_ALLOWLIST],
         'rows': [
             {
-                'karyawan_id': row.karyawan_id,
-                'nama': names.get(row.karyawan_id, ''),
+                **_person(row.karyawan_id, info),
                 'keterangan': row.keterangan,
                 'ditambah': row.ditambah.isoformat(),
                 'ditambah_oleh': row.ditambah_oleh.username,
@@ -59,6 +63,14 @@ def _akses_payload():
             for row in rows
         ],
     }
+
+
+@system_api(['GET'])
+def karyawan_lookup(request):
+    """GET ?ids=a,b → names from HRD for ids typed on System Controls before saving."""
+    ids = [part.strip() for part in request.query_params.get('ids', '').split(',') if part.strip()][:MAX_ROWS]
+    info = karyawan.lookup(ids)
+    return Response({'karyawan': [_person(pk, info) for pk in ids]})
 
 
 @system_api(['GET', 'PUT'])

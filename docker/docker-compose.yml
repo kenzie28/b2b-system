@@ -40,6 +40,8 @@ x-backend-environment: &backend-environment
   API_KEY: ${API_KEY:?API_KEY is required, run ./build.sh first}
   HRD_API_URL: ${HRD_API_URL:-http://host.docker.internal:8028/api}
   HRD_API_KEY: ${HRD_API_KEY:-}
+  # hrd-system's SYSTEM_API_KEY: reads employee names from HRD /api/system/karyawan/.
+  HRD_SYSTEM_KEY: ${HRD_SYSTEM_KEY:-}
   HRD_API_TIMEOUT: ${HRD_API_TIMEOUT:-10}
   B2B_LOGIN_ALLOWLIST: ${B2B_LOGIN_ALLOWLIST:-}
   SYSTEM_ADMIN_ID: ${SYSTEM_ADMIN_ID:-0000003}

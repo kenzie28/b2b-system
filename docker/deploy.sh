@@ -293,6 +293,24 @@ if [ -z "$(env_value HRD_API_KEY)" ]; then
     echo "==> Copied HRD_API_KEY from ${HRD_ENV_FILE}"
 fi
 
+# HRD_SYSTEM_KEY must equal hrd-system's SYSTEM_API_KEY (employee names). Optional:
+# without it, names come only from people who have signed in here.
+if [ -z "$(env_value HRD_SYSTEM_KEY)" ]; then
+    HRD_ENV_FILE="${HRD_ENV_FILE:-${SCRIPT_DIR}/../../hrd-system/docker/.env}"
+    hrd_system_key=""
+    if [ -f "${HRD_ENV_FILE}" ]; then
+        hrd_system_key="$(grep -E '^SYSTEM_API_KEY=' "${HRD_ENV_FILE}" | head -n1 | cut -d'=' -f2-)"
+    fi
+    if [ -n "${hrd_system_key}" ]; then
+        set_env_var "HRD_SYSTEM_KEY" "${hrd_system_key}"
+        echo "==> Copied HRD_SYSTEM_KEY from ${HRD_ENV_FILE}"
+    else
+        echo "NOTE: HRD_SYSTEM_KEY is blank and hrd-system has no SYSTEM_API_KEY yet."
+        echo "      Rebuild hrd-system (its build.sh generates one), then rerun this deploy"
+        echo "      to show employee names from HRD."
+    fi
+fi
+
 if [ -z "$(env_value B2B_LOGIN_ALLOWLIST)" ]; then
     echo "NOTE: B2B_LOGIN_ALLOWLIST is empty in docker/.env. Only the system admin"
     echo "      (SYSTEM_ADMIN_ID, default 0000003) can sign in until they add people on System Controls."

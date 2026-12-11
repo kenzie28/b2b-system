@@ -3,10 +3,23 @@ import { Alert, App as AntApp, Button, Card, Form, Input, Space, Table, Tag, Typ
 import { useAuth } from '../auth/AuthContext.tsx'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
-import { errorsOf, getAkses, getOpnamePassword, saveAkses, setOpnamePassword } from './api.ts'
-import type { Akses } from './api.ts'
+import { errorsOf, getAkses, getOpnamePassword, lookupKaryawan, saveAkses, setOpnamePassword } from './api.ts'
+import type { Akses, Person } from './api.ts'
 
-type Draft = { key: string; karyawan_id: string; keterangan: string; nama: string }
+type Draft = { key: string; karyawan_id: string; keterangan: string; nama: string; aktif?: boolean | null; di_hrd?: boolean | null }
+
+/** Name plus what HRD says about the id. */
+function PersonName({ person }: { person: Pick<Draft, 'nama' | 'aktif' | 'di_hrd'> }) {
+  if (person.di_hrd === false) {
+    return <Tag color="red">Not Found In HRD</Tag>
+  }
+  return (
+    <Space size={4}>
+      {person.nama || <Typography.Text type="secondary">Unknown</Typography.Text>}
+      {person.aktif === false && <Tag color="orange">Left</Tag>}
+    </Space>
+  )
+}
 
 let nextKey = 0
 const newKey = () => `row-${nextKey++}`
@@ -93,7 +106,7 @@ function AllowedEmployeesCard() {
 
   const apply = (data: Akses) => {
     setAkses(data)
-    setRows(data.rows.map((row) => ({ key: newKey(), karyawan_id: row.karyawan_id, keterangan: row.keterangan, nama: row.nama })))
+    setRows(data.rows.map((row) => ({ ...row, key: newKey() })))
   }
 
   useEffect(() => {
@@ -111,8 +124,28 @@ function AllowedEmployeesCard() {
       .split(/[\s,;]+/)
       .map((value) => value.trim())
       .filter((value) => value && !known.has(value))
-    setRows((current) => [...current, ...[...new Set(ids)].map((id) => ({ key: newKey(), karyawan_id: id, keterangan: '', nama: '' }))])
+    const added = [...new Set(ids)]
+    setRows((current) => [...current, ...added.map((id) => ({ key: newKey(), karyawan_id: id, keterangan: '', nama: '' }))])
     setPaste('')
+    void fillNames(added)
+  }
+
+  const fillNames = async (ids: string[]) => {
+    const wanted = ids.filter((id) => /^\d{7}$/.test(id))
+    if (!wanted.length) {
+      return
+    }
+    try {
+      const found = new Map((await lookupKaryawan(wanted)).karyawan.map((person: Person) => [person.karyawan_id, person]))
+      setRows((current) =>
+        current.map((row) => {
+          const person = found.get(row.karyawan_id)
+          return person ? { ...row, nama: person.nama, aktif: person.aktif, di_hrd: person.di_hrd } : row
+        }),
+      )
+    } catch {
+      // Names are a convenience; saving still works without them.
+    }
   }
 
   const save = async () => {
@@ -131,13 +164,14 @@ function AllowedEmployeesCard() {
   return (
     <Card size="small" title="Employees Allowed To Use The B2B System">
       <Typography.Paragraph type="secondary">
-        Only these karyawan ids can sign in. Removing someone signs them out the next time their page loads.
+        Only these karyawan ids can sign in. Names come from HRD. Removing someone signs them out the next time their page
+        loads.
       </Typography.Paragraph>
       {akses && (
         <Space wrap style={{ marginBottom: 12 }}>
           <span>Always allowed:</span>
           <Tag color="blue">
-            {akses.system_admin.karyawan_id} {akses.system_admin.nama} (System Admin)
+            {akses.system_admin.karyawan_id} {akses.system_admin.nama || ''} (System Admin)
           </Tag>
           {akses.env.map((person) => (
             <Tag key={person.karyawan_id}>
@@ -172,11 +206,12 @@ function AllowedEmployeesCard() {
                 style={{ width: 120 }}
                 maxLength={7}
                 value={row.karyawan_id}
-                onChange={(event) => update(row.key, { karyawan_id: event.target.value })}
+                onChange={(event) => update(row.key, { karyawan_id: event.target.value, nama: '', aktif: undefined, di_hrd: undefined })}
+                onBlur={() => void fillNames([row.karyawan_id])}
               />
             ),
           },
-          { title: 'Nama', render: (_: unknown, row: Draft) => row.nama || <Typography.Text type="secondary">Not signed in yet</Typography.Text> },
+          { title: 'Nama (From HRD)', render: (_: unknown, row: Draft) => <PersonName person={row} /> },
           {
             title: 'Keterangan',
             render: (_: unknown, row: Draft) => (
