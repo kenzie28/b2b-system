@@ -14,14 +14,13 @@ Owner request (2026-12-12):
 
 ## Owner decision: no manual reservasi batal (2026-12-12)
 
-The admin **cannot cancel a reservasi**. A ReservasiBatal (RB) is only ever written by the system, at checkout, for the selisih between what was claimed and what the picker found, the same way an OrderDitolak is only written by the allocation.
+The admin **cannot cancel a reservasi**. A ReservasiBatal (RB) is only ever written by the system, the same way an OrderDitolak is only written by the allocation. Two posts write one: checkout, for the selisih between what was claimed and what the picker found; and cancelling a PENDING order that holds stock, for every open claim (owner, 2026-12-12).
 
 **This differs from the code today.** The work order page has a manual cancel (`preview_cancel` / `post_cancel`, `backend/core/sales/fulfillment.py:196`, `:202`; URL and the cancel panel in `WorkOrderPage.tsx`) and the map describes it ([fulfillment](../../map/processes/fulfillment.md) step 2, [reservasi](../../map/objects/stock/reservasi.md)). This change removes it:
 
 - `_cancel_plan`, `preview_cancel`, `post_cancel`, their views and URLs, `can_cancel`, and the cancel panel in `WorkOrderPage.tsx`.
 - `is_closed_by_cancel` (`state.py:37`): a WO can no longer close by cancelling every line. CLOSED comes only from checkout-found-nothing, the agreement or a DE.
-- `missing_by_line` (`state.py:68`) no longer needs to tell cancel RBs from checkout RBs: every RB is a checkout shortage.
-- The WO cancel trigger in [pending release](../../map/processes/pending-release.md) goes away.
+- The WO cancel trigger in [pending release](../../map/processes/pending-release.md) is replaced by the PENDING-order cancel (below).
 - Existing manual RBs (test data only; no deployment yet) are left as they are; `./seed-test.py` stops making them.
 
 ## Check: is WO `qty_diminta` equal to `qty_alokasi`?
@@ -65,7 +64,7 @@ Because SR claims are already subtracted in `computer_stock` (`open_sisa_by_row`
 
 SR needs a `work_order_detail`, so the first Reserve press creates the order's WO (`ReferenceDocument.buat('WO', ...)`) with one line per reserved barang. Until the order is allocated, the WO is in a new derived state **DITAHAN** ("Ditahan", held):
 
-- WO state: DITAHAN when its order is still PENDING (some order line `qty_alokasi IS NULL`). Checkout, print, load and agreement refuse it with a 409.
+- WO state: BATAL when its order is batal. DITAHAN when its order is still PENDING (some order line `qty_alokasi IS NULL`). Checkout, print, load and agreement refuse it with a 409.
 - Order state: still **PENDING**, shown as "PENDING · sebagian direservasi" with the reserved qty per line.
 - `qty_order` on a DITAHAN WO line holds the qty reserved so far. It becomes final (`= qty_alokasi`) at allocation.
 
@@ -85,7 +84,8 @@ These change to "PENDING = lines not allocated":
 - `is_pending` (`reserve.py:160`): drop `work_order_for(order.pk) is None`.
 - `pending_candidates` (`reserve.py:170`): drop `.exclude(dokumen__work_orders__isnull=False)`.
 - `order_overview` (`reserve.py:235`): for a PENDING order with a WO, the state is PENDING, not the WO state.
-- `cancel_order` (`reserve.py:222`): what happens to held claims when a PENDING order that holds stock is cancelled is open question 2, since the admin cannot write an RB.
+- `cancel_order` (`reserve.py:222`): cancelling a PENDING order that holds stock writes, automatically, one RB for the full open `qty_sisa` of every SR on its DITAHAN WO, then runs `pending_candidates` / `release_pending` for those barang, all in the same transaction (owner, 2026-12-12). The WO stays as the record, with every claim at sisa 0; its state is BATAL like the order.
+- `missing_by_line` (`state.py:68`): an RB on a claim with no RP is an order-cancel RB, not a checkout shortage.
 - `work_order_state` (`state.py:41`) gains DITAHAN; lists and filters gain it.
 - SR's unique (line, lokasi): a top-up on a lokasi that already has an SR for that line raises the existing SR's qty instead of adding a row. Only allowed while the WO is DITAHAN and before any RP.
 
@@ -103,8 +103,6 @@ These change to "PENDING = lines not allocated":
 ## Open questions for the owner
 
 1. **Release with what is held.** Should the admin also be able to say "stop waiting, allocate now with what is reserved" on a PENDING order (the rest becomes an OD, the min is ignored)? Not in this design yet.
-2. **Cancelling a PENDING order that holds stock.** Its SRs must be freed, but the admin cannot write an RB. Options: (a) the system writes the RBs as part of the order cancel (automatic, like checkout); (b) a PENDING order that holds stock cannot be cancelled, only allocated with what it holds (needs question 1); (c) the DITAHAN WO and its SRs are deleted.
-
 ## Critical files
 
 - `backend/core/models/documents.py` (`WorkOrderDetail`), a new migration
