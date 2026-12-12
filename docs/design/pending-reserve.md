@@ -103,6 +103,7 @@ These change to "PENDING = lines not allocated":
 ## Open questions for the owner
 
 1. **Release with what is held.** Should the admin also be able to say "stop waiting, allocate now with what is reserved" on a PENDING order (the rest becomes an OD, the min is ignored)? Not in this design yet.
+
 ## Critical files
 
 - `backend/core/models/documents.py` (`WorkOrderDetail`), a new migration
