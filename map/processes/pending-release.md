@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 77c0065
 universe: live
 description: After any post that raises computer stock (receipt, WO cancel, agreement or delivery-edit returns, Pindah barang, Rusak / Lost kembali; Opname when built), allocate PENDING orders that are now covered, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]

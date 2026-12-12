@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 77c0065
 entity: backend/core/models/masters.py:228
 description: OnlineStore (2-digit id) on TIKTOK or SHOPEE; OO orders point here
 ---

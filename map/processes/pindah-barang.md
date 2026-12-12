@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 77c0065
 universe: live
 description: Move stock between warehouse roles (lantai, rak, packing): one BP + one StockLog per line, all or nothing; Belum di rak and Stock per lokasi read the result
 consumes: [../objects/stock/stock.md, ../objects/masters/lokasi-stock.md, ../objects/stock/reservasi.md]

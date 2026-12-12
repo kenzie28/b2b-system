@@ -3,7 +3,7 @@ type: object
 cluster: documents
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 77c0065
 entity: backend/core/models/documents.py:148
 description: Abstract header bases: type check against the ReferenceDocument, touches update_terakhir; OutboundOrder adds the customer-order fields
 ---

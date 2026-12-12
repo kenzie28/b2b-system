@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 77c0065
 entity: backend/core/models/documents.py:350
 description: SO / KO / TO: customer orders on OutboundOrder; created only from CSV and allocated (or PENDING) at once; never edited; state is derived
 ---

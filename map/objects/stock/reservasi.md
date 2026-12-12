@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 77c0065
 entity: backend/core/models/documents.py:727
 description: SR / RB / RP: claim stock at a lokasi for a WO line; cancel part of a claim; pack it to a packing area
 ---
