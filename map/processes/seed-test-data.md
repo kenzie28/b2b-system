@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 universe: live
 description: manage.py seed_test_data [--reset] for sample masters; ./seed-test.py for documents in every flow and state
 consumes: [../objects/platform/master-registry.md]

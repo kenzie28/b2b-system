@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 universe: live
 description: PO create/edit/cancel while OPEN (by hand or from Saran Purchase Order) -> one PB raises gudang stock and prices -> PEs correct it later
 consumes: [../objects/masters/supplier.md, ../objects/masters/barang.md, ../objects/masters/lokasi-stock.md]

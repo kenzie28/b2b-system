@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 entity: backend/core/models/masters.py:10
 description: Supplier (4-char id) and SupplierPIC; default_pic must belong to the supplier
 ---

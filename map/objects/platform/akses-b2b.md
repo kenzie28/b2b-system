@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 entity: backend/core/models/system.py:8
 description: Karyawan allowed to sign in, kept on System Controls; plus the env list and the system admin
 ---

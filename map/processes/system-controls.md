@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 universe: live
 description: System admin only: set the Opname password, the list of karyawan allowed to sign in, and the list allowed to dismiss a Saran Purchase Order
 consumes: [../objects/platform/hrd-session.md]

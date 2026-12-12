@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 universe: live
 description: Admin ticks PENDING orders -> Reserve: each, oldest first, holds min(qty_diminta - held, free computer stock) per line as SRs on a DITAHAN WO; the order stays PENDING until allocated or cancelled
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]

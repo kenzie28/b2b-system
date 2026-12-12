@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 entity: backend/core/models/documents.py:213
 description: PO header and lines; OPEN until one PB receives it, or cancelled
 ---

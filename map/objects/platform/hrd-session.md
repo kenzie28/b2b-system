@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 f89d575
 entity: backend/core/views.py:91
 description: Sign-in through HRD: session keys, local mirror User, allowlist, HasChangedPassword on every API
 ---
