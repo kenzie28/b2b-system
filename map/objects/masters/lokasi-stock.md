@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 fd1504c
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---
@@ -49,7 +49,7 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 
 ## If you change this
 
-- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `lokasi_available_stock` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:504`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `TugasOpnamePage.tsx` LANTAI)
+- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `lokasi_available_stock` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:512`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `TugasOpnamePage.tsx` LANTAI)
 - **Does not hit:** [lokasi-customer](lokasi-customer.md), [konsinyasi-lokasi](konsinyasi-lokasi.md)
 
 ## Surfaces

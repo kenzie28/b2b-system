@@ -23,6 +23,8 @@ What you get (ids are printed at the end):
 - Konsinyasi and Transfer Orders in every state; Online Orders in every state they can reach
   (Proses Gudang, Ready To Send, In Delivery, Closed: online orders never wait for stock).
 - An open PO for 0001005: receive it to release the PENDING orders.
+- Saran Purchase Order: one per Order Ditolak line; the SO ones on 0001007 fulfilled (a received restock
+  PO), the KO ones on 0001007 dalam proses on an open PO, one dismissed, the rest pending. The seed user is on the System Controls dismiss list.
 - A Konsinyasi Penjualan from the KO delivered to KNS01.
 - Tugas Opname for this month (Opname password: opname123).
 - System Controls: three allowed employees.
@@ -337,11 +339,16 @@ class Seeder:
         ('A-PENDING', 1, [('0001006', 5, 5)], 'min_qty_ditunggu, below min: Pending'),
     )
 
-    def restock_alloc(self):
-        """Receive ALLOC_STOCK more of 0001007, which the previous type's cases used up."""
+    def restock_alloc(self, code):
+        """Receive ALLOC_STOCK more of 0001007, which the previous type's cases used up. The first restock
+        is made from the SO cases' Saran Purchase Order, so receiving it makes them Fulfilled."""
+        from core.models import SaranPurchaseOrder
         from core.purchasing import service
 
-        po = service.create_po({'supplier': 'SUP1', 'tanggal': self.today.isoformat()}, [
+        saran_ids = list(SaranPurchaseOrder.objects.filter(
+            barang_id='0001007', status='PENDING', order_ditolak_detail__order_ditolak__order__document_type='SO',
+        ).values_list('pk', flat=True)) if code == 'KO' else []
+        po = service.create_po({'supplier': 'SUP1', 'tanggal': self.today.isoformat(), 'saran': saran_ids}, [
             {'barang': '0001007', 'qty': str(self.ALLOC_STOCK), 'dpp': '40000', 'ppn': '4400'},
         ], self.user)
         service.receive(po.pk, {'lines': [{'barang': '0001007', 'qty': str(self.ALLOC_STOCK)}]}, self.user)
@@ -351,7 +358,7 @@ class Seeder:
 
         for index, (code, lokasi) in enumerate((('SO', self.lokasi_a), ('KO', self.lokasi_b), ('TO', self.lokasi_a))):
             if index:
-                self.restock_alloc()
+                self.restock_alloc(code)
             rows = []
             for grup, ditunggu, items, _ in self.ALLOC_CASES:
                 rows += self.customer_rows(grup, lokasi, items, ditunggu)
@@ -359,6 +366,38 @@ class Seeder:
             for (grup, _, _, label), order_id in zip(self.ALLOC_CASES, created):
                 od = for_order(order_id)
                 self.note(f'{code} {label}', order_id + (f' ({od})' if od else ''))
+        self.po_from_saran()
+
+    def po_from_saran(self):
+        """Every Order Ditolak line wrote a Saran Purchase Order. The SO ones on 0001007 were Fulfilled by a restock;
+        turn the KO ones on 0001007 into an open PO (Dalam Proses); dismiss one; the rest stay Pending."""
+        from core.models import SaranPurchaseOrder
+        from core.purchasing import service
+
+        used = list(SaranPurchaseOrder.objects.filter(
+            barang_id='0001007', status='PENDING', order_ditolak_detail__order_ditolak__order__document_type='KO',
+        ).order_by('pk'))
+        po = service.create_po(
+            {'supplier': 'SUP1', 'tanggal': self.today.isoformat(), 'saran': [row.pk for row in used]},
+            [{'barang': '0001007', 'qty': str(sum(row.qty for row in used)), 'dpp': '', 'ppn': ''}],
+            self.user,
+        )
+        # Dismissing is limited to the System Controls list: put the seed user on it, dismiss one.
+        from core.models import SaranDismissAkses
+        from core.purchasing import saran
+
+        SaranDismissAkses.objects.get_or_create(
+            karyawan_id=self.user.username, defaults={'keterangan': 'Purchasing (seed)', 'ditambah_oleh': self.user},
+        )
+        dismissed = SaranPurchaseOrder.objects.filter(status='PENDING').order_by('pk').first()
+        saran.dismiss([dismissed.pk], 'Barang tidak dijual lagi (seed)', self.user)
+        counts = saran.counts()
+        self.note(
+            'Saran Purchase Order',
+            f"{counts['FULFILLED']} fulfilled (0001007 SO cases, restock received), {counts['DALAM_PROSES']} dalam proses "
+            f"on {po.pk} (0001007 KO cases), {counts['DISMISSED']} dismissed, "
+            f"{counts['PENDING']} pending; {self.user.username} may dismiss",
+        )
 
     def import_other_types(self):
         """{(code, state): order id} for KO, TO and OO."""

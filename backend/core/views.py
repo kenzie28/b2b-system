@@ -10,7 +10,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from . import hrd
-from .models import AksesB2B
+from .models import AksesB2B, SaranDismissAkses
 from .authentication import SessionAuthentication
 from .permissions import SESSION_HRD_TOKEN, SESSION_KARYAWAN, SESSION_MUST_CHANGE_PASSWORD
 
@@ -45,6 +45,9 @@ def _user_payload(karyawan, must_change_password):
         'level': karyawan.get('level'),
         'must_change_password': bool(must_change_password),
         'is_system_admin': is_system_admin_id(karyawan.get('karyawan_id')),
+        # Pembelian → Saran Purchase Order: may dismiss (System Controls list, or the system admin).
+        'can_dismiss_saran': is_system_admin_id(karyawan.get('karyawan_id'))
+        or SaranDismissAkses.objects.filter(pk=str(karyawan.get('karyawan_id'))).exists(),
     }
 
 

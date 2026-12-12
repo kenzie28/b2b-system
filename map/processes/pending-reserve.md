@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 fd1504c
+verified: 2026-12-12 PENDING
 universe: live
 description: Admin ticks PENDING orders -> Reserve: each, oldest first, holds min(qty_diminta - held, free computer stock) per line as SRs on a DITAHAN WO; the order stays PENDING until allocated or cancelled
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]
@@ -26,13 +26,13 @@ What ends a hold: **allocation** by the normal rule when every line is covered (
 
 ## Steps
 
-1. Load and check the selection (PENDING customer orders only, oldest first): `_load_pending_orders`. `backend/core/sales/reserve.py:348`
-2. Per line, what a press reserves: `_reserve_rows`; preview (writes nothing, later orders see earlier ones' takes): `preview_reserve`. `backend/core/sales/reserve.py:370`, `backend/core/sales/reserve.py:387`
-3. Post: `post_reserve` → `_claim_into` → `_claim` (a top-up on a lokasi the line already claims raises that SR). `backend/core/sales/reserve.py:403`, `backend/core/sales/reserve.py:118`, `backend/core/sales/reserve.py:99`
+1. Load and check the selection (PENDING customer orders only, oldest first): `_load_pending_orders`. `backend/core/sales/reserve.py:352`
+2. Per line, what a press reserves: `_reserve_rows`; preview (writes nothing, later orders see earlier ones' takes): `preview_reserve`. `backend/core/sales/reserve.py:374`, `backend/core/sales/reserve.py:391`
+3. Post: `post_reserve` → `_claim_into` → `_claim` (a top-up on a lokasi the line already claims raises that SR). `backend/core/sales/reserve.py:407`, `backend/core/sales/reserve.py:118`, `backend/core/sales/reserve.py:99`
 4. What an order holds: `held_by_barang`. `backend/core/sales/reserve.py:86`
 5. WO state DITAHAN / BATAL from the order: `order_not_allocated`. `backend/core/sales/state.py:40`
-6. At allocation: `own_stock`, `allocate` reusing the WO, `check_work_order`. `backend/core/sales/reserve.py:235`, `backend/core/sales/reserve.py:160`, `backend/core/sales/reserve.py:150`
-7. Cancel frees the hold: `cancel_order`. `backend/core/sales/reserve.py:304`
+6. At allocation: `own_stock`, `allocate` reusing the WO, `check_work_order`. `backend/core/sales/reserve.py:239`, `backend/core/sales/reserve.py:160`, `backend/core/sales/reserve.py:150`
+7. Cancel frees the hold: `cancel_order`. `backend/core/sales/reserve.py:308`
 8. API: `orders/reserve/preview/`, `orders/reserve/`. `backend/core/sales/views.py:145`, `backend/core/sales/views.py:153`
 9. Screens: `admin-frontend/src/sales/ReserveModal.tsx`, `OrderListPage.tsx`, `OrderDetailPage.tsx`, `WorkOrderPage.tsx` (DITAHAN banner)
 10. Tests: `PendingReserveTests`, `test_reserve_api` in `backend/core/test_sales.py`; seed has one SO holding stock (`seed-test.py`, `penjualan`)

@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 fd1504c
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:350
 description: SO / KO / TO: customer orders on OutboundOrder; created only from CSV and allocated (or PENDING) at once; never edited; state is derived
 ---
@@ -32,10 +32,10 @@ State is never stored: BATAL (batal), PENDING (lines not allocated, with or with
 - Headers: `OutboundOrder` adds `batal` (default false; set only by cancelling a PENDING order). `backend/core/models/documents.py:163`
 - Lines: unique per barang, `qty_diminta`, `min_qty_diminta`, `qty_komputer` / `qty_alokasi` NULL while PENDING. Constraints: both NULL or both set; `0 ≤ qty_alokasi ≤ qty_diminta`; `qty_alokasi ≤ qty_komputer`; `qty_alokasi = 0 or ≥ min_qty_diminta`. `backend/core/models/documents.py:182`, `backend/core/models/documents.py:363`
 - `OrderKind` / `KINDS` / `REQUIRED_HEADER`. `backend/core/sales/orders.py:39`, `backend/core/sales/orders.py:61`
-- Allocation rule: `waits` (step 1), `line_allocation` (step 2), `allocate`, `place_order`. `backend/core/sales/reserve.py:55`, `backend/core/sales/reserve.py:62`, `backend/core/sales/reserve.py:160`, `backend/core/sales/reserve.py:223`
-- Cancel a PENDING order (RBs for held claims, then pending release). `backend/core/sales/reserve.py:304`, `backend/core/sales/views.py:130`
-- PENDING = lines not allocated: `is_pending`, `pending_candidates`, `order_overview`. `backend/core/sales/reserve.py:245`, `backend/core/sales/reserve.py:253`, `backend/core/sales/reserve.py:436`
-- Reserve stock: `preview_reserve`, `post_reserve`; API `orders/reserve/preview/`, `orders/reserve/`. `backend/core/sales/reserve.py:387`, `backend/core/sales/reserve.py:403`, `backend/core/sales/views.py:145`, `backend/core/sales/views.py:153`
+- Allocation rule: `waits` (step 1), `line_allocation` (step 2), `allocate`, `place_order`. `backend/core/sales/reserve.py:55`, `backend/core/sales/reserve.py:62`, `backend/core/sales/reserve.py:160`, `backend/core/sales/reserve.py:227`
+- Cancel a PENDING order (RBs for held claims, then pending release). `backend/core/sales/reserve.py:308`, `backend/core/sales/views.py:130`
+- PENDING = lines not allocated: `is_pending`, `pending_candidates`, `order_overview`. `backend/core/sales/reserve.py:249`, `backend/core/sales/reserve.py:257`, `backend/core/sales/reserve.py:440`
+- Reserve stock: `preview_reserve`, `post_reserve`; API `orders/reserve/preview/`, `orders/reserve/`. `backend/core/sales/reserve.py:391`, `backend/core/sales/reserve.py:407`, `backend/core/sales/views.py:145`, `backend/core/sales/views.py:153`
 - Jenis alamat: only once the order has a WO that is not DITAHAN, and not after load. `backend/core/sales/orders.py:391`
 - State of an order that is not allocated (or has no WO). `backend/core/sales/state.py:76`
 - List API: comma-separated `type` and `state` filters; state filtered in Python. `backend/core/sales/views.py:73`

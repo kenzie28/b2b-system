@@ -46,6 +46,8 @@ from core.sales.stock import (
     round_money,
 )
 
+from . import saran
+
 MAX_LINES = 100
 MONEY_LIMIT = Decimal('10000000000000')  # 13 digits before the decimal point
 INT_RE = re.compile(r'\d+')
@@ -230,6 +232,9 @@ def create_po(raw_header, raw_lines, user):
     tanggal = _parse_tanggal(raw_header, errors)
     lines, line_errors = _parse_po_lines(supplier_id, raw_lines)
     errors.extend(line_errors)
+    # Made from Saran Purchase Order: the saran ids this PO covers (purchasing/saran.py).
+    saran_ids, saran_errors = saran.parse_ids(raw_header.get('saran'))
+    errors.extend(saran_errors)
     _raise_if(errors)
     with transaction.atomic():
         dokumen = _new_document('PO', user)
@@ -242,6 +247,7 @@ def create_po(raw_header, raw_lines, user):
         )
         po.save()
         _write_po_lines(po, lines)
+        saran.link(po, saran_ids)
     return po
 
 
@@ -262,6 +268,7 @@ def edit_po(po_id, raw_header, raw_lines, user):
         po.dpp = sum(line['dpp'] for line in lines)
         po.ppn = sum(line['ppn'] for line in lines)
         po.save()
+        saran.unlink_removed(po)
     return po
 
 
@@ -278,6 +285,7 @@ def cancel_po(po_id, user):
         _require_open(po)
         po.batal = True
         po.save()
+        saran.release_po(po)
     return po
 
 
@@ -570,6 +578,7 @@ def receive(po_id, raw, user):
         )
         pb.save()
         ReferenceDocument.objects.filter(pk=dokumen.pk).update(update_terakhir=dokumen.dibuat)
+        saran.fulfil(po)
         for line in lines:
             barang = locked[line['barang'].pk]
             post_introducing_cost(barang, po.supplier_id, line['dpp'], line['qty'], when)
@@ -659,7 +668,7 @@ def correct(po_id, raw, user):
                 continue
             lines.append({
                 'barang': barang, 'delta': delta, 'dpp': dpp, 'ppn': ppn,
-                'on_receipt': on_receipt, 'qty_after': qty_after,
+                'on_receipt': on_receipt, 'qty_before': qty_before, 'qty_after': qty_after,
             })
         _raise_if(errors)
 
@@ -694,6 +703,7 @@ def correct(po_id, raw, user):
             )
             for line in lines
         ])
+        saran.remake_after_edit(po, edit, [(line['barang'].pk, line['qty_before'], line['qty_after']) for line in lines])
         released = finish_release(user)
     return edit, released
 
@@ -769,6 +779,7 @@ def serialize_po(po, *, detail=False):
     }
     if not detail:
         return data
+    data['saran'] = saran.for_po(po)
     po_lines = list(po.details.select_related('barang').order_by('barang_id'))
     data['lines'] = [
         {

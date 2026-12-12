@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage.tsx'
 import PurchaseDetailPage from './purchasing/PurchaseDetailPage.tsx'
 import PurchaseFormPage from './purchasing/PurchaseFormPage.tsx'
 import PurchaseListPage from './purchasing/PurchaseListPage.tsx'
+import SaranPage from './purchasing/SaranPage.tsx'
 import { KonsinyasiDetailPage, KonsinyasiFormPage, KonsinyasiListPage } from './sales/KonsinyasiPages.tsx'
 import OrderDetailPage from './sales/OrderDetailPage.tsx'
 import { OrderDitolakDetailPage, OrderDitolakListPage } from './sales/OrderDitolakPages.tsx'
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="/order-ditolak" element={<OrderDitolakListPage />} />
         <Route path="/order-ditolak/:id" element={<OrderDitolakDetailPage />} />
         <Route path="/purchase-orders" element={<PurchaseListPage />} />
+        <Route path="/saran-purchase-order" element={<SaranPage />} />
         <Route path="/purchase-orders/new" element={<PurchaseFormPage />} />
         <Route path="/purchase-orders/:id/edit" element={<PurchaseFormPage />} />
         <Route path="/purchase-orders/:id" element={<PurchaseDetailPage />} />

@@ -4,6 +4,8 @@ export interface B2bUser {
   level: number | null
   must_change_password: boolean
   is_system_admin?: boolean
+  /** On the System Controls dismiss list for Saran Purchase Order (or the system admin). */
+  can_dismiss_saran?: boolean
 }
 
 export type ErrorField = 'karyawan_id' | 'password' | 'new_password'

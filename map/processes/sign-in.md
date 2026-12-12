@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 universe: live
 description: Karyawan id + password -> HRD -> allowlist -> mirror user + session -> forced password change
 consumes: [../objects/platform/hrd-session.md]
@@ -23,10 +23,10 @@ A password check here would split the source of truth with HRD. Without the 403 
 ## Steps
 
 1. The UI fetches `/api/auth/csrf/`, then POSTs `/api/auth/login/`. `admin-frontend/src/auth/api.ts`
-2. `login_view` → `hrd.login`. `backend/core/views.py:88`, `backend/core/hrd.py:78`
-3. Allowlist, `_mirror_user`, `login()`, `_store_session`. `backend/core/views.py:116`
-4. `/api/auth/me/` re-reads HRD on load; an HRD 401 ends the session. `backend/core/views.py:137`
-5. `change_password_view` → HRD, session stored again with `must_change_password=False`. `backend/core/views.py:162`
+2. `login_view` → `hrd.login`. `backend/core/views.py:91`, `backend/core/hrd.py:78`
+3. Allowlist, `_mirror_user`, `login()`, `_store_session`. `backend/core/views.py:119`
+4. `/api/auth/me/` re-reads HRD on load; an HRD 401 ends the session. `backend/core/views.py:140`
+5. `change_password_view` → HRD, session stored again with `must_change_password=False`. `backend/core/views.py:165`
 6. `HasChangedPassword` lets `master_api` through. `backend/core/permissions.py:8`
 
 ## If you change this

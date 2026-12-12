@@ -1,10 +1,20 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Alert, App as AntApp, Button, Card, Form, Input, Space, Table, Tag, Typography } from 'antd'
 import { useAuth } from '../auth/AuthContext.tsx'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
-import { errorsOf, getAkses, getOpnamePassword, lookupKaryawan, saveAkses, setOpnamePassword } from './api.ts'
-import type { Akses, Person } from './api.ts'
+import {
+  errorsOf,
+  getAkses,
+  getOpnamePassword,
+  getSaranDismiss,
+  lookupKaryawan,
+  saveAkses,
+  saveSaranDismiss,
+  setOpnamePassword,
+} from './api.ts'
+import type { Akses, AksesRow, Person, SaranDismiss } from './api.ts'
 
 type Draft = { key: string; karyawan_id: string; keterangan: string; nama: string; aktif?: boolean | null; di_hrd?: boolean | null }
 
@@ -96,23 +106,42 @@ function OpnamePasswordCard() {
   )
 }
 
-function AllowedEmployeesCard() {
+type KaryawanRows = { karyawan_id: string; keterangan: string }[]
+
+/** An editable list of karyawan ids with keterangan, saved as a whole (AksesB2B, SaranDismissAkses). */
+function KaryawanListCard<T extends { rows: AksesRow[] }>({
+  title,
+  intro,
+  load,
+  store,
+  always,
+  savedMessage,
+}: {
+  title: string
+  intro: ReactNode
+  load: () => Promise<T>
+  store: (rows: KaryawanRows) => Promise<T>
+  always: (data: T) => ReactNode
+  savedMessage: string
+}) {
   const { message } = AntApp.useApp()
-  const [akses, setAkses] = useState<Akses | null>(null)
+  const [akses, setAkses] = useState<T | null>(null)
   const [rows, setRows] = useState<Draft[]>([])
   const [paste, setPaste] = useState('')
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
 
-  const apply = (data: Akses) => {
+  const apply = (data: T) => {
     setAkses(data)
     setRows(data.rows.map((row) => ({ ...row, key: newKey() })))
   }
 
   useEffect(() => {
-    getAkses()
+    load()
       .then(apply)
       .catch((error: unknown) => setErrors(errorsOf(error)))
+    // load is fixed per card
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const update = (key: string, changes: Partial<Draft>) =>
@@ -152,8 +181,8 @@ function AllowedEmployeesCard() {
     setBusy(true)
     setErrors([])
     try {
-      apply(await saveAkses(rows.map((row) => ({ karyawan_id: row.karyawan_id.trim(), keterangan: row.keterangan.trim() }))))
-      message.success('Allowed employees saved.')
+      apply(await store(rows.map((row) => ({ karyawan_id: row.karyawan_id.trim(), keterangan: row.keterangan.trim() }))))
+      message.success(savedMessage)
     } catch (error: unknown) {
       setErrors(errorsOf(error))
     } finally {
@@ -162,22 +191,12 @@ function AllowedEmployeesCard() {
   }
 
   return (
-    <Card size="small" title="Employees Allowed To Use The B2B System">
-      <Typography.Paragraph type="secondary">
-        Only these karyawan ids can sign in. Names come from HRD. Removing someone signs them out the next time their page
-        loads.
-      </Typography.Paragraph>
+    <Card size="small" title={title} style={{ marginBottom: 16 }}>
+      <Typography.Paragraph type="secondary">{intro}</Typography.Paragraph>
       {akses && (
         <Space wrap style={{ marginBottom: 12 }}>
           <span>Always allowed:</span>
-          <Tag color="blue">
-            {akses.system_admin.karyawan_id} {akses.system_admin.nama || ''} (System Admin)
-          </Tag>
-          {akses.env.map((person) => (
-            <Tag key={person.karyawan_id}>
-              {person.karyawan_id} {person.nama} (docker/.env)
-            </Tag>
-          ))}
+          {always(akses)}
         </Space>
       )}
       <Errors errors={errors} />
@@ -261,7 +280,37 @@ export default function SystemControlsPage() {
         <Typography.Title level={3}>System Controls</Typography.Title>
       </div>
       <OpnamePasswordCard />
-      <AllowedEmployeesCard />
+      <KaryawanListCard<Akses>
+        title="Employees Allowed To Use The B2B System"
+        intro="Only these karyawan ids can sign in. Names come from HRD. Removing someone signs them out the next time their page loads."
+        load={getAkses}
+        store={saveAkses}
+        savedMessage="Allowed employees saved."
+        always={(akses) => (
+          <>
+            <Tag color="blue">
+              {akses.system_admin.karyawan_id} {akses.system_admin.nama || ''} (System Admin)
+            </Tag>
+            {akses.env.map((person) => (
+              <Tag key={person.karyawan_id}>
+                {person.karyawan_id} {person.nama} (docker/.env)
+              </Tag>
+            ))}
+          </>
+        )}
+      />
+      <KaryawanListCard<SaranDismiss>
+        title="Employees Allowed To Dismiss Saran Purchase Order"
+        intro="Only these karyawan ids can dismiss a Saran Purchase Order (Pembelian → Saran Purchase Order). A dismissed saran is never deleted: it stays under Dismissed with who, when and why. They must also be allowed to sign in."
+        load={getSaranDismiss}
+        store={saveSaranDismiss}
+        savedMessage="Dismiss list saved."
+        always={(data) => (
+          <Tag color="blue">
+            {data.system_admin.karyawan_id} {data.system_admin.nama || ''} (System Admin)
+          </Tag>
+        )}
+      />
     </div>
   )
 }

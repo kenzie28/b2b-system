@@ -15,7 +15,7 @@ from core.models import (
 from core.registration.views import MasterPagination, master_api
 from core.sales.stock import PostError, open_sisa_by_row
 
-from . import service
+from . import saran, service
 
 
 def _error(exc):
@@ -190,3 +190,38 @@ def putaway_collection(request):
     paginator = MasterPagination()
     page = paginator.paginate_queryset(qs.order_by('-dokumen__dibuat'), request)
     return paginator.get_paginated_response([service.serialize_move(move) for move in page])
+
+
+@master_api(['GET'])
+def saran_collection(request):
+    """Saran Purchase Order rows: ?status=PENDING|DALAM_PROSES|FULFILLED|DISMISSED|ALL, ?supplier=, ?q=."""
+    paginator = MasterPagination()
+    page = paginator.paginate_queryset(saran.queryset(request.query_params), request)
+    response = paginator.get_paginated_response([saran.serialize(row) for row in page])
+    response.data['counts'] = saran.counts()
+    response.data['can_dismiss'] = saran.can_dismiss(request.user)
+    return response
+
+
+@master_api(['GET'])
+def saran_suppliers(request):
+    """PENDING saran per supplier."""
+    return Response({'results': saran.suppliers(), 'counts': saran.counts(), 'can_dismiss': saran.can_dismiss(request.user)})
+
+
+@master_api(['GET'])
+def saran_for_supplier(request, supplier):
+    """Every PENDING saran of one supplier, unpaginated, to prefill a Purchase Order."""
+    rows = saran.queryset({'status': saran.PENDING, 'supplier': supplier})
+    return Response({'results': [saran.serialize(row) for row in rows]})
+
+
+@master_api(['POST'])
+def saran_dismiss(request):
+    """POST {saran: [ids], alasan}: set PENDING saran aside. Only the System Controls dismiss list."""
+    data = _data(request)
+    try:
+        ids = saran.dismiss(data.get('saran'), data.get('alasan'), request.user)
+    except PostError as exc:
+        return _error(exc)
+    return Response({'dismissed': ids, 'counts': saran.counts()})

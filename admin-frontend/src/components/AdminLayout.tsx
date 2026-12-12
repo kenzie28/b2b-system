@@ -33,7 +33,14 @@ const NAV: NavItem[] = [
       { label: 'Online Store', to: '/online-stores' },
     ],
   },
-  { label: 'Pembelian', to: '/purchase-orders' },
+  {
+    label: 'Pembelian',
+    to: '/pembelian',
+    children: [
+      { label: 'Purchase Order', to: '/purchase-orders' },
+      { label: 'Saran Purchase Order', to: '/saran-purchase-order' },
+    ],
+  },
   {
     label: 'Penjualan',
     to: '/penjualan',

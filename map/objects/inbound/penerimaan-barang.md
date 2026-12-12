@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:263
 description: Goods receipt against a PO: raises gudang stock and supplier prices; writes no StockLog
 ---
@@ -20,17 +20,18 @@ Receiving is where stock enters the system, so it also owns cost: each line upda
 
 - Header: dokumen PK, purchase_order one-to-one PROTECT, dpp_final, ppn_final. `backend/core/models/documents.py:263`
 - Lines: unique (pb, barang), qty > 0. `backend/core/models/documents.py:283`
-- `receive`. `backend/core/purchasing/service.py:519`
-- `_increase` (direct Stock change). `backend/core/purchasing/service.py:428`
-- `the_gudang`. `backend/core/purchasing/service.py:504`
-- `post_introducing_cost`. `backend/core/purchasing/service.py:385`
-- `_release_pending`. `backend/core/purchasing/service.py:484`
+- `receive`. `backend/core/purchasing/service.py:527`
+- `_increase` (direct Stock change). `backend/core/purchasing/service.py:436`
+- `the_gudang`. `backend/core/purchasing/service.py:512`
+- `post_introducing_cost`. `backend/core/purchasing/service.py:393`
+- `_release_pending`. `backend/core/purchasing/service.py:492`
+- The PO's [Saran Purchase Order](saran-purchase-order.md) become FULFILLED (`saran.fulfil`; owner, 2026-12-12). `backend/core/purchasing/service.py:581`
 
 ## Connected to
 
 - **owns:** PenerimaanBarangDetail
 - **owned-by:** [purchase-order](purchase-order.md)
-- **joins:** [barang](../masters/barang.md), [stock](../stock/stock.md), [lokasi-stock](../masters/lokasi-stock.md)
+- **joins:** [saran-purchase-order](saran-purchase-order.md), [barang](../masters/barang.md), [stock](../stock/stock.md), [lokasi-stock](../masters/lokasi-stock.md)
 - **looks-like-but-is-not:** [penerimaan-barang-edit](penerimaan-barang-edit.md); a PB is never edited in place
 
 ## If you change this

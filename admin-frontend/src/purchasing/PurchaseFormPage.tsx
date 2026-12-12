@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { App as AntApp, Button, Descriptions, Input, Space, Table, Tag, Typography } from 'antd'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Alert, App as AntApp, Button, Descriptions, Input, Space, Table, Tag, Typography } from 'antd'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import {
   createPurchaseOrder,
@@ -11,7 +11,7 @@ import {
   times,
   updatePurchaseOrder,
 } from './api.ts'
-import type { BarangOption, PurchaseOrder } from './api.ts'
+import type { BarangOption, PurchaseOrder, SaranPrefill } from './api.ts'
 import { BarangPicker, Errors, SupplierSelect, lineError } from './shared.tsx'
 
 interface Line {
@@ -36,10 +36,25 @@ export default function PurchaseFormPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { message } = AntApp.useApp()
+  // Made from Pembelian → Saran Purchase Order: supplier and lines prefilled, saran ids sent on save.
+  const location = useLocation()
+  const prefill = id ? undefined : (location.state as { saran?: SaranPrefill } | null)?.saran
   const [existing, setExisting] = useState<PurchaseOrder | null>(null)
-  const [supplier, setSupplier] = useState('')
+  const [supplier, setSupplier] = useState(prefill?.supplier ?? '')
   const [tanggal, setTanggal] = useState(today())
-  const [lines, setLines] = useState<Line[]>([])
+  const [lines, setLines] = useState<Line[]>(
+    () =>
+      prefill?.lines.map((line) => ({
+        barang: line.barang,
+        nama: line.nama,
+        satuan: line.satuan,
+        aktif: line.aktif,
+        price: line.price,
+        qty: String(line.qty),
+        dpp: times(line.price, line.qty),
+        ppn: '0.00',
+      })) ?? [],
+  )
   const [errors, setErrors] = useState<RowError[]>([])
   const [saving, setSaving] = useState(false)
 
@@ -97,7 +112,7 @@ export default function PurchaseFormPage() {
     try {
       const po = existing
         ? await updatePurchaseOrder(existing.id, { tanggal }, payload)
-        : await createPurchaseOrder({ supplier, tanggal }, payload)
+        : await createPurchaseOrder({ supplier, tanggal, ...(prefill ? { saran: prefill.saran } : {}) }, payload)
       message.success(existing ? 'Purchase order saved.' : `Purchase order ${po.id} created.`)
       navigate(`/purchase-orders/${po.id}`)
     } catch (error: unknown) {
@@ -112,9 +127,27 @@ export default function PurchaseFormPage() {
       <div className="page-heading">
         <Typography.Title level={3}>{existing ? `Edit ${existing.id}` : 'Create Purchase Order'}</Typography.Title>
       </div>
+      {prefill && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={`From ${prefill.saran.length} Saran Purchase Order`}
+          description={
+            <>
+              Qty and prices can still be changed. The saran become Dalam Proses when this Purchase Order is saved,
+              Fulfilled when it is received, and go back to Pending if it is cancelled first. <Link to="/saran-purchase-order">Back to Saran Purchase Order</Link>
+            </>
+          }
+        />
+      )}
       <Descriptions column={1} size="small" bordered style={{ maxWidth: 640, marginBottom: 16 }}>
         <Descriptions.Item label="Supplier">
-          {existing ? `${existing.supplier} · ${existing.supplier_nama}` : <SupplierSelect value={supplier} onChange={setSupplier} />}
+          {existing
+            ? `${existing.supplier} · ${existing.supplier_nama}`
+            : prefill
+              ? prefill.supplier
+              : <SupplierSelect value={supplier} onChange={setSupplier} />}
         </Descriptions.Item>
         <Descriptions.Item label="Tanggal">
           <Input type="date" value={tanggal} onChange={(event) => setTanggal(event.target.value)} style={{ maxWidth: 180 }} />

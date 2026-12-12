@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:121
 description: Barang (7-digit item) and per-supplier price history written by receipts
 ---
@@ -22,7 +22,7 @@ Every document line and stock row points at Barang with PROTECT, so a barang tha
 - supplier_default FK required; supplier_terakhir FK; supplier_history M2M through BarangSupplier. `backend/core/models/masters.py:131`
 - hrg_beli_terakhir, hrg_beli_rata_rata, hrg_retail; check terakhir_datang ≥ pertama_datang. `backend/core/models/masters.py:150`, `backend/core/models/masters.py:158`
 - `BarangSupplier`: unique (barang, supplier), dates, per-supplier last and average price. `backend/core/models/masters.py:95`
-- Written by PB / PE: `post_introducing_cost`, `post_existing_cost`. `backend/core/purchasing/service.py:385`, `backend/core/purchasing/service.py:408`
+- Written by PB / PE: `post_introducing_cost`, `post_existing_cost`. `backend/core/purchasing/service.py:393`, `backend/core/purchasing/service.py:416`
 - Lock: `lock_barang`. `backend/core/sales/stock.py:64`
 - Barcode written by Cetak Barcode. `backend/core/gudang/service.py:401`
 

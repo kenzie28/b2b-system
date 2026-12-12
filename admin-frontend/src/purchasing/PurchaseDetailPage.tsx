@@ -121,6 +121,12 @@ export default function PurchaseDetailPage() {
         </Descriptions.Item>
         <Descriptions.Item label="DPP (Ordered)">{formatMoney(po.dpp)}</Descriptions.Item>
         <Descriptions.Item label="PPN (Ordered)">{formatMoney(po.ppn)}</Descriptions.Item>
+        {po.saran && po.saran.length > 0 && (
+          <Descriptions.Item label="From Saran" span={2}>
+            {po.saran.length} <Link to="/saran-purchase-order">Saran Purchase Order</Link> (Dalam Proses on this PO until it is
+            received, then Fulfilled; cancelling it before then puts them back to Pending)
+          </Descriptions.Item>
+        )}
       </Descriptions>
 
       {mode === 'receive' && <ReceiveForm po={po} onCancel={() => setMode('view')} onDone={(data) => done(data, 'Received.')} />}

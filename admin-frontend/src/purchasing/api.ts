@@ -80,6 +80,68 @@ export interface PurchaseOrder {
   receipt?: ReceiptRow[]
   edits?: Edit[]
   released_work_orders?: string[]
+  /** Saran Purchase Order ids this PO was made from. */
+  saran?: number[]
+}
+
+/** A suggestion to buy what an Order Ditolak line did not get (core/purchasing/saran.py). */
+export interface Saran {
+  id: number
+  barang: string
+  nama: string
+  satuan: string
+  aktif: boolean
+  supplier: string
+  supplier_nama: string
+  last_price: string
+  qty: number
+  alasan: string
+  order_ditolak: string
+  order: string
+  dibuat: string
+  status: SaranStatus
+  purchase_order: string | null
+  dismissed_by: string | null
+  dismissed_at: string | null
+  alasan_dismiss: string
+  /** Set on a saran remade after a Penerimaan Barang Edit lowered a received qty. */
+  asal: number | null
+  penerimaan_barang_edit: string | null
+}
+
+/** Stored on the saran; it is never deleted. */
+export type SaranStatus = 'PENDING' | 'DALAM_PROSES' | 'FULFILLED' | 'DISMISSED'
+
+export const SARAN_STATUS_LABELS: Record<SaranStatus, string> = {
+  PENDING: 'Pending',
+  DALAM_PROSES: 'Dalam Proses',
+  FULFILLED: 'Fulfilled',
+  DISMISSED: 'Dismissed',
+}
+
+export const SARAN_STATUS_COLORS: Record<SaranStatus, string> = {
+  PENDING: 'gold',
+  DALAM_PROSES: 'blue',
+  FULFILLED: 'green',
+  DISMISSED: 'default',
+}
+
+export type SaranCounts = Record<SaranStatus, number>
+
+export interface SaranSupplier {
+  supplier: string
+  nama: string
+  aktif: boolean
+  saran: number
+  barang: number
+  qty: number
+}
+
+/** What the Saran page hands the Purchase Order form (router state). */
+export interface SaranPrefill {
+  supplier: string
+  saran: number[]
+  lines: { barang: string; nama: string; satuan: string; aktif: boolean; price: string; qty: number }[]
 }
 
 export interface BarangOption {
@@ -206,3 +268,21 @@ export function formatMoney(value: string | null | undefined): string {
   const [whole, fraction = '00'] = value.replace('-', '').split('.')
   return `${negative ? '-' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction.padEnd(2, '0')}`
 }
+
+export const listSaranSuppliers = () =>
+  json<{ results: SaranSupplier[]; counts: SaranCounts; can_dismiss: boolean }>(`${BASE}/saran/suppliers/`)
+export const listSaranForSupplier = (supplier: string) =>
+  json<{ results: Saran[] }>(`${BASE}/saran/suppliers/${enc(supplier)}/`)
+export function listSaran(params: { page?: number; status?: string; q?: string }) {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value) {
+      search.set(key, String(value))
+    }
+  }
+  return json<{ count: number; results: Saran[]; counts: SaranCounts; can_dismiss: boolean }>(`${BASE}/saran/?${search}`)
+}
+
+/** Only for people on the System Controls dismiss list (and the system admin). */
+export const dismissSaran = (saran: number[], alasan: string) =>
+  send<{ dismissed: number[]; counts: SaranCounts }>(`${BASE}/saran/dismiss/`, 'POST', { saran, alasan })

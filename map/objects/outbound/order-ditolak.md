@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 fd1504c
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:500
 description: OD: what an outbound order asked for and did not get, written once at its allocation; one per order at most, review-only
 ---
@@ -28,7 +28,7 @@ A `min_qty_ditunggu` order only reaches allocation when every line meets its min
 
 - Header: dokumen PK (`OD`), order OneToOne → ReferenceDocument (SO / KO / TO / OO only, `_validate_order_link`), tanggal of the allocation. `backend/core/models/documents.py:500`
 - Lines: unique per barang; snapshot `qty_diminta`, `min_qty_diminta` (NULL on OO), `qty_komputer`, `qty_alokasi`; `qty_ditolak = qty_diminta − qty_alokasi > 0` (check constraints); `alasan`. `backend/core/models/documents.py:524`
-- Written only by `allocate`. `backend/core/sales/reserve.py:160`
+- Written only by `allocate`, which also writes one [Saran Purchase Order](../inbound/saran-purchase-order.md) per OD line (owner, 2026-12-12). `backend/core/sales/reserve.py:160`
 - Line rule: `line_allocation`. `backend/core/sales/reserve.py:62`
 - Read API: list with filters `type`, `customer`, `online_store`, `order`, `tanggal_dari`, `tanggal_sampai`; detail. `backend/core/sales/ditolak.py:25`, `backend/core/sales/views.py:163`, `backend/core/sales/views.py:170`
 
@@ -36,13 +36,13 @@ A `min_qty_ditunggu` order only reaches allocation when every line meets its min
 
 - **owns:** OrderDitolakDetail
 - **owned-by:** one order ([outbound-orders](outbound-orders.md), [online-order](online-order.md)) through [reference-document](../documents/reference-document.md)
-- **joins:** [work-order](work-order.md) (written in the same allocation; an order with every line rejected has an OD and no WO, and is CLOSED)
+- **joins:** [saran-purchase-order](../inbound/saran-purchase-order.md) (one per OD line, same transaction); [work-order](work-order.md) (written in the same allocation; an order with every line rejected has an OD and no WO, and is CLOSED)
 - **looks-like-but-is-not:** [delivery-edit](delivery-edit.md) (a correction after delivery); a cancelled order (BATAL has no OD)
 
 ## If you change this
 
-- **Hits:** `allocate` and `line_allocation`; the CSV preview (`allocation_preview`); `ditolak.py` and its views; `OrderDitolakPages.tsx`, order detail link, `ALASAN_LABELS` in `admin-frontend/src/sales/api.ts`; seed allocation cases; `test_sales.py` allocation tests
-- **Does not hit:** stock; an OD claims and moves nothing
+- **Hits:** `allocate` and `line_allocation`; Saran Purchase Order (`create_for`); the CSV preview (`allocation_preview`); `ditolak.py` and its views; `OrderDitolakPages.tsx`, order detail link, `ALASAN_LABELS` in `admin-frontend/src/sales/api.ts`; seed allocation cases; `test_sales.py` allocation tests
+- **Does not hit:** stock; an OD claims and moves nothing (its saran orders nothing either until a PO is made)
 
 ## Surfaces
 

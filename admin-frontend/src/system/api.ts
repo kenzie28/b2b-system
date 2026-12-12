@@ -33,6 +33,16 @@ export const getAkses = () => json<Akses>(`${BASE}/akses/`)
 export const saveAkses = (rows: { karyawan_id: string; keterangan: string }[]) =>
   json<Akses>(`${BASE}/akses/`, { method: 'PUT', body: JSON.stringify({ rows }) })
 
+/** Who may dismiss a Saran Purchase Order; the system admin always may. */
+export interface SaranDismiss {
+  system_admin: Person
+  rows: AksesRow[]
+}
+
+export const getSaranDismiss = () => json<SaranDismiss>(`${BASE}/saran-dismiss/`)
+export const saveSaranDismiss = (rows: { karyawan_id: string; keterangan: string }[]) =>
+  json<SaranDismiss>(`${BASE}/saran-dismiss/`, { method: 'PUT', body: JSON.stringify({ rows }) })
+
 export const lookupKaryawan = (ids: string[]) =>
   json<{ karyawan: Person[] }>(`${BASE}/karyawan/?ids=${encodeURIComponent(ids.join(','))}`)
 

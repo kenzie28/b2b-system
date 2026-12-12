@@ -126,3 +126,9 @@ class SeedTestScriptTests(TestCase):
         self.assertEqual(len(ditahan), 1)
         self.assertTrue(StockReservasi.objects.filter(work_order_detail__work_order=ditahan[0]).exists())
         self.assertFalse(ReservasiBatal.objects.filter(stock_reservasi__packing__isnull=True).exists())
+
+        # One Saran Purchase Order per Order Ditolak line, in every status.
+        from core.models import SaranPurchaseOrder
+
+        self.assertEqual(SaranPurchaseOrder.objects.count(), OrderDitolakDetail.objects.count())
+        self.assertEqual(set(SaranPurchaseOrder.objects.values_list('status', flat=True)), {'PENDING', 'DALAM_PROSES', 'FULFILLED', 'DISMISSED'})

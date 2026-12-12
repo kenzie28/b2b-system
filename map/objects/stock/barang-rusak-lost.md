@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 fd1504c
-entity: backend/core/models/documents.py:838
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:934
 description: BR / BL: Barang Rusak / Barang Hilang, stock that left every lokasi; an open balance per barang that kembali puts back; no admin screen for now
 ---
 
@@ -34,7 +34,7 @@ The document codes: BR is Barang Rusak. Batal Reservasi used BR before; it was r
 
 ## Shape
 
-- dokumen PK, barang, lokasi, qty ≠ 0, sumber FK ReferenceDocument (nullable), keterangan ≤ 200. `backend/core/models/documents.py:838`, `backend/core/models/documents.py:866`, `backend/core/models/documents.py:877`
+- dokumen PK, barang, lokasi, qty ≠ 0, sumber FK ReferenceDocument (nullable), keterangan ≤ 200. `backend/core/models/documents.py:934`, `backend/core/models/documents.py:962`, `backend/core/models/documents.py:973`
 - `write_off`, `write_off_balance` (the posting primitive; callers hold `lock_barang`). `backend/core/sales/stock.py:302`, `backend/core/sales/stock.py:311`
 - Gudang `catat`, `kembali`, `saldo`. `backend/core/gudang/writeoff.py:72`, `backend/core/gudang/writeoff.py:107`, `backend/core/gudang/writeoff.py:147`
 - API `/api/gudang/rusak/`, `/api/gudang/lost/` (GET list + `saldo`, POST mark), `…/kembali/`. `backend/core/gudang/views.py:134`, `backend/core/gudang/views.py:155`

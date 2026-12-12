@@ -23,7 +23,8 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | BR / BL | Barang Rusak / Barang Hilang: stock that left every lokasi, and can come back (kembali); no admin screen for now | `BarangRusak`, `BarangLost` |
 | Lokasi customer | a customer's store + ship-to address | `LokasiCustomer` |
 | PIC | contact person | `SupplierPIC`, `CustomerPIC` |
-| Pembelian | purchasing (inbound); sidebar "Pembelian" | PO, PB, PE |
+| Pembelian | purchasing (inbound); sidebar dropdown "Pembelian": Purchase Order, Saran Purchase Order | PO, PB, PE |
+| Saran Purchase Order | a suggestion to buy, one per Order Ditolak line (barang, qty); not a document, never deleted; status Pending / Dalam Proses (on a PO) / Fulfilled (PO received) / Dismissed (System Controls list only); a PB Edit that lowers qty makes a new one | `SaranPurchaseOrder`, `SaranDismissAkses` |
 | PB / Penerimaan barang | goods receipt against a PO | `PenerimaanBarang` |
 | PE | correction of a receipt (Salah Kirim / Barang Rusak) | `PenerimaanBarangEdit` |
 | Penjualan | sales (outbound); sidebar group "Penjualan" | SO, KO, TO, OO, WO, DE, KP |

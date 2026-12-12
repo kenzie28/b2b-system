@@ -3,8 +3,8 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 fd1504c
-entity: backend/core/models/documents.py:609
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:705
 description: Picking list for one order, written by its allocation (CSV confirm or pending release) or earlier by Reserve stock (DITAHAN); qty_order = qty_alokasi; state derived from SR/RB/RP and logs
 ---
 
@@ -24,14 +24,14 @@ State is derived (`work_order_state`): BATAL when its order is batal; DITAHAN wh
 
 ## Shape
 
-- Header: dokumen PK, order FK → ReferenceDocument (SO/TO/KO/OO only), tanggal. `backend/core/models/documents.py:609`
-- Lines: unique per barang, `qty_order`, `qty_ketemu` ≥ 0. `backend/core/models/documents.py:632`
+- Header: dokumen PK, order FK → ReferenceDocument (SO/TO/KO/OO only), tanggal. `backend/core/models/documents.py:705`
+- Lines: unique per barang, `qty_order`, `qty_ketemu` ≥ 0. `backend/core/models/documents.py:728`
 - Migration: rename `qty_diminta` → `qty_order`, then `qty_order = qty_alokasi` of the order line (undoes old manual cancels in test data). `backend/core/migrations/0005_work_order_qty_order.py`
-- Created by `create_work_order` inside `allocate`, in the same transaction as the order's allocation; or by `post_reserve` (DITAHAN), then reused by `allocate`. `backend/core/sales/reserve.py:142`, `backend/core/sales/reserve.py:160`, `backend/core/sales/reserve.py:403`
+- Created by `create_work_order` inside `allocate`, in the same transaction as the order's allocation; or by `post_reserve` (DITAHAN), then reused by `allocate`. `backend/core/sales/reserve.py:142`, `backend/core/sales/reserve.py:160`, `backend/core/sales/reserve.py:407`
 - `qty_order == qty_alokasi` check. `backend/core/sales/reserve.py:150`
 - State; DITAHAN / BATAL from the order. `backend/core/sales/state.py:61`, `backend/core/sales/state.py:40`
 - Steps: checkout, load, agreement, faktur. `backend/core/sales/fulfillment.py:251`, `backend/core/sales/fulfillment.py:379`, `backend/core/sales/fulfillment.py:634`, `backend/core/sales/fulfillment.py:700`
-- Pending release. `backend/core/sales/reserve.py:269`
+- Pending release. `backend/core/sales/reserve.py:273`
 
 ## Connected to
 

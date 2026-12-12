@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:10
 description: Supplier (4-char id) and SupplierPIC; default_pic must belong to the supplier
 ---
@@ -32,7 +32,7 @@ A vendor that purchase orders go to. Code: `Supplier`, `SupplierPIC`.
 
 ## If you change this
 
-- **Hits:** `SPECS['supplier']` and `SPECS['supplier_pic']`; purchasing supplier lookup (`backend/core/purchasing/views.py:108`); `last_buy_price` (`backend/core/purchasing/service.py:110`); seed ids SUP1, SUP2, OFF1
+- **Hits:** `SPECS['supplier']` and `SPECS['supplier_pic']`; purchasing supplier lookup (`backend/core/purchasing/views.py:108`); `last_buy_price` (`backend/core/purchasing/service.py:112`); seed ids SUP1, SUP2, OFF1
 - **Does not hit:** stock. A supplier owns no quantity
 
 ## Surfaces

@@ -198,6 +198,10 @@ def allocate(kind, order, lines, stock, user, walk):
             )
             for line, alasan in ditolak
         ])
+        # Every OD line is also a suggestion to buy (Saran Purchase Order).
+        from core.purchasing import saran
+
+        saran.create_for(order_ditolak)
 
     work_order = work_order_for(order.pk)
     if work_order is None:

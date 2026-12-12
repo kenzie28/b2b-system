@@ -4,3 +4,4 @@
 - [PenerimaanBarangEdit (PE)](penerimaan-barang-edit.md) - Correction of a receipt: Salah Kirim or Barang Rusak, signed qty_delta per line (verified)
 - [PenerimaanBarang (PB)](penerimaan-barang.md) - Goods receipt against a PO: raises gudang stock and supplier prices; writes no StockLog (verified)
 - [PurchaseOrder (PO)](purchase-order.md) - PO header and lines; OPEN until one PB receives it, or cancelled (verified)
+- [SaranPurchaseOrder](saran-purchase-order.md) - One suggestion to buy per Order Ditolak line (barang, qty = qty_ditolak; not a document; never deleted); status PENDING / DALAM_PROSES (on a PO) / FULFILLED (PO received) / DISMISSED (System Controls list only); a PB Edit that lowers qty writes a new saran (verified)

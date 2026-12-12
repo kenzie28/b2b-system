@@ -6,7 +6,7 @@ One card per noun. Open the cluster's `_index.md` first; it is generated.
 |---|---|
 | [masters](masters/_index.md) | partners, barang, lokasi, online stores, shared base classes |
 | [documents](documents/_index.md) | `ReferenceDocument` and the header base classes every document shares |
-| [inbound](inbound/_index.md) | Pembelian: PO, PB, PE |
+| [inbound](inbound/_index.md) | Pembelian: PO, PB, PE, Saran Purchase Order |
 | [outbound](outbound/_index.md) | Penjualan: SO/KO/TO, OO, KP, WO, DE |
 | [stock](stock/_index.md) | stock rows, claims, moves, opname, the log |
 | [gudang](gudang/_index.md) | warehouse and Opname module tables: locks, barcode history, Tugas Opname, the Opname password |
