@@ -14,6 +14,7 @@ export const ORDER_TYPES: { code: OrderType; label: string }[] = [
 
 export const STATE_LABELS: Record<string, string> = {
   PENDING: 'Pending',
+  DITAHAN: 'Ditahan',
   PROSES_GUDANG: 'Proses Gudang',
   READY: 'Ready To Send',
   IN_DELIVERY: 'In Delivery',
@@ -23,6 +24,7 @@ export const STATE_LABELS: Record<string, string> = {
 
 export const STATE_COLORS: Record<string, string> = {
   PENDING: 'gold',
+  DITAHAN: 'orange',
   PROSES_GUDANG: 'blue',
   READY: 'cyan',
   IN_DELIVERY: 'purple',
@@ -57,9 +59,11 @@ export interface OrderLine {
   diskon_nominal?: string
   /** Live computer stock, only on a PENDING order. */
   computer_stock?: number
-  qty_work_order?: number
+  /** Stock this PENDING order holds on its Ditahan work order. */
+  qty_reserved?: number
+  /** Once allocated: the work order line, always equal to qty_alokasi. */
+  qty_order?: number
   qty_ketemu?: number
-  selisih?: number
 }
 
 export interface Order {
@@ -86,8 +90,24 @@ export interface Order {
   work_order: string | null
   order_ditolak: string | null
   can_cancel: boolean
+  can_reserve: boolean
+  qty_reserved: number
   can_delivery_edit?: boolean
   lines: OrderLine[]
+}
+
+export interface ReserveLine {
+  barang: string
+  nama: string
+  qty_diminta: number
+  qty_reserved: number
+  computer_stock: number
+  reserve: number
+}
+
+export interface ReservePreview {
+  orders: { order: string; type: OrderType; tanggal: string; lines: ReserveLine[] }[]
+  can_post: boolean
 }
 
 export interface AllocationLine {
@@ -162,13 +182,12 @@ export interface WorkOrder {
     barang: string
     nama: string
     satuan: string
-    qty_diminta: number
+    qty_order: number
     qty_ketemu: number
     qty_hilang: number
     qty_terkirim: number | null
   }[]
   claims: Claim[]
-  can_cancel: boolean
   can_checkout: boolean
   can_print: boolean
   can_load: boolean
@@ -204,6 +223,11 @@ export const updateAlamat = (id: string, jenis_alamat: string) =>
   json<Order>(`/api/sales/orders/${enc(id)}/alamat/`, { method: 'PATCH', body: JSON.stringify({ jenis_alamat }) })
 
 export const cancelOrder = (id: string) => post<Order>(`/api/sales/orders/${enc(id)}/cancel/`)
+
+export const previewReserve = (orders: string[]) => post<ReservePreview>('/api/sales/orders/reserve/preview/', { orders })
+
+export const postReserve = (orders: string[]) =>
+  post<{ orders: { order: string; work_order: string | null; reserved: number }[] }>('/api/sales/orders/reserve/', { orders })
 
 export function listOrderDitolak(params: {
   page?: number

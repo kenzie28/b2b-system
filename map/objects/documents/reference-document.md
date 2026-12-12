@@ -3,7 +3,7 @@ type: object
 cluster: documents
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:35
 description: Every document id (A80 + type + yymmdd + user + serial), dibuat, update_terakhir
 ---
@@ -33,7 +33,7 @@ One table of ids lets [stock-log](../stock/stock-log.md), [work-order](../outbou
 
 ## If you change this
 
-- **Hits:** every document post (all call `buat`); order list (filters `document_type__in`, `backend/core/sales/views.py:68`); `kind_of` reads chars 4–5 of the id (`backend/core/sales/orders.py:87`); faktur and print pages; users with id above 9,999,999 cannot create documents
+- **Hits:** every document post (all call `buat`); order list (filters `document_type__in`, `backend/core/sales/views.py:73`); `kind_of` reads chars 4–5 of the id (`backend/core/sales/orders.py:87`); faktur and print pages; users with id above 9,999,999 cannot create documents
 - **Does not hit:** masters, [stock-opname](../stock/stock-opname.md), [tugas-opname](../gudang/tugas-opname.md), [barcode-histori](../gudang/barcode-histori.md): those have plain ids
 
 ## Surfaces

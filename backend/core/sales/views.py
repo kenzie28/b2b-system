@@ -34,9 +34,12 @@ def _order_summary(kind, order, stock_cache):
     state, work_order = reserve.order_overview(kind, order, lines)
     data = orders.serialize_header(kind, order)
     wo_lines = {}
+    held = {}
     if work_order is not None:
         wo_lines = {d.barang_id: d for d in work_order.details.all()}
     if state == PENDING:
+        # Stock this PENDING order holds on its DITAHAN work order (Reserve stock).
+        held = reserve.held_by_barang(work_order)
         # Live, not stored: what a PENDING order is waiting for.
         missing = [line.barang_id for line in lines if line.barang_id not in stock_cache]
         if missing:
@@ -46,11 +49,11 @@ def _order_summary(kind, order, stock_cache):
         item = orders.serialize_line(kind, line)
         if state == PENDING:
             item['computer_stock'] = stock_cache.get(line.barang_id, 0)
-        if work_order is not None:
+            item['qty_reserved'] = held.get(line.barang_id, 0)
+        elif work_order is not None:
             detail = wo_lines.get(line.barang_id)
-            item['qty_work_order'] = detail.qty_diminta if detail else 0
+            item['qty_order'] = detail.qty_order if detail else 0
             item['qty_ketemu'] = detail.qty_ketemu if detail else 0
-            item['selisih'] = item['qty_work_order'] - (line.qty_alokasi or 0)
         return item
 
     data.update({
@@ -58,6 +61,8 @@ def _order_summary(kind, order, stock_cache):
         'work_order': work_order.pk if work_order else None,
         'order_ditolak': ditolak.for_order(order.pk),
         'can_cancel': state == PENDING and kind.customer,
+        'can_reserve': state == PENDING and kind.customer,
+        'qty_reserved': sum(held.values()),
         'can_delivery_edit': bool(work_order and state == 'CLOSED' and fulfillment.can_delivery_edit(work_order, state)),
         'lines': [line_json(line) for line in lines],
     })
@@ -124,11 +129,32 @@ def order_alamat(request, pk):
 @master_api(['POST'])
 def order_cancel(request, pk):
     try:
-        reserve.cancel_order(pk)
+        released = reserve.cancel_order(pk, request.user)
     except PostError as exc:
         return _error(exc)
     kind, order = orders.load_order(pk)
-    return Response(_order_summary(kind, order, {}))
+    return Response({**_order_summary(kind, order, {}), 'released_work_orders': released})
+
+
+def _order_ids(request):
+    raw = _data(request).get('orders')
+    return raw if isinstance(raw, list) else []
+
+
+@master_api(['POST'])
+def order_reserve_preview(request):
+    try:
+        return Response(reserve.preview_reserve(_order_ids(request)))
+    except PostError as exc:
+        return _error(exc)
+
+
+@master_api(['POST'])
+def order_reserve(request):
+    try:
+        return Response(reserve.post_reserve(_order_ids(request), request.user), status=status.HTTP_201_CREATED)
+    except PostError as exc:
+        return _error(exc)
 
 
 # Order Ditolak ------------------------------------------------------------------------
@@ -243,16 +269,6 @@ def _wo_call(func, *args, created=False, **kwargs):
 @master_api(['GET'])
 def work_order_detail(request, pk):
     return _wo_call(fulfillment.work_order_detail, pk)
-
-
-@master_api(['POST'])
-def cancel_preview(request, pk):
-    return _wo_call(fulfillment.preview_cancel, pk, _data(request).get('entries'))
-
-
-@master_api(['POST'])
-def cancel_post(request, pk):
-    return _wo_call(fulfillment.post_cancel, pk, request.user, _data(request).get('entries'), created=True)
 
 
 @master_api(['POST'])

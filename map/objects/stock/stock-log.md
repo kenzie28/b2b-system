@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
-entity: backend/core/models/documents.py:867
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:874
 description: Append-only log: one row per stock move, dari → ke, referencing a document
 ---
 
@@ -18,10 +18,10 @@ Each row says "qty of barang went from dari to ke because of this document, by t
 
 ## Shape
 
-- tanggal (indexed), barang, dari, ke, reference_doc, qty ≠ 0, user; dari ≠ ke. `backend/core/models/documents.py:867`
-- Negative only for PE / DE. `backend/core/models/documents.py:1005`
+- tanggal (indexed), barang, dari, ke, reference_doc, qty ≠ 0, user; dari ≠ ke. `backend/core/models/documents.py:874`
+- Negative only for PE / DE. `backend/core/models/documents.py:1012`
 - Writer: `post_log`. `backend/core/sales/stock.py:222`
-- Read for WO state. `backend/core/sales/state.py:27`, `backend/core/sales/state.py:31`
+- Read for WO state. `backend/core/sales/state.py:30`, `backend/core/sales/state.py:34`
 
 ## Connected to
 

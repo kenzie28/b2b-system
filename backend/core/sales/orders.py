@@ -389,7 +389,7 @@ def create_order(kind, header_raw, lines_raw, user):
 
 
 def update_jenis_alamat(doc_id, value):
-    from .state import is_loaded
+    from .state import is_loaded, order_not_allocated
 
     with transaction.atomic():
         kind, order = load_order(doc_id, lock=True)
@@ -403,7 +403,8 @@ def update_jenis_alamat(doc_id, value):
                 errors=[field_error('Nilai harus ALAMAT_KIRIM, ALAMAT_TOKO, atau ALAMAT_PT.', field='jenis_alamat')],
             )
         work_order = work_order_for(doc_id)
-        if work_order is None:
+        # A DITAHAN work order (stock reserved on a PENDING order) is not in the gudang yet.
+        if work_order is None or order_not_allocated(work_order) is not None:
             raise PostError('Jenis alamat hanya dapat diubah pada order yang sudah di Proses Gudang.', status=409)
         if is_loaded(work_order):
             raise PostError('Jenis alamat tidak dapat diubah setelah load.', status=409)

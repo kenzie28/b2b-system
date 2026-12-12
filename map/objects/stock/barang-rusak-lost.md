@@ -4,13 +4,15 @@ cluster: stock
 universe: live
 status: verified
 verified: 2026-12-12 PENDING
-entity: backend/core/models/documents.py:831
+entity: backend/core/models/documents.py:838
 description: BR / BL: Barang Rusak / Barang Hilang, stock that left every lokasi; an open balance per barang that kembali puts back; no admin screen for now
 ---
 
 # BarangRusak (BR), BarangLost (BL)
 
 Stock that is damaged or missing: Barang Rusak and **Barang Hilang**. Code: `BarangRusak`, `BarangLost` (the product name changed from "Barang Lost" to "Barang Hilang" on 2026-12-12, owner; code names, the `BL` code, `LOST` and the `/lost/` URL stay), both on the abstract `StockWriteOff`; each is a document with its own ReferenceDocument.
+
+**Decision (owner, 2026-12-12): no admin screen for now.** The Gudang → Barang Rusak and Barang Lost pages were removed from the admin frontend so admins cannot mark or put back rusak / hilang stock. The gudang API (`catat`, `kembali`) is still there and the seed still uses it; the system writers below (checkout, agreement, Delivery Edit) are unchanged.
 
 ## Why this shape
 
@@ -32,11 +34,11 @@ The document codes: BR is Barang Rusak. Batal Reservasi used BR before; it was r
 
 ## Shape
 
-- dokumen PK, barang, lokasi, qty ≠ 0, sumber FK ReferenceDocument (nullable), keterangan ≤ 200. `backend/core/models/documents.py:831`, `backend/core/models/documents.py:859`, `backend/core/models/documents.py:870`
+- dokumen PK, barang, lokasi, qty ≠ 0, sumber FK ReferenceDocument (nullable), keterangan ≤ 200. `backend/core/models/documents.py:838`, `backend/core/models/documents.py:866`, `backend/core/models/documents.py:877`
 - `write_off`, `write_off_balance` (the posting primitive; callers hold `lock_barang`). `backend/core/sales/stock.py:302`, `backend/core/sales/stock.py:311`
 - Gudang `catat`, `kembali`, `saldo`. `backend/core/gudang/writeoff.py:72`, `backend/core/gudang/writeoff.py:107`, `backend/core/gudang/writeoff.py:147`
 - API `/api/gudang/rusak/`, `/api/gudang/lost/` (GET list + `saldo`, POST mark), `…/kembali/`. `backend/core/gudang/views.py:134`, `backend/core/gudang/views.py:155`
-- Agreement, DE and checkout writers. `backend/core/sales/fulfillment.py:586`, `backend/core/sales/fulfillment.py:869`, `backend/core/sales/fulfillment.py:336`
+- Agreement, DE and checkout writers. `backend/core/sales/fulfillment.py:540`, `backend/core/sales/fulfillment.py:823`, `backend/core/sales/fulfillment.py:290`
 
 ## Connected to
 

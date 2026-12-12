@@ -3,6 +3,7 @@ import { Alert, App as AntApp, Button, Checkbox, Dropdown, Input, Pagination, Se
 import { Link, useNavigate } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
+import ReserveModal from './ReserveModal.tsx'
 import SalesCsvModal from './SalesCsvModal.tsx'
 import { ORDER_EXAMPLES } from './csvExamples.ts'
 import { ORDER_TYPES, STATE_COLORS, STATE_LABELS, errorsOf, listOrders } from './api.ts'
@@ -38,6 +39,10 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
   const [errors, setErrors] = useState<RowError[]>([])
   const [tick, setTick] = useState(0)
   const [csvType, setCsvType] = useState<OrderType | null>(null)
+  // Reserve stock: only on the Pending filter.
+  const [selected, setSelected] = useState<string[]>([])
+  const [reserving, setReserving] = useState(false)
+  const pendingView = state === 'PENDING'
 
   useEffect(() => {
     let cancelled = false
@@ -58,6 +63,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
       .then((data) => {
         if (!cancelled) {
           setRows(data.results)
+          setSelected([])
           setTotal(data.count)
           setErrors([])
         }
@@ -124,7 +130,10 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
               setPage(1)
             }}
             options={[
-              ...Object.entries(STATE_LABELS).map(([value, label]) => ({ value, label })),
+              // Ditahan is a work-order state: its order is Pending.
+              ...Object.entries(STATE_LABELS)
+                .filter(([value]) => value !== 'DITAHAN')
+                .map(([value, label]) => ({ value, label })),
               { value: 'ALL', label: 'All' },
             ]}
           />
@@ -141,6 +150,11 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
           }}
           style={{ width: 280 }}
         />
+        {pendingView && (
+          <Button type="primary" disabled={selected.length === 0} onClick={() => setReserving(true)}>
+            Reserve Selected{selected.length ? ` (${selected.length})` : ''}
+          </Button>
+        )}
       </Space>
       {errors.length > 0 && <Alert type="error" showIcon title={errors.map(formatError).join(' ')} />}
       <Table
@@ -150,6 +164,15 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
         pagination={false}
         dataSource={rows}
         scroll={{ x: 'max-content' }}
+        rowSelection={
+          pendingView
+            ? {
+                selectedRowKeys: selected,
+                onChange: (keys) => setSelected(keys as string[]),
+                getCheckboxProps: (row: Order) => ({ disabled: !row.can_reserve }),
+              }
+            : undefined
+        }
         onRow={rowLink<Order>(navigate, (row) => `/orders/${row.id}`)}
         columns={[
           { title: 'Order', dataIndex: 'id' },
@@ -171,20 +194,32 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
               <div>
                 {row.lines.map((line) =>
                   line.qty_alokasi == null ? (
-                    // PENDING: what it is waiting for, against live computer stock.
-                    <div key={line.barang} className={(line.computer_stock ?? 0) < (line.min_qty_diminta ?? 0) ? 'text-danger' : undefined}>
+                    // PENDING: what it is waiting for, against live computer stock plus what it holds.
+                    <div
+                      key={line.barang}
+                      className={(line.computer_stock ?? 0) + (line.qty_reserved ?? 0) < (line.min_qty_diminta ?? 0) ? 'text-danger' : undefined}
+                    >
                       {line.barang} · {line.qty_diminta} / stock {line.computer_stock ?? '—'}
+                      {line.qty_reserved ? ` · reserved ${line.qty_reserved}` : ''}
                     </div>
                   ) : (
                     <div key={line.barang} className={line.qty_alokasi < line.qty_diminta ? 'text-danger' : undefined}>
                       {line.barang} · {line.qty_diminta} / {line.qty_alokasi}
-                      {line.qty_work_order != null && line.selisih ? ` · WO ${line.qty_work_order} (${line.selisih})` : ''}
                     </div>
                   ),
                 )}
               </div>
             ),
           },
+          ...(pendingView
+            ? [
+                {
+                  title: 'Reserved',
+                  render: (_: unknown, row: Order) =>
+                    `${row.qty_reserved} / ${row.lines.reduce((sum, line) => sum + line.qty_diminta, 0)}`,
+                },
+              ]
+            : []),
           {
             title: 'Work Order',
             dataIndex: 'work_order',
@@ -193,6 +228,17 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
         ]}
       />
       <Pagination style={{ marginTop: 12 }} current={page} total={total} pageSize={20} showSizeChanger={false} onChange={setPage} />
+      {reserving && (
+        <ReserveModal
+          orders={selected}
+          onClose={() => setReserving(false)}
+          onDone={(reserved) => {
+            message.success(reserved ? `${reserved} reserved.` : 'Nothing new to reserve.')
+            setReserving(false)
+            setTick((value) => value + 1)
+          }}
+        />
+      )}
       {csvType && (
         <SalesCsvModal
           open

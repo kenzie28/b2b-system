@@ -28,7 +28,7 @@ Code relies on these ids and tipes:
 |---|---|---|
 | `settings.GUDANG_ID` (default `GDG01`), tipe LANTAI | the gudang floor; every receipt lands here; Belum di rak | `backend/b2b_system/settings.py:199` |
 | tipe RAK | shelves of the one gudang; on `lokasi_available_stock()` when active | `backend/core/sales/stock.py:114` |
-| tipe PACKING (e.g. `PCK01`) | packing areas; checkout moves picks here | `backend/core/sales/fulfillment.py:228` |
+| tipe PACKING (e.g. `PCK01`) | packing areas; checkout moves picks here | `backend/core/sales/fulfillment.py:180` |
 | `DLV01`, tipe DELIVERY | on the truck (load) | `backend/core/sales/stock.py:36` |
 | `OUT01`, tipe DELIVERY | handed to the customer | `backend/core/sales/stock.py:36` |
 

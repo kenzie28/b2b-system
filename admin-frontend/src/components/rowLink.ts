@@ -8,7 +8,7 @@ export function rowClick<T>(open: (row: T, event: MouseEvent) => void) {
     className: 'clickable-row',
     onClick: (event: MouseEvent) => {
       const target = event.target as HTMLElement
-      if (target.closest('a, button, input, textarea, .ant-select, .ant-checkbox-wrapper')) {
+      if (target.closest('a, button, input, textarea, .ant-select, .ant-checkbox-wrapper, .ant-table-selection-column')) {
         return
       }
       if (window.getSelection()?.toString()) {

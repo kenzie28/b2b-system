@@ -1,4 +1,8 @@
-"""Work-order posts: cancel a claim, checkout, load, agreement, delivery edits after close, and the faktur file."""
+"""Work-order posts: checkout, load, agreement, delivery edits after close, and the faktur file.
+
+The admin cannot cancel a claim (owner, 2026-12-12; docs/design/pending-reserve.md). An RB is
+written only by checkout (the selisih) and by cancelling a PENDING order that holds stock.
+"""
 
 import csv
 import io
@@ -28,6 +32,7 @@ from .orders import details_of, load_order, resolve_address, touch
 from .reserve import pending_candidates, release_pending
 from .state import (
     CLOSED,
+    DITAHAN,
     IN_DELIVERY,
     PROSES_GUDANG,
     READY,
@@ -136,7 +141,7 @@ def work_order_detail(wo_id):
             'barang': line.barang_id,
             'nama': line.barang.nama,
             'satuan': line.barang.satuan,
-            'qty_diminta': line.qty_diminta,
+            'qty_order': line.qty_order,
             'qty_ketemu': line.qty_ketemu,
             'qty_hilang': missing.get(line.pk, 0),
         })
@@ -161,7 +166,6 @@ def work_order_detail(wo_id):
         ],
         'lines': lines,
         'claims': [_claim_json(claim) for claim in _claims(work_order)],
-        'can_cancel': state == PROSES_GUDANG,
         'can_checkout': state == PROSES_GUDANG,
         'can_print': state in (READY, IN_DELIVERY) or (state == CLOSED and is_loaded(work_order)),
         'can_load': state == READY,
@@ -169,58 +173,6 @@ def work_order_detail(wo_id):
         'can_delivery_edit': can_delivery_edit(work_order, state),
         'has_faktur': kind.code != 'KO' and is_handed_off(work_order) and bool(_faktur_lines(work_order)),
     }
-
-
-# Cancel a claim ---------------------------------------------------------------------
-
-def _cancel_plan(work_order, raw_entries):
-    if is_checked_out(work_order):
-        raise PostError('Work order sudah checkout. Batal reservasi tidak tersedia.', status=409)
-    claims = {claim.pk: claim for claim in _claims(work_order, open_only=True)}
-    entries, errors = _int_entries(raw_entries, key='id', minimum=1)
-    rows = []
-    for claim_id, qty in entries.items():
-        claim = claims.get(claim_id)
-        if claim is None:
-            errors.append(field_error(f'{claim_id} bukan reservasi terbuka pada work order ini.', field='id'))
-            continue
-        if qty > claim.sisa_db:
-            errors.append(field_error(f'{claim_id}: qty paling banyak {claim.sisa_db}.', field='qty'))
-            continue
-        rows.append({**_claim_json(claim), 'batal': qty, 'qty_sisa_baru': claim.sisa_db - qty})
-    if not rows and not errors:
-        errors.append(field_error('Isi qty pada minimal satu reservasi.'))
-    return rows, errors
-
-
-def preview_cancel(wo_id, raw_entries):
-    work_order = load_work_order(wo_id)
-    rows, errors = _cancel_plan(work_order, raw_entries)
-    return {'rows': rows, 'errors': errors, 'can_post': not errors}
-
-
-def post_cancel(wo_id, user, raw_entries):
-    with transaction.atomic():
-        work_order = load_work_order(wo_id, lock=True)
-        barang_ids = [line.barang_id for line in _lines(work_order)]
-        lock_barang(barang_ids)
-        rows, errors = _cancel_plan(work_order, raw_entries)
-        if errors:
-            raise PostError('Batal reservasi tidak dapat disimpan.', errors=errors)
-        touched = {row['barang'] for row in rows}
-        candidates = pending_candidates(touched)
-        created = []
-        lines = {line.barang_id: line for line in _lines(work_order)}
-        for row in rows:
-            doc = ReferenceDocument.buat('RB', user)
-            batal = ReservasiBatal.objects.create(dokumen=doc, stock_reservasi_id=row['id'], qty=row['batal'])
-            created.append(batal.pk)
-            line = lines[row['barang']]
-            line.qty_diminta -= row['batal']
-            line.save(update_fields=['qty_diminta'])
-        touch(work_order.pk)
-        retried = release_pending(candidates, user)
-        return {'reservasi_batal': created, 'work_orders_created': retried}
 
 
 # Checkout -----------------------------------------------------------------------
@@ -255,6 +207,8 @@ def _checkout_plan(work_order, lokasi_id, raw_entries):
     state = work_order_state(work_order)
     if is_checked_out(work_order):
         raise PostError('Checkout sudah diposting.', status=409)
+    if state == DITAHAN:
+        raise PostError('Work order ditahan: order masih PENDING.', status=409)
     if state != PROSES_GUDANG:
         raise PostError('Work order sudah ditutup.', status=409)
     errors = []
@@ -371,7 +325,7 @@ def print_data(wo_id):
         ],
         'lines_tidak_ditemukan': [
             {'barang': line.barang_id, 'nama': line.barang.nama, 'satuan': line.barang.satuan, 'qty': 0}
-            for line in lines if line.qty_ketemu == 0 and line.qty_diminta > 0
+            for line in lines if line.qty_ketemu == 0 and line.qty_order > 0
         ],
     }
     if kind.customer:

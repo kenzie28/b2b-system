@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:500
 description: OD: what an outbound order asked for and did not get, written once at its allocation; one per order at most, review-only
 ---
@@ -28,9 +28,9 @@ A `min_qty_ditunggu` order only reaches allocation when every line meets its min
 
 - Header: dokumen PK (`OD`), order OneToOne → ReferenceDocument (SO / KO / TO / OO only, `_validate_order_link`), tanggal of the allocation. `backend/core/models/documents.py:500`
 - Lines: unique per barang; snapshot `qty_diminta`, `min_qty_diminta` (NULL on OO), `qty_komputer`, `qty_alokasi`; `qty_ditolak = qty_diminta − qty_alokasi > 0` (check constraints); `alasan`. `backend/core/models/documents.py:524`
-- Written only by `allocate`. `backend/core/sales/reserve.py:78`
-- Line rule: `line_allocation`. `backend/core/sales/reserve.py:54`
-- Read API: list with filters `type`, `customer`, `online_store`, `order`, `tanggal_dari`, `tanggal_sampai`; detail. `backend/core/sales/ditolak.py:25`, `backend/core/sales/views.py:137`, `backend/core/sales/views.py:144`
+- Written only by `allocate`. `backend/core/sales/reserve.py:160`
+- Line rule: `line_allocation`. `backend/core/sales/reserve.py:62`
+- Read API: list with filters `type`, `customer`, `online_store`, `order`, `tanggal_dari`, `tanggal_sampai`; detail. `backend/core/sales/ditolak.py:25`, `backend/core/sales/views.py:163`, `backend/core/sales/views.py:170`
 
 ## Connected to
 

@@ -1,6 +1,6 @@
 # Design: Reserve available stock on a PENDING order, and WO `qty_order`
 
-Status: decided (2026-12-12); every open question answered by the owner. Nothing is built yet.
+Status: decided (2026-12-12); every open question answered by the owner. Built 2026-12-12: see [pending-reserve](../../map/processes/pending-reserve.md).
 
 ## Context
 

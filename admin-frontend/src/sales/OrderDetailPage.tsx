@@ -3,6 +3,7 @@ import { Alert, App as AntApp, Button, Descriptions, Popconfirm, Select, Table, 
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
+import ReserveModal from './ReserveModal.tsx'
 import { STATE_COLORS, STATE_LABELS, cancelOrder, errorsOf, getOrder, updateAlamat } from './api.ts'
 import type { Order, OrderLine } from './api.ts'
 
@@ -34,6 +35,7 @@ export default function OrderDetailPage() {
   const { message } = AntApp.useApp()
   const [order, setOrder] = useState<Order | null>(null)
   const [errors, setErrors] = useState<RowError[]>([])
+  const [reserving, setReserving] = useState(false)
 
   const reload = useCallback(() => {
     getOrder(id)
@@ -52,7 +54,9 @@ export default function OrderDetailPage() {
 
   const customerKind = order.type !== 'OO'
   const pending = order.state === 'PENDING'
+  const holding = pending && order.qty_reserved > 0
   // Jenis alamat changes only once the order is in the gudang, and not after load.
+  // A Pending order's work order (when it holds stock) is Ditahan, not in the gudang.
   const alamatEditable = !!order.work_order && (order.state === 'PROSES_GUDANG' || order.state === 'READY')
 
   return (
@@ -62,10 +66,17 @@ export default function OrderDetailPage() {
           {order.id} <Tag color={STATE_COLORS[order.state]}>{STATE_LABELS[order.state] ?? order.state}</Tag>
         </Typography.Title>
         <div className="toolbar">
+          {order.can_reserve && (
+            <Button onClick={() => setReserving(true)}>Reserve Stock</Button>
+          )}
           {order.can_cancel && (
             <Popconfirm
               title="Cancel this pending order?"
-              description="It becomes Batal and is never allocated."
+              description={
+                holding
+                  ? `It becomes Batal and is never allocated. The ${order.qty_reserved} reserved are freed for other orders.`
+                  : 'It becomes Batal and is never allocated.'
+              }
               onConfirm={async () => {
                 try {
                   setOrder(await cancelOrder(order.id))
@@ -97,8 +108,23 @@ export default function OrderDetailPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          title="Waiting for stock"
-          description="Some line's computer stock is below its min qty. The order is allocated automatically when stock goes up and every line is covered."
+          title={holding ? 'Pending · sebagian direservasi' : 'Waiting for stock'}
+          description={
+            holding
+              ? 'This order holds reserved stock on its Ditahan work order. It is allocated automatically when stock goes up and every line is covered, counting what it holds.'
+              : "Some line's computer stock is below its min qty. The order is allocated automatically when stock goes up and every line is covered."
+          }
+        />
+      )}
+      {reserving && (
+        <ReserveModal
+          orders={[order.id]}
+          onClose={() => setReserving(false)}
+          onDone={(reserved) => {
+            message.success(reserved ? `${reserved} reserved.` : 'Nothing new to reserve.')
+            setReserving(false)
+            reload()
+          }}
         />
       )}
       <Descriptions size="small" bordered column={2}>
@@ -167,9 +193,14 @@ export default function OrderDetailPage() {
                 {
                   title: 'Computer Stock (Now)',
                   render: (_: unknown, line: OrderLine) => {
-                    const short = (line.computer_stock ?? 0) < (line.min_qty_diminta ?? 0)
+                    const short = (line.computer_stock ?? 0) + (line.qty_reserved ?? 0) < (line.min_qty_diminta ?? 0)
                     return <span className={short ? 'text-danger' : undefined}>{line.computer_stock}</span>
                   },
+                },
+                { title: 'Reserved', dataIndex: 'qty_reserved' },
+                {
+                  title: 'Still Short',
+                  render: (_: unknown, line: OrderLine) => line.qty_diminta - (line.qty_reserved ?? 0),
                 },
               ]
             : [
@@ -198,14 +229,9 @@ export default function OrderDetailPage() {
                   },
                 },
               ]),
-          ...(order.work_order
+          ...(order.work_order && !pending && order.state !== 'BATAL'
             ? [
-                { title: 'Qty Work Order', dataIndex: 'qty_work_order' },
-                {
-                  title: 'Batal',
-                  dataIndex: 'selisih',
-                  render: (value: number) => (value ? <Tag color="orange">{value}</Tag> : '0'),
-                },
+                { title: 'Qty Order (WO)', dataIndex: 'qty_order' },
                 { title: 'Qty Ketemu', dataIndex: 'qty_ketemu' },
               ]
             : []),

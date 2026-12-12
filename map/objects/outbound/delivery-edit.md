@@ -3,8 +3,8 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
-entity: backend/core/models/documents.py:649
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:656
 description: Written by the agreement when a qty differs, and any number of times later on a closed, delivered order
 ---
 
@@ -20,10 +20,10 @@ At the agreement step the user enters `qty_diterima` per loaded line. If any lin
 
 ## Shape
 
-- Header: dokumen PK, order FK (SO/TO/KO/OO), tanggal, alasan. `backend/core/models/documents.py:649`
-- Lines: unique per barang, qty_asli ≥ 0, qty_selisih signed. `backend/core/models/documents.py:673`
-- `_agreement_plan`, `post_agreement`. `backend/core/sales/fulfillment.py:544`, `backend/core/sales/fulfillment.py:680`
-- Handed-off test. `backend/core/sales/state.py:31`
+- Header: dokumen PK, order FK (SO/TO/KO/OO), tanggal, alasan. `backend/core/models/documents.py:656`
+- Lines: unique per barang, qty_asli ≥ 0, qty_selisih signed. `backend/core/models/documents.py:680`
+- `_agreement_plan`, `post_agreement`. `backend/core/sales/fulfillment.py:498`, `backend/core/sales/fulfillment.py:634`
+- Handed-off test. `backend/core/sales/state.py:34`
 - After close: `current_delivered`, `can_delivery_edit`, `post_delivery_edit`. `backend/core/sales/fulfillment.py`
 
 ## Connected to

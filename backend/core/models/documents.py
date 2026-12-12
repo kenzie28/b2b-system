@@ -630,15 +630,22 @@ class WorkOrder(DocumentHeader):
 
 
 class WorkOrderDetail(models.Model):
+    """One barang on a work order. Map: map/objects/outbound/work-order.md.
+
+    ``qty_order`` is the qty asked of the gudang. Once the order is allocated it equals the
+    order line's qty_alokasi and never changes. While the order is still PENDING (the work
+    order is DITAHAN) it is the qty reserved so far. ``qty_ketemu`` is what checkout found.
+    """
+
     work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='details')
     barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='work_order_lines')
-    qty_diminta = models.IntegerField()
+    qty_order = models.IntegerField()
     qty_ketemu = models.IntegerField()
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['work_order', 'barang'], name='work_order_detail_barang_unique'),
-            nonnegative_qty('qty_diminta', 'work_order_detail_qty_diminta_nonnegative'),
+            nonnegative_qty('qty_order', 'work_order_detail_qty_order_nonnegative'),
             nonnegative_qty('qty_ketemu', 'work_order_detail_qty_ketemu_nonnegative'),
         ]
 

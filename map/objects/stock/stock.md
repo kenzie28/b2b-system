@@ -4,7 +4,7 @@ cluster: stock
 universe: live
 status: verified
 verified: 2026-12-12 PENDING
-entity: backend/core/models/documents.py:696
+entity: backend/core/models/documents.py:703
 description: Qty per (barang, lokasi); computer stock = rows on lokasi_available_stock() minus open claims
 ---
 
@@ -26,8 +26,8 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 
 ## Shape
 
-- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:696`
-- `masuk_sejak` kept in `save()`. `backend/core/models/documents.py:714`
+- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:703`
+- `masuk_sejak` kept in `save()`. `backend/core/models/documents.py:721`
 - `lock_barang`. `backend/core/sales/stock.py:64`
 - `_change_row`, `post_log`, `set_stock_qty`, `write_off`. `backend/core/sales/stock.py:199`, `backend/core/sales/stock.py:215`, `backend/core/sales/stock.py:241`, `backend/core/sales/stock.py:311`
 - `lokasi_available_stock` and computer stock. `backend/core/sales/stock.py:114`, `backend/core/sales/stock.py:153`

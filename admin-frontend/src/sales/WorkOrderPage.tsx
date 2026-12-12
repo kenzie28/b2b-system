@@ -58,9 +58,6 @@ export default function WorkOrderPage() {
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
 
-  // Cancel
-  const [cancelQty, setCancelQty] = useState<Record<string, string>>({})
-  const [cancelPreview, setCancelPreview] = useState<Rows | null>(null)
   // Checkout
   const [packingOptions, setPackingOptions] = useState<MasterRecord[]>([])
   const [packing, setPacking] = useState<string | undefined>()
@@ -117,7 +114,6 @@ export default function WorkOrderPage() {
 
   const openClaims = wo.claims.filter((claim) => claim.qty_sisa > 0)
   const loadedLines = wo.lines.filter((line) => line.qty_ketemu > 0)
-  const cancelEntries = Object.fromEntries(Object.entries(cancelQty).filter(([, value]) => value.trim() !== ''))
   const packEntries = packQty
   const agreementEntries = diterima
 
@@ -141,6 +137,15 @@ export default function WorkOrderPage() {
         </div>
       </div>
       <Errors errors={errors} />
+      {wo.state === 'DITAHAN' && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="Ditahan: the order is still Pending"
+          description="These claims hold stock reserved for the pending order. Checkout, print and load open once the order is allocated. Cancelling the order frees them."
+        />
+      )}
       <Descriptions size="small" bordered column={2}>
         <Descriptions.Item label="Order">
           <Link to={`/orders/${wo.order}`}>{wo.order}</Link> ({wo.type})
@@ -163,7 +168,7 @@ export default function WorkOrderPage() {
         columns={[
           { title: 'Barang', dataIndex: 'barang' },
           { title: 'Nama', dataIndex: 'nama' },
-          { title: 'Qty Diminta', dataIndex: 'qty_diminta' },
+          { title: wo.state === 'DITAHAN' ? 'Qty Order (Reserved So Far)' : 'Qty Order', dataIndex: 'qty_order' },
           { title: 'Qty Ketemu', dataIndex: 'qty_ketemu' },
           { title: 'Hilang', dataIndex: 'qty_hilang' },
           ...(wo.handed_off ? [{ title: 'Qty Terkirim', dataIndex: 'qty_terkirim' }] : []),
@@ -183,67 +188,6 @@ export default function WorkOrderPage() {
           { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
         ]}
       />
-
-      {wo.can_cancel && openClaims.length > 0 && (
-        <Card size="small" title="Cancel A Claim" style={{ marginTop: 16 }}>
-          <Table
-            size="small"
-            rowKey="id"
-            pagination={false}
-            dataSource={openClaims}
-            columns={[
-              { title: 'SR', dataIndex: 'id' },
-              { title: 'Barang', render: (_: unknown, claim: Claim) => `${claim.barang} · ${claim.nama}` },
-              { title: 'Lokasi', dataIndex: 'lokasi' },
-              { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
-              {
-                title: 'Batal Qty',
-                render: (_: unknown, claim: Claim) => (
-                  <Input
-                    size="small"
-                    style={{ width: 90 }}
-                    value={cancelQty[claim.id] ?? ''}
-                    onChange={(event) => setCancelQty({ ...cancelQty, [claim.id]: event.target.value })}
-                  />
-                ),
-              },
-            ]}
-          />
-          {cancelPreview && (
-            <Alert
-              style={{ marginTop: 8 }}
-              type="info"
-              title={`Will write ${cancelPreview.length} BR: ${cancelPreview.map((row) => `${row.id} −${row.batal}`).join(', ')}`}
-            />
-          )}
-          <Space style={{ marginTop: 8 }}>
-            <Button onClick={() => void call(() => woPost<{ rows: Rows }>(wo.id, 'cancel/preview', { entries: cancelEntries }), (r) => setCancelPreview(r.rows))}>
-              Review
-            </Button>
-            <Button
-              type="primary"
-              danger
-              loading={busy}
-              disabled={!cancelPreview}
-              onClick={() =>
-                void call(
-                  () => woPost<{ work_orders_created: string[] }>(wo.id, 'cancel', { entries: cancelEntries }),
-                  (r) => {
-                    message.success(
-                      `Cancel posted.${r.work_orders_created.length ? ` Waiting orders reserved: ${r.work_orders_created.join(', ')}` : ''}`,
-                    )
-                    setCancelQty({})
-                    setCancelPreview(null)
-                    reload()
-                  },
-                )
-              }
-            >
-              Post Cancel
-            </Button>
-          </Space>
-        </Card>
-      )}
 
       {wo.can_checkout && (
         <Card size="small" title="Checkout" style={{ marginTop: 16 }}>

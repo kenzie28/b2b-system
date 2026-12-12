@@ -6,4 +6,4 @@
 - [OnlineOrder (OO)](online-order.md) - Online store order; created only from CSV and allocated at once; no customer, no min_qty_diminta, never PENDING (verified)
 - [OrderDitolak (OD)](order-ditolak.md) - OD: what an outbound order asked for and did not get, written once at its allocation; one per order at most, review-only (verified)
 - [SalesOrder, KonsinyasiOrder, TransferOrder](outbound-orders.md) - SO / KO / TO: customer orders on OutboundOrder; created only from CSV and allocated (or PENDING) at once; never edited; state is derived (verified)
-- [WorkOrder (WO)](work-order.md) - Picking list for one order, written by its allocation (CSV confirm or pending release); its state is derived from SR/BR/RP and logs (verified)
+- [WorkOrder (WO)](work-order.md) - Picking list for one order, written by its allocation (CSV confirm or pending release) or earlier by Reserve stock (DITAHAN); qty_order = qty_alokasi; state derived from SR/RB/RP and logs (verified)

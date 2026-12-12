@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 universe: live
 description: New SO/KO/TO/OO only from CSV: upload -> stored -> preview grouped by grup with the allocation -> confirm inserts and allocates every order (or leaves it PENDING), or writes nothing
 consumes: [../objects/platform/pending-master-file.md, ../objects/masters/lokasi-customer.md, ../objects/masters/online-store.md, ../objects/masters/barang.md]
@@ -23,11 +23,11 @@ Creating orders only in bulk from the source systems keeps one entry path (decid
 ## Steps
 
 1. "New SO/KO/TO/OO" opens the import window with an example sheet. `admin-frontend/src/sales/OrderListPage.tsx`, `admin-frontend/src/sales/SalesCsvModal.tsx`
-2. Template: `order_template`. `backend/core/sales/views.py:159`
-3. Upload: `order_import` → `_store` → `inspect_orders`. `backend/core/sales/views.py:190`, `backend/core/sales/csv_import.py:177`
+2. Template: `order_template`. `backend/core/sales/views.py:185`
+3. Upload: `order_import` → `_store` → `inspect_orders`. `backend/core/sales/views.py:216`, `backend/core/sales/csv_import.py:177`
 4. Grouping and checks; allocation preview `allocation_preview`. `backend/core/sales/csv_import.py:134`. Grouping: `_group_orders` → `parse_header` / `parse_line`. `backend/core/sales/csv_import.py:82`, `backend/core/sales/orders.py:169`, `backend/core/sales/orders.py:231`
-5. Confirm: `order_import_confirm` → `confirm_orders` → `insert_order` → `place_order` (`backend/core/sales/reserve.py:125`). `backend/core/sales/views.py:207`, `backend/core/sales/csv_import.py:192`, `backend/core/sales/orders.py:363`
-6. No edit or delete afterwards; a PENDING order can only be cancelled. `backend/core/sales/views.py:107`, `backend/core/sales/views.py:125`
+5. Confirm: `order_import_confirm` → `confirm_orders` → `insert_order` → `place_order` (`backend/core/sales/reserve.py:223`). `backend/core/sales/views.py:233`, `backend/core/sales/csv_import.py:192`, `backend/core/sales/orders.py:363`
+6. No edit or delete afterwards; a PENDING order can only be cancelled or have stock reserved for it ([pending-reserve](pending-reserve.md)). `backend/core/sales/views.py:112`, `backend/core/sales/views.py:130`
 
 ## If you change this
 

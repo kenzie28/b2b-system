@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:307
 description: Correction of a receipt: Salah Kirim or Barang Rusak, signed qty_delta per line
 ---
@@ -34,7 +34,7 @@ A PB is never changed; each PE stacks on top, and the current receipt is the PB 
 
 ## If you change this
 
-- **Hits:** `correct`, `suggest_correction`, `post_existing_cost`; gudang and rak stock; StockLog negative-qty rule (`backend/core/models/documents.py:903`); PO detail screen correction form
+- **Hits:** `correct`, `suggest_correction`, `post_existing_cost`; gudang and rak stock; StockLog negative-qty rule (`backend/core/models/documents.py:910`); PO detail screen correction form
 - **Does not hit:** the PB row itself
 
 ## Surfaces

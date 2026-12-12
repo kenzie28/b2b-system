@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:43
 description: Customer (6-char id, limit_kredit) and CustomerPIC
 ---
@@ -32,7 +32,7 @@ Same Partner base and default_pic ownership check as [supplier](supplier.md). Or
 
 ## If you change this
 
-- **Hits:** `SPECS['customer']`; order list search on customer nama (`backend/core/sales/views.py:68`); order summary `customer_nama`; seed ids CUST01, CUST02
+- **Hits:** `SPECS['customer']`; order list search on customer nama (`backend/core/sales/views.py:73`); order summary `customer_nama`; seed ids CUST01, CUST02
 - **Does not hit:** OnlineOrder
 
 ## Surfaces

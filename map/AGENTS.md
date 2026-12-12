@@ -9,7 +9,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | [CONTEXT.md](CONTEXT.md) | how to walk the map, and what each universe means |
 | [objects/](objects/CONTEXT.md) | one card per model, in clusters: masters, documents, inbound, outbound, stock, gudang, platform |
 | [effects/](effects/CONTEXT.md) | "changing X: open these cards", known drift, what points in from outside |
-| [processes/](processes/CONTEXT.md) | the 12 flows that run: System Controls, sign-in, registration, seed, Pembelian, order CSV (allocates) → fulfillment, pending release, KP, Pindah barang, Cetak Barcode, Tugas Opname |
+| [processes/](processes/CONTEXT.md) | the 13 flows that run: System Controls, sign-in, registration, seed, Pembelian, order CSV (allocates) → fulfillment, pending release, pending reserve, KP, Pindah barang, Cetak Barcode, Tugas Opname |
 | [_meta/schema.md](_meta/schema.md) | card types, frontmatter, the four universes |
 | `_templates/`, `_tools/` | card starters; `index.py` and `links.py` |
 
@@ -33,10 +33,11 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | OD / Order Ditolak | what an order asked for and did not get at its allocation; at most one per order, review-only | `OrderDitolak` |
 | Alokasi | deciding an order once: `qty_komputer` snapshot, `qty_alokasi` per line, OD for the rest, WO + claims; at CSV confirm or on release from PENDING | `reserve.allocate` |
 | Lokasi available stock | the lokasi stock is sold from, in claim order: active rak by id, then the lantai | `lokasi_available_stock()` |
-| PENDING | an SO / KO / TO with `min_qty_ditunggu` and some line below `min_qty_diminta`: nothing allocated, released when stock goes up | derived state |
+| PENDING | an SO / KO / TO with `min_qty_ditunggu` and some line below `min_qty_diminta`: nothing allocated, released when stock goes up; the admin may reserve free stock for it (WO DITAHAN) | derived state |
+| DITAHAN | the WO of a PENDING order that holds reserved stock; no gudang action until the order is allocated | derived WO state |
 | Proses Gudang | an order with a WO not yet checked out (was PICKING) | `PROSES_GUDANG` |
 | BATAL (order) | a PENDING order cancelled by the admin; no OD | `OutboundOrder.batal` |
-| SR / RB / RP | claim stock / cancel a claim / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |
+| SR / RB / RP | claim stock / close a claim's rest (checkout selisih or PENDING-order cancel; never by hand) / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |
 | BP / Pindah barang | move stock between lokasi | `BarangPindah` |
 | Belum di rak | stock on the lantai, not yet put on a rak | `Stock` rows at the lantai |
 | DE | delivery correction | `DeliveryEdit` |

@@ -133,7 +133,7 @@ class DomainConstraintTests(TestCase):
         line = WorkOrderDetail.objects.create(
             work_order=work,
             barang=self.barang,
-            qty_diminta=5,
+            qty_order=5,
             qty_ketemu=0,
         )
         claim = StockReservasi.objects.create(

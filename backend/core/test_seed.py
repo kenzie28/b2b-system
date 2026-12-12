@@ -116,3 +116,13 @@ class SeedTestScriptTests(TestCase):
         self.assertTrue(BarangRusak.objects.filter(sumber__document_type='DE').exists())
         self.assertGreaterEqual(write_off_balance(BarangRusak).get('0001001', 0), 2)
         self.assertTrue(BarangLost.objects.filter(sumber__document_type='WO').exists())
+
+        # A PENDING SO that holds stock on a DITAHAN work order, and no manual Batal Reservasi:
+        # every RB is a checkout selisih (its claim has an RP).
+        from core.models import ReservasiBatal, StockReservasi, WorkOrder
+        from core.sales.state import work_order_state
+
+        ditahan = [wo for wo in WorkOrder.objects.all() if work_order_state(wo) == 'DITAHAN']
+        self.assertEqual(len(ditahan), 1)
+        self.assertTrue(StockReservasi.objects.filter(work_order_detail__work_order=ditahan[0]).exists())
+        self.assertFalse(ReservasiBatal.objects.filter(stock_reservasi__packing__isnull=True).exists())

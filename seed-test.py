@@ -18,7 +18,8 @@ What you get (ids are printed at the end):
   min_qty_ditunggu not met (PENDING).
 - Penjualan, one order per state: Pending, Batal, Proses Gudang, Ready To Send, In Delivery,
   and Closed (exact, with an agreement Delivery Edit, with Delivery Edits after close, with a
-  short checkout, cancelled before delivery).
+  short checkout, nothing found at checkout), and a Pending order that holds stock (Reserve
+  stock: its work order is Ditahan).
 - Konsinyasi and Transfer Orders in every state; Online Orders in every state they can reach
   (Proses Gudang, Ready To Send, In Delivery, Closed: online orders never wait for stock).
 - An open PO for 0001005: receive it to release the PENDING orders.
@@ -248,8 +249,8 @@ class Seeder:
         from core.sales import fulfillment, reserve
 
         a = self.lokasi_a
-        names = ['PROSES_GUDANG', 'READY', 'DELIVERY', 'EXACT', 'AGREE_DE', 'LATER_DE', 'SHORT', 'CANCELLED',
-                 'PENDING', 'BATAL']
+        names = ['PROSES_GUDANG', 'READY', 'DELIVERY', 'EXACT', 'AGREE_DE', 'LATER_DE', 'SHORT', 'NOTHING',
+                 'PENDING', 'BATAL', 'HELD']
         so = self.import_orders('SO', [
             *self.customer_rows('PROSES_GUDANG', a, [('0001001', 8, ''), ('0001004', 4, '')]),
             *self.customer_rows('READY', a, [('0001001', 6, '')]),
@@ -258,13 +259,15 @@ class Seeder:
             *self.customer_rows('AGREE_DE', a, [('0001001', 6, ''), ('0001004', 3, '')]),
             *self.customer_rows('LATER_DE', a, [('0001002', 8, '')]),
             *self.customer_rows('SHORT', a, [('0001004', 5, '')]),
-            *self.customer_rows('CANCELLED', a, [('0001001', 2, '')]),
+            *self.customer_rows('NOTHING', a, [('0001001', 2, '')]),
             # 0001005 has no stock: these wait for the open PO.
             *self.customer_rows('PENDING', a, [('0001005', 10, 10)], ditunggu=1),
             *self.customer_rows('BATAL', a, [('0001005', 3, 3)], ditunggu=1),
+            # Far more than there is: it waits, and at the end holds what is left (Reserve stock).
+            *self.customer_rows('HELD', a, [('0001001', 200, 200), ('0001005', 5, 5)], ditunggu=1),
         ])
         so = dict(zip(names, so))
-        reserve.cancel_order(so['BATAL'])
+        reserve.cancel_order(so['BATAL'], self.user)
 
         # KO, TO and OO in every state they can reach.
         others = self.import_other_types()
@@ -288,13 +291,13 @@ class Seeder:
         self.checkout(wo['SHORT'], short={'0001004': 3})
         self.deliver(wo['SHORT'])
 
-        fulfillment.post_cancel(wo['CANCELLED'], self.user, {claim['id']: claim['qty_sisa'] for claim in self.claims(wo['CANCELLED'])})
+        self.checkout(wo['NOTHING'], short={'0001001': 0})
 
         labels = {
             'PENDING': 'SO Pending', 'BATAL': 'SO Batal', 'PROSES_GUDANG': 'SO Proses Gudang',
             'READY': 'SO Ready To Send', 'DELIVERY': 'SO In Delivery', 'EXACT': 'SO Closed, exact',
             'AGREE_DE': 'SO Closed, Delivery Edit at agreement', 'SHORT': 'SO Closed, short checkout',
-            'CANCELLED': 'SO Closed, cancelled (no Delivery Edit offered)',
+            'NOTHING': 'SO Closed, nothing found at checkout (no Delivery Edit offered)',
         }
         for name, label in labels.items():
             self.note(label, so[name] + (f' (WO {wo[name]})' if wo.get(name) else ''))
@@ -302,6 +305,10 @@ class Seeder:
 
         self.advance_other_types(others)
         self.allocation_cases()
+
+        # Last, so it holds only what nothing else needs: 0001001 left on the gudang. 0001005 has none.
+        held = reserve.post_reserve([so['HELD']], self.user)['orders'][0]
+        self.note('SO Pending, holds stock (WO Ditahan)', f'{so["HELD"]} (WO {held["work_order"]}, {held["reserved"]} held)')
 
     # Every state for KO, TO and OO. OO has no Pending or Batal: only customer orders wait for stock.
     STATE_ITEMS = {
@@ -363,7 +370,7 @@ class Seeder:
             for state, (items, ditunggu) in self.STATE_ITEMS.items():
                 rows += self.customer_rows(state, lokasi, items, ditunggu)
             result.update({(code, state): pk for state, pk in zip(self.STATE_ITEMS, self.import_orders(code, rows))})
-            reserve.cancel_order(result[(code, 'BATAL')])
+            reserve.cancel_order(result[(code, 'BATAL')], self.user)
         day = self.today.isoformat()
         oo_states = [state for state in self.STATE_ITEMS if state not in ('PENDING', 'BATAL')]
         rows = []

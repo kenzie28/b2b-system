@@ -384,7 +384,7 @@ class PendingOrderTests(PurchaseFixture):
         po = self.make_po()
         pb, released = service.receive(po.pk, {'lines': [{'barang': '0001234', 'qty': '6'}]}, self.user)
         self.assertEqual(len(released), 1)
-        self.assertEqual(WorkOrder.objects.get().details.get().qty_diminta, 6)
+        self.assertEqual(WorkOrder.objects.get().details.get().qty_order, 6)
         line = order.details.get()
         self.assertEqual((line.qty_komputer, line.qty_alokasi), (6, 6))
         od_line = order.dokumen.ditolak.details.get()
