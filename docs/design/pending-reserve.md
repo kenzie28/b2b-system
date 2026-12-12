@@ -1,6 +1,6 @@
 # Design: Reserve available stock on a PENDING order, and WO `qty_order`
 
-Status: draft for the owner's review (2026-12-12). Nothing is built yet.
+Status: decided (2026-12-12); every open question answered by the owner. Nothing is built yet.
 
 ## Context
 
@@ -100,9 +100,9 @@ These change to "PENDING = lines not allocated":
 - PENDING order page: per line computer stock now (as today), reserved, still short; buttons **Reserve stock** and **Cancel**.
 - Work order page: DITAHAN banner, every action disabled. Columns `qty_order`, `ketemu`.
 
-## Open questions for the owner
+## No "allocate now" (owner, 2026-12-12)
 
-1. **Release with what is held.** Should the admin also be able to say "stop waiting, allocate now with what is reserved" on a PENDING order (the rest becomes an OD, the min is ignored)? Not in this design yet.
+A PENDING order that holds stock is never shipped with only what it holds. It is allocated by the normal rule when every line is covered, or the admin cancels it (which frees its claims, above) and makes a new order, which goes through CSV intake and the allocation as usual.
 
 ## Critical files
 
