@@ -21,7 +21,7 @@ Owner decisions (2026-12-12):
 
 ## Terms
 
-- **Lokasi available stock** (`lokasi_available_stock()`, today `sellable_walk()` in `backend/core/sales/stock.py:114`, renamed in this change): the ordered list of lokasi that stock can be sold from. It is every active rak in id order, then the gudang floor (LANTAI `GDG01`) if active. Packing, DLV01, OUT01, inactive rak, and Barang Rusak / Lost are not on it. It is used twice:
+- **Lokasi available stock** (`lokasi_available_stock()`, today `sellable_walk()` in `backend/core/sales/stock.py:114`, renamed in this change): the ordered list of lokasi that stock can be sold from. It is every active rak in id order, then the gudang floor (LANTAI `GDG01`) if active. Packing, DLV01, OUT01, inactive rak, and Barang Rusak / Hilang are not on it. It is used twice:
   - *counting*: computer stock = qty on these lokasi − open claims;
   - *claiming*: `take_slices()` takes from the first rak first, then the next, and the floor last. For example, an allocation of 8 can become an SR of 5 on RAK01 plus 3 on GDG01.
 - **Allocation**: writing `qty_komputer` / `qty_alokasi` on every line, the OrderDitolak if any line has a selisih, and the WO with its SR claims. It happens once per order: at confirm, or when a PENDING order is released.
@@ -137,7 +137,7 @@ Triggers. "Whenever stock goes up" means whenever `computer_stock` rises for a b
 | Agreement, Salah Kirim returns to the lantai             | `fulfillment.py:699`                                     | wired |
 | Delivery edit after close, Salah Kirim returns           | `fulfillment.py:942`                                     | wired |
 | Pindah barang into an available lokasi                   | `backend/core/gudang/service.py:186`                     | wired |
-| Barang Rusak / Lost kembali                              | `backend/core/gudang/writeoff.py:121`                    | wired |
+| Barang Rusak / Hilang kembali                              | `backend/core/gudang/writeoff.py:121`                    | wired |
 
 The candidate filter changes from "`min_qty_ditunggu`, no WO, some line below min now" to "PENDING".
 

@@ -332,7 +332,7 @@ def post_checkout(wo_id, user, lokasi_id, raw_entries):
                     user=user,
                     keterangan=f'Checkout {work_order.pk}, reservasi {claim.pk}',
                 )
-                # The missing qty is lost, not gone: a BL keeps it until it is found (kembali).
+                # The missing qty is hilang, not gone: a BL (Barang Hilang) keeps it until it is found (kembali).
                 write_off(
                     BarangLost,
                     barang_id=barang_id,

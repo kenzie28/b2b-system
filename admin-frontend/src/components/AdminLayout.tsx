@@ -22,6 +22,19 @@ type NavItem = {
 const NAV: NavItem[] = [
   { label: 'Home', to: '/', end: true },
   {
+    label: 'Master',
+    to: '/master',
+    children: [
+      { label: 'Supplier', to: '/suppliers' },
+      { label: 'Customer', to: '/customers' },
+      { label: 'Barang', to: '/barang' },
+      { label: 'Stock Lokasi', to: '/lokasi-stock' },
+      { label: 'Konsinyasi Lokasi', to: '/konsinyasi-lokasi' },
+      { label: 'Online Store', to: '/online-stores' },
+    ],
+  },
+  { label: 'Pembelian', to: '/purchase-orders' },
+  {
     label: 'Penjualan',
     to: '/penjualan',
     children: [
@@ -34,21 +47,24 @@ const NAV: NavItem[] = [
       { label: 'Order Ditolak', to: '/order-ditolak' },
     ],
   },
-  { label: 'Pembelian', to: '/purchase-orders' },
-  { label: 'Pindah Barang', to: '/pindah-barang', heading: 'Gudang' },
-  { label: 'Belum Di Rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
-  { label: 'Stock Per Lokasi', to: '/stock-per-lokasi' },
-  { label: 'Barang Rusak', to: '/barang-rusak' },
-  { label: 'Barang Lost', to: '/barang-lost' },
-  { label: 'Cetak Barcode', to: '/cetak-barcode' },
-  { label: 'Barcode Ganda', to: '/barcode-ganda', badge: 'barcode_ganda' },
+  {
+    label: 'Gudang',
+    to: '/gudang',
+    children: [
+      { label: 'Pindah Barang', to: '/pindah-barang' },
+      { label: 'Belum Di Rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
+      { label: 'Stock Per Lokasi', to: '/stock-per-lokasi' },
+      {
+        label: 'Barcode',
+        to: '/barcode',
+        children: [
+          { label: 'Cetak Barcode', to: '/cetak-barcode' },
+          { label: 'Barcode Ganda', to: '/barcode-ganda', badge: 'barcode_ganda' },
+        ],
+      },
+    ],
+  },
   { label: 'Tugas Opname 🔒', to: '/opname/tugas', heading: 'Opname' },
-  { label: 'Supplier', to: '/suppliers', heading: 'Master' },
-  { label: 'Customer', to: '/customers' },
-  { label: 'Barang', to: '/barang' },
-  { label: 'Stock Lokasi', to: '/lokasi-stock' },
-  { label: 'Konsinyasi Lokasi', to: '/konsinyasi-lokasi' },
-  { label: 'Online Store', to: '/online-stores' },
   {
     label: 'Settings',
     to: '/settings',
@@ -86,7 +102,50 @@ export default function AdminLayout() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
 
   const isUnder = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`)
-  const groupActive = (item: NavItem) => (item.children ?? []).some((child) => isUnder(child.to))
+  // A group is active when any page below it (at any depth) is open.
+  const groupActive = (item: NavItem): boolean =>
+    (item.children ?? []).some((child) => (child.children ? groupActive(child) : isUnder(child.to)))
+  // Counts of every badge below a group, so a collapsed group still shows them.
+  const badgeTotal = (item: NavItem): number =>
+    (item.badge ? badges[item.badge] : 0) + (item.children ?? []).reduce((sum, child) => sum + badgeTotal(child), 0)
+
+  const renderItem = (item: NavItem, child: boolean) => {
+    const base = child ? 'app-nav-item app-nav-child' : 'app-nav-item'
+    if (item.children) {
+      const open = openGroups[item.to] ?? groupActive(item)
+      const hidden = open ? 0 : badgeTotal(item)
+      return (
+        <div key={item.to}>
+          <button
+            type="button"
+            className={`${base} app-nav-group-toggle`}
+            aria-expanded={open}
+            onClick={() => setOpenGroups((current) => ({ ...current, [item.to]: !open }))}
+          >
+            <span>
+              {item.label}
+              {hidden ? <span className="app-nav-badge">{hidden}</span> : null}
+            </span>
+            <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+          </button>
+          {open ? <div className="app-nav-children">{item.children.map((sub) => renderItem(sub, true))}</div> : null}
+        </div>
+      )
+    }
+    if (item.action === 'logout') {
+      return (
+        <button key={item.to} type="button" className={`${base} app-nav-action`} disabled={loggingOut} onClick={() => void onLogout()}>
+          {loggingOut ? 'Logging Out…' : item.label}
+        </button>
+      )
+    }
+    return (
+      <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `${base}${isActive ? ' active' : ''}`}>
+        {item.label}
+        {item.badge && badges[item.badge] ? <span className="app-nav-badge">{badges[item.badge]}</span> : null}
+      </NavLink>
+    )
+  }
 
   useEffect(() => {
     ringkasan()
@@ -134,58 +193,7 @@ export default function AdminLayout() {
             {NAV.filter((item) => !item.systemAdmin || user?.is_system_admin).map((item) => (
               <div key={item.to}>
                 {item.heading ? <div className="app-nav-heading">{item.heading}</div> : null}
-                {item.children ? (
-                  (() => {
-                    const open = openGroups[item.to] ?? groupActive(item)
-                    return (
-                      <>
-                        <button
-                          type="button"
-                          className="app-nav-item app-nav-group-toggle"
-                          aria-expanded={open}
-                          onClick={() => setOpenGroups((current) => ({ ...current, [item.to]: !open }))}
-                        >
-                          <span>{item.label}</span>
-                          <span aria-hidden="true">{open ? '▾' : '▸'}</span>
-                        </button>
-                        {open ? (
-                          <div className="app-nav-children">
-                            {item.children.map((child) =>
-                              child.action === 'logout' ? (
-                                <button
-                                  key={child.to}
-                                  type="button"
-                                  className="app-nav-item app-nav-child app-nav-action"
-                                  disabled={loggingOut}
-                                  onClick={() => void onLogout()}
-                                >
-                                  {loggingOut ? 'Logging Out…' : child.label}
-                                </button>
-                              ) : (
-                              <NavLink
-                                key={child.to}
-                                to={child.to}
-                                className={({ isActive }) => `app-nav-item app-nav-child${isActive ? ' active' : ''}`}
-                              >
-                                {child.label}
-                              </NavLink>
-                              ),
-                            )}
-                          </div>
-                        ) : null}
-                      </>
-                    )
-                  })()
-                ) : (
-                  <NavLink
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) => `app-nav-item${isActive ? ' active' : ''}`}
-                  >
-                    {item.label}
-                    {item.badge && badges[item.badge] ? <span className="app-nav-badge">{badges[item.badge]}</span> : null}
-                  </NavLink>
-                )}
+                {renderItem(item, false)}
               </div>
             ))}
           </div>

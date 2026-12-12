@@ -11,7 +11,7 @@ What you get (ids are printed at the end):
 - Masters: suppliers, customers with PICs and lokasi, barang, stock lokasi, konsinyasi lokasi KNS01, online stores.
 - Pembelian: a received PO, a received PO with a Penerimaan Edit, an open PO, a cancelled PO.
 - Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and on the lantai (GDG01),
-  Barang Rusak marked and partly back on the rak, and Barang Lost from a short checkout.
+  Barang Rusak marked and partly back on the rak, and Barang Hilang from a short checkout.
 - Allocation cases for SO, KO and TO, each with an Order Ditolak: a line below min_qty_diminta
   (DI_BAWAH_MIN_QTY), stock short of qty_diminta (STOCK_KURANG), no stock at all so every line is
   rejected and the order is Closed with no work order (STOCK_KOSONG), min_qty_ditunggu met, and

@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 universe: live
 description: manage.py seed_test_data [--reset] for sample masters; ./seed-test.py for documents in every flow and state
 consumes: [../objects/platform/master-registry.md]
@@ -16,7 +16,7 @@ Loads fixed sample data into the local database for development and tests.
 
 The input is constants in the command. Masters go through `create_record` / `save_rows`, so they pass the same validation as the UI; existing ids are skipped. Sample stock rows are written straight to `Stock` (no StockLog, no document). `--reset` deletes those ids first.
 
-`./seed-test.py` (repo root) always deletes the local SQLite file (owner, 2026-12-11: test data is never kept), migrates, runs `seed_test_data`, then drives every flow through the real services: POs (received, with a Penerimaan Edit, open, an open one for 0001005 to receive by hand and release the PENDING orders, cancelled), Pindah barang and Cetak Barcode, a Barang Rusak marked on RAK01 and partly back (kembali), SO, KO and TO in all six states (Pending, Batal, Proses Gudang, Ready To Send, In Delivery, Closed) and OO in its four (online orders never wait, so no Pending or Batal), allocation cases for SO, KO and TO against barang 0001007 (10 in stock when each type's file is confirmed; a receipt tops it up between types): a line below `min_qty_diminta` (OD `DI_BAWAH_MIN_QTY`), stock short of `qty_diminta` (OD `STOCK_KURANG`), no stock left so every line is rejected and the order is Closed with no WO (OD `STOCK_KOSONG`), `min_qty_ditunggu` met, and `min_qty_ditunggu` not met (Pending), plus closed SO variants (exact, agreement DE, two DEs after close, short checkout, which writes a Barang Lost, cancelled; the later DE with Barang Rusak writes a Barang Rusak), a Konsinyasi Penjualan from the closed KO, Tugas Opname with password `opname123`, and System Controls rows. Stock comes only from PB logs, so it adds up. It never touches MySQL.
+`./seed-test.py` (repo root) always deletes the local SQLite file (owner, 2026-12-11: test data is never kept), migrates, runs `seed_test_data`, then drives every flow through the real services: POs (received, with a Penerimaan Edit, open, an open one for 0001005 to receive by hand and release the PENDING orders, cancelled), Pindah barang and Cetak Barcode, a Barang Rusak marked on RAK01 and partly back (kembali), SO, KO and TO in all six states (Pending, Batal, Proses Gudang, Ready To Send, In Delivery, Closed) and OO in its four (online orders never wait, so no Pending or Batal), allocation cases for SO, KO and TO against barang 0001007 (10 in stock when each type's file is confirmed; a receipt tops it up between types): a line below `min_qty_diminta` (OD `DI_BAWAH_MIN_QTY`), stock short of `qty_diminta` (OD `STOCK_KURANG`), no stock left so every line is rejected and the order is Closed with no WO (OD `STOCK_KOSONG`), `min_qty_ditunggu` met, and `min_qty_ditunggu` not met (Pending), plus closed SO variants (exact, agreement DE, two DEs after close, short checkout, which writes a Barang Hilang, cancelled; the later DE with Barang Rusak writes a Barang Rusak), a Konsinyasi Penjualan from the closed KO, Tugas Opname with password `opname123`, and System Controls rows. Stock comes only from PB logs, so it adds up. It never touches MySQL.
 
 ## Why this shape
 

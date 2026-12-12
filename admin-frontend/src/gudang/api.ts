@@ -26,35 +26,12 @@ function query(params: Record<string, string | number | undefined>) {
 
 export type Peran = 'LANTAI' | 'RAK' | 'RAK_NONAKTIF' | 'PACKING'
 
-/** dari role -> ke roles allowed (mirrors core/gudang/service.py ALLOWED). Rusak and lost are not lokasi. */
+/** dari role -> ke roles allowed (mirrors core/gudang/service.py ALLOWED). Rusak and hilang are not lokasi. */
 export const ALLOWED: Record<Peran, Peran[]> = {
   LANTAI: ['RAK'],
   RAK: ['RAK', 'LANTAI'],
   RAK_NONAKTIF: ['RAK', 'LANTAI'],
   PACKING: ['RAK', 'LANTAI'],
-}
-
-/** Rusak (BR) or lost (BL): stock that left every lokasi. See core/gudang/writeoff.py. */
-export type Jenis = 'rusak' | 'lost'
-
-export interface WriteOff {
-  id: string
-  tanggal: string
-  user: string
-  barang: string
-  nama: string
-  lokasi: string
-  /** > 0 taken off the lokasi, < 0 put back on it (kembali). */
-  qty: number
-  sumber: string | null
-  keterangan: string
-}
-
-export interface WriteOffLine {
-  barang: string
-  lokasi: string
-  qty: string
-  keterangan: string
 }
 
 export interface Lokasi {
@@ -147,14 +124,6 @@ export const barcodeCheck = (barcode: string, barang: string) =>
 export const barcodeSuggest = (id: string) => json<{ barcode: string }>(`${BASE}/barcode/${enc(id)}/saran/`)
 export const cetakBarcode = (id: string, body: { barcode?: string; otomatis?: boolean }) =>
   send<BarcodeDetail>(`${BASE}/barcode/${enc(id)}/cetak/`, 'POST', body)
-export const listWriteOffs = (jenis: Jenis, params: { page?: number; barang?: string }) =>
-  json<{ count: number; results: WriteOff[]; saldo: { barang: string; nama: string; qty: number }[] }>(
-    `${BASE}/${jenis}/${query(params)}`,
-  )
-export const postWriteOffs = (jenis: Jenis, lines: WriteOffLine[]) =>
-  send<{ rows: WriteOff[] }>(`${BASE}/${jenis}/`, 'POST', { lines })
-export const postKembali = (jenis: Jenis, lines: WriteOffLine[]) =>
-  send<{ rows: WriteOff[]; work_orders: string[] }>(`${BASE}/${jenis}/kembali/`, 'POST', { lines })
 export const barcodeGanda = () => json<GandaGroup[]>(`${BASE}/barcode/ganda/`)
 
 export function formatUmur(hours: number | null) {

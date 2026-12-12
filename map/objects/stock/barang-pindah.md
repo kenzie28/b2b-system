@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:805
 description: A stock move between two lokasi inside the warehouse (Pindah barang)
 ---
@@ -14,7 +14,7 @@ One move of one barang from one lokasi to another. Code: `BarangPindah`. Screen:
 
 ## Why this shape
 
-Every BP is paired with one StockLog (same qty, BP as reference), so the log stays the single trail while the BP records intent. Which moves are allowed depends on the warehouse **role** of each end (lantai, rak, inactive rak, packing), not on `tipe` alone. Rusak and lost are not roles any more: they are [barang-rusak-lost](barang-rusak-lost.md) documents. Qty is limited to stock minus open claims; packed qty waiting for its load stays on the packing area. A move from outside into the lantai or an active rak runs [pending-release](../../processes/pending-release.md). Pindah barang replaced Putaway; the old purchasing putaway endpoint still writes BPs but no screen calls it.
+Every BP is paired with one StockLog (same qty, BP as reference), so the log stays the single trail while the BP records intent. Which moves are allowed depends on the warehouse **role** of each end (lantai, rak, inactive rak, packing), not on `tipe` alone. Rusak and hilang are not roles any more: they are [barang-rusak-lost](barang-rusak-lost.md) documents. Qty is limited to stock minus open claims; packed qty waiting for its load stays on the packing area. A move from outside into the lantai or an active rak runs [pending-release](../../processes/pending-release.md). Pindah barang replaced Putaway; the old purchasing putaway endpoint still writes BPs but no screen calls it.
 
 ## Shape
 

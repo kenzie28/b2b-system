@@ -1,6 +1,6 @@
 """In-warehouse stock admin: Pindah barang, Belum di rak, Stock per lokasi, Cetak Barcode.
 
-Rusak and lost stock (BarangRusak, BarangLost) is in writeoff.py.
+Rusak and hilang stock (BarangRusak, BarangLost) is in writeoff.py.
 
 Map: map/processes/pindah-barang.md and cetak-barcode.md. Every stock change goes through the posting layer in
 core.sales.stock: lock_barang first, then post_log, so a row never goes below 0 and
@@ -55,7 +55,7 @@ ROLE_LABEL = {
 }
 
 # dari role -> ke roles allowed. See map/processes/pindah-barang.md.
-# Rusak and lost are not lokasi: mark them in writeoff.py.
+# Rusak and hilang are not lokasi: mark them in writeoff.py.
 ALLOWED = {
     LANTAI: {RAK},
     RAK: {RAK, LANTAI},

@@ -1,9 +1,9 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 universe: live
-description: After any post that raises computer stock (receipt, WO cancel, agreement or delivery-edit returns, Pindah barang, Rusak / Lost kembali; Opname when built), allocate PENDING orders that are now covered, oldest first
+description: After any post that raises computer stock (receipt, WO cancel, agreement or delivery-edit returns, Pindah barang, Rusak / Hilang kembali; Opname when built), allocate PENDING orders that are now covered, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]
 produces: [../objects/outbound/work-order.md, ../objects/stock/reservasi.md, ../objects/outbound/order-ditolak.md]
 ---
@@ -24,7 +24,7 @@ Before a post raises computer stock, it collects the PENDING orders (lines not a
 
 1. `pending_candidates`. `backend/core/sales/reserve.py:170`
 2. `release_pending` → `allocate` → `create_work_order`. `backend/core/sales/reserve.py:188`, `backend/core/sales/reserve.py:78`
-3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:484`); WO cancel (`backend/core/sales/fulfillment.py:211`); agreement Salah Kirim returns (`backend/core/sales/fulfillment.py:699`); Salah Kirim returns on a delivery edit after close (`backend/core/sales/fulfillment.py:942`); Pindah barang into the lantai or an active rak (`backend/core/gudang/service.py:186`); Rusak / Lost kembali (`backend/core/gudang/writeoff.py:121`)
+3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:484`); WO cancel (`backend/core/sales/fulfillment.py:211`); agreement Salah Kirim returns (`backend/core/sales/fulfillment.py:699`); Salah Kirim returns on a delivery edit after close (`backend/core/sales/fulfillment.py:942`); Pindah barang into the lantai or an active rak (`backend/core/gudang/service.py:186`); Rusak / Hilang kembali (`backend/core/gudang/writeoff.py:121`; no admin screen since 2026-12-12)
 4. **Not wired yet:** an Opname count that finds stock (`qty_fisik > qty_komputer`). No opname count post exists; when it is built it must call `pending_candidates` before and `release_pending` after (owner, 2026-12-12). See [stock-opname](../objects/stock/stock-opname.md).
 
 ## If you change this

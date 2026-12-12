@@ -49,7 +49,7 @@ class ReferenceDocument(models.Model):
         RESERVASI_PACKING = 'RP', 'Reservasi Packing'
         BARANG_PINDAH = 'BP', 'Barang Pindah'
         BARANG_RUSAK = 'BR', 'Barang Rusak'
-        BARANG_LOST = 'BL', 'Barang Lost'
+        BARANG_LOST = 'BL', 'Barang Hilang'
         ORDER_DITOLAK = 'OD', 'Order Ditolak'
 
     ID_PREFIX = 'A80'
@@ -829,7 +829,7 @@ class BarangPindah(DocumentHeader):
 
 
 class StockWriteOff(DocumentHeader):
-    """Stock that left every lokasi (rusak or lost), or came back from it.
+    """Stock that left every lokasi (rusak or hilang), or came back from it.
 
     qty > 0: taken off ``lokasi``. qty < 0: put back on ``lokasi`` (kembali). The open
     balance per barang is the sum of qty and never goes below 0. ``sumber`` is the document
@@ -874,8 +874,8 @@ class BarangLost(StockWriteOff):
 
     class Meta:
         constraints = [nonzero_qty('qty', 'barang_lost_qty_nonzero')]
-        verbose_name = 'barang lost'
-        verbose_name_plural = 'barang lost'
+        verbose_name = 'barang hilang'
+        verbose_name_plural = 'barang hilang'
 
 
 class StockOpname(models.Model):

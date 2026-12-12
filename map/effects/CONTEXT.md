@@ -22,7 +22,7 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 | anything that raises computer stock (a new post) | [pending-release](../processes/pending-release.md) (it must call the release hook), [stock-opname](../objects/stock/stock-opname.md) |
 | claims (SR / RB / RP) | [reservasi](../objects/stock/reservasi.md), [work-order](../objects/outbound/work-order.md), [fulfillment](../processes/fulfillment.md), [pindah-barang](../processes/pindah-barang.md) (packed-waiting rule) |
 | StockLog rules or what states read from it | [stock-log](../objects/stock/stock-log.md), [work-order](../objects/outbound/work-order.md) (loaded / handed off) |
-| rusak or lost stock (BR / BL), kembali | [barang-rusak-lost](../objects/stock/barang-rusak-lost.md), [stock](../objects/stock/stock.md), [fulfillment](../processes/fulfillment.md), [delivery-edit](../objects/outbound/delivery-edit.md), [pending-release](../processes/pending-release.md) |
+| rusak or hilang stock (BR / BL), kembali | [barang-rusak-lost](../objects/stock/barang-rusak-lost.md), [stock](../objects/stock/stock.md), [fulfillment](../processes/fulfillment.md), [delivery-edit](../objects/outbound/delivery-edit.md), [pending-release](../processes/pending-release.md) |
 | opname counts (building the later screens) | [stock-opname](../objects/stock/stock-opname.md), [tugas-opname](../objects/gudang/tugas-opname.md), [pending-release](../processes/pending-release.md) (found stock releases PENDING orders), `git show 07c6a30:docs/gudang-flow.md` "Opname counts (later)" |
 
 ## Pembelian
@@ -49,7 +49,7 @@ A catalog. Find the thing you are changing, open the cards listed, and read thei
 | Changing | Open |
 |---|---|
 | allowed moves, warehouse roles, Belum di rak | [pindah-barang](../processes/pindah-barang.md), [barang-pindah](../objects/stock/barang-pindah.md), [lokasi-stock](../objects/masters/lokasi-stock.md) |
-| barcodes | [cetak-barcode](../processes/cetak-barcode.md), [barcode-histori](../objects/gudang/barcode-histori.md), [kunci](../objects/gudang/kunci.md) |
+| barcodes (sidebar Gudang → Barcode → Cetak Barcode, Barcode Ganda) | [cetak-barcode](../processes/cetak-barcode.md), [barcode-histori](../objects/gudang/barcode-histori.md), [kunci](../objects/gudang/kunci.md) |
 | opname password or assignments | [tugas-opname](../processes/tugas-opname.md), [opname-akses](../objects/gudang/opname-akses.md) |
 | employee names from HRD (`HRD_SYSTEM_KEY`, `core/karyawan.py`) | [hrd-session](../objects/platform/hrd-session.md), [tugas-opname](../objects/gudang/tugas-opname.md), [system-controls](../processes/system-controls.md) |
 | who may sign in, the system admin, System Controls | [system-controls](../processes/system-controls.md), [akses-b2b](../objects/platform/akses-b2b.md), [hrd-session](../objects/platform/hrd-session.md) |

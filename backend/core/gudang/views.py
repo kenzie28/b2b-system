@@ -132,7 +132,7 @@ def barcode_ganda(request):
 
 @master_api(['GET', 'POST'])
 def write_off(request, jenis):
-    """Rusak or lost: GET the open balance and the documents, POST marks qty (BR / BL)."""
+    """Rusak or hilang: GET the open balance and the documents, POST marks qty (BR / BL)."""
     try:
         model = writeoff.model_for(jenis)
         if request.method == 'POST':
@@ -153,7 +153,7 @@ def write_off(request, jenis):
 
 @master_api(['POST'])
 def write_off_kembali(request, jenis):
-    """Put rusak or lost qty back on the lantai or a rak."""
+    """Put rusak or hilang qty back on the lantai or a rak."""
     try:
         rows, work_orders = writeoff.kembali(jenis, _data(request).get('lines'), request.user)
     except PostError as exc:

@@ -109,7 +109,7 @@ class SeedTestScriptTests(TestCase):
         self.assertEqual(KonsinyasiPenjualan.objects.count(), 1)
         self.assertEqual(TugasOpname.objects.count(), 2)
         self.assertEqual(AksesB2B.objects.count(), 3)
-        # Rusak: 2 still open from Gudang, plus the Delivery Edit Barang Rusak. Lost: the short checkout.
+        # Rusak: 2 still open from Gudang, plus the Delivery Edit Barang Rusak. Hilang: the short checkout.
         from core.models import BarangLost, BarangRusak
         from core.sales.stock import write_off_balance
 

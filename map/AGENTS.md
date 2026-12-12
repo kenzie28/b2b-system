@@ -20,7 +20,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | Barang | item / SKU, 7-digit id | `Barang` |
 | Lokasi stock | a stock place. One gudang: its lantai (floor, `settings.GUDANG_ID`, default `GDG01`), rak (shelf), packing; outside it delivery (DLV01 truck, OUT01 handed over, after which a store's stock is not tracked) | `LokasiStock` |
 | Lantai | the gudang floor: stock that has no rak yet | `LokasiStock` tipe LANTAI |
-| BR / BL | Barang Rusak / Barang Lost: stock that left every lokasi, and can come back (kembali) | `BarangRusak`, `BarangLost` |
+| BR / BL | Barang Rusak / Barang Hilang: stock that left every lokasi, and can come back (kembali); no admin screen for now | `BarangRusak`, `BarangLost` |
 | Lokasi customer | a customer's store + ship-to address | `LokasiCustomer` |
 | PIC | contact person | `SupplierPIC`, `CustomerPIC` |
 | Pembelian | purchasing (inbound); sidebar "Pembelian" | PO, PB, PE |
@@ -46,4 +46,4 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 
 ## Status at a glance
 
-Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only and allocated at confirm, PENDING and its release, Order Ditolak, WO, claims, DE, KP), Gudang (Pindah barang, barcodes) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/lost as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).
+Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only and allocated at confirm, PENDING and its release, Order Ditolak, WO, claims, DE, KP), Gudang (Pindah barang, barcodes) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/hilang as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).

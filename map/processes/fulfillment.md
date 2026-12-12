@@ -1,9 +1,9 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 universe: live
-description: WO: cancel claims (RB) -> checkout to a PACKING lokasi (RP; RB + opname + Barang Lost for shortages) -> load to DLV01 -> agreement to OUT01, plus KonsinyasiStock for a KO (DE if qty differs) -> faktur CSV
+description: WO: cancel claims (RB) -> checkout to a PACKING lokasi (RP; RB + opname + Barang Hilang for shortages) -> load to DLV01 -> agreement to OUT01, plus KonsinyasiStock for a KO (DE if qty differs) -> faktur CSV
 consumes: [../objects/outbound/work-order.md, ../objects/stock/reservasi.md, ../objects/stock/stock.md]
 produces: [../objects/stock/reservasi.md, ../objects/stock/stock-log.md, ../objects/stock/stock-opname.md, ../objects/outbound/delivery-edit.md, ../objects/stock/stock.md]
 ---
@@ -14,7 +14,7 @@ Takes a work order from claimed stock to delivered stock. Each step has a previe
 
 ## Input → Movement → Output
 
-**Cancel** writes RBs against open claims and lowers `qty_diminta`. **Checkout** takes the found qty per claim and a packing lokasi (tipe PACKING): one RP per claim, a StockLog claim lokasi → packing; missing units become an RB, a StockOpname and a [Barang Lost](../objects/stock/barang-rusak-lost.md) (BL, sumber the WO) that lowers the stock row. **Load** logs every packed qty packing → `DLV01` under the WO id. **Agreement** takes `qty_diterima` per loaded line and logs `DLV01` → `OUT01`; for a KO the same qty also goes into the KonsinyasiStock of the customer's [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) (owner, 2026-12-12). Short units going back to the lantai (`settings.GUDANG_ID`) for Salah Kirim, or off the truck into a [Barang Rusak](../objects/stock/barang-rusak-lost.md) (BR, sumber the DE) for Barang Rusak (owner, 2026-12-11); if any qty differs a DE is written and used as the reference. **Faktur** is a CSV of accepted lines (not for KO). **Delivery edit after close**: on a closed, delivered order the admin enters the qty the customer has now; returns go to the lantai (Salah Kirim) or become a [Barang Rusak](../objects/stock/barang-rusak-lost.md) (BR, sumber the DE) for Barang Rusak, increases come from sellable stock; any number of times. On a KO, returns must still be in KonsinyasiStock, and every change moves it too.
+**Cancel** writes RBs against open claims and lowers `qty_diminta`. **Checkout** takes the found qty per claim and a packing lokasi (tipe PACKING): one RP per claim, a StockLog claim lokasi → packing; missing units become an RB, a StockOpname and a [Barang Hilang](../objects/stock/barang-rusak-lost.md) (BL, sumber the WO) that lowers the stock row. **Load** logs every packed qty packing → `DLV01` under the WO id. **Agreement** takes `qty_diterima` per loaded line and logs `DLV01` → `OUT01`; for a KO the same qty also goes into the KonsinyasiStock of the customer's [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) (owner, 2026-12-12). Short units going back to the lantai (`settings.GUDANG_ID`) for Salah Kirim, or off the truck into a [Barang Rusak](../objects/stock/barang-rusak-lost.md) (BR, sumber the DE) for Barang Rusak (owner, 2026-12-11); if any qty differs a DE is written and used as the reference. **Faktur** is a CSV of accepted lines (not for KO). **Delivery edit after close**: on a closed, delivered order the admin enters the qty the customer has now; returns go to the lantai (Salah Kirim) or become a [Barang Rusak](../objects/stock/barang-rusak-lost.md) (BR, sumber the DE) for Barang Rusak, increases come from sellable stock; any number of times. On a KO, returns must still be in KonsinyasiStock, and every change moves it too.
 
 ## Why this shape
 

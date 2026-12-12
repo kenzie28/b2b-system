@@ -22,7 +22,6 @@ import CetakBarcodePage from './gudang/CetakBarcodePage.tsx'
 import LabelPrintPage from './gudang/LabelPrintPage.tsx'
 import PindahPage from './gudang/PindahPage.tsx'
 import StockLokasiPage from './gudang/StockLokasiPage.tsx'
-import WriteOffPage from './gudang/WriteOffPage.tsx'
 import OpnameGate from './opname/OpnameGate.tsx'
 import TugasOpnamePage from './opname/TugasOpnamePage.tsx'
 import SystemControlsPage from './system/SystemControlsPage.tsx'
@@ -75,8 +74,6 @@ export default function App() {
         <Route path="/pindah-barang" element={<PindahPage />} />
         <Route path="/belum-di-rak" element={<BelumDiRakPage />} />
         <Route path="/stock-per-lokasi" element={<StockLokasiPage />} />
-        <Route path="/barang-rusak" element={<WriteOffPage key="rusak" jenis="rusak" />} />
-        <Route path="/barang-lost" element={<WriteOffPage key="lost" jenis="lost" />} />
         <Route path="/cetak-barcode" element={<CetakBarcodePage />} />
         <Route path="/cetak-barcode/:id" element={<CetakBarcodePage />} />
         <Route path="/barcode-ganda" element={<BarcodeGandaPage />} />

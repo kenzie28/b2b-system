@@ -1,6 +1,6 @@
-"""Barang Rusak (BR) and Barang Lost (BL): stock that is not on any lokasi.
+"""Barang Rusak (BR) and Barang Hilang (BL, code BarangLost): stock that is not on any lokasi.
 
-Map: map/objects/stock/barang-rusak-lost.md. Rusak and lost are not lokasi. Marking takes
+Map: map/objects/stock/barang-rusak-lost.md. Rusak and hilang are not lokasi. Marking takes
 qty off a warehouse lokasi into an open balance per barang; kembali puts it back on the
 lantai or an active rak. Delivery Edit (Barang Rusak) and checkout (missing qty) write the
 same documents through core.sales.stock.write_off.
@@ -25,7 +25,7 @@ from .service import (
     role_of,
 )
 
-# Lokasi roles qty can be marked rusak or lost from, and roles it can come back to.
+# Lokasi roles qty can be marked rusak or hilang from, and roles it can come back to.
 FROM_ROLES = {LANTAI, RAK, RAK_NONAKTIF, PACKING}
 BACK_ROLES = {LANTAI, RAK}
 
@@ -70,7 +70,7 @@ def _parse(raw_lines):
 
 
 def catat(jenis, raw_lines, user):
-    """Mark qty on warehouse lokasi as rusak or lost: one BR/BL per line, all or nothing."""
+    """Mark qty on warehouse lokasi as rusak or hilang: one BR/BL per line, all or nothing."""
     model = model_for(jenis)
     lines, errors = _parse(raw_lines)
     for line in lines:
@@ -105,7 +105,7 @@ def catat(jenis, raw_lines, user):
 
 
 def kembali(jenis, raw_lines, user):
-    """Put rusak or lost qty back on the lantai or an active rak; releases PENDING orders."""
+    """Put rusak or hilang qty back on the lantai or an active rak; releases PENDING orders."""
     from core.sales import reserve
 
     model = model_for(jenis)
@@ -145,7 +145,7 @@ def kembali(jenis, raw_lines, user):
 
 
 def saldo(jenis):
-    """Barang with an open rusak or lost balance, in id order."""
+    """Barang with an open rusak or hilang balance, in id order."""
     model = model_for(jenis)
     balance = write_off_balance(model)
     names = dict(Barang.objects.filter(pk__in=list(balance)).values_list('pk', 'nama'))

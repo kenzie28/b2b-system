@@ -2,7 +2,7 @@
 # Stock
 
 - [BarangPindah (BP)](barang-pindah.md) - A stock move between two lokasi inside the warehouse (Pindah barang) (verified)
-- [BarangRusak (BR), BarangLost (BL)](barang-rusak-lost.md) - BR / BL: stock that left every lokasi as rusak or lost; an open balance per barang that kembali puts back (verified)
+- [BarangRusak (BR), BarangLost (BL)](barang-rusak-lost.md) - BR / BL: Barang Rusak / Barang Hilang, stock that left every lokasi; an open balance per barang that kembali puts back; no admin screen for now (verified)
 - [StockReservasi, ReservasiBatal, ReservasiPacking](reservasi.md) - SR / RB / RP: claim stock at a lokasi for a WO line; cancel part of a claim; pack it to a packing area (verified)
 - [StockLog](stock-log.md) - Append-only log: one row per stock move, dari → ke, referencing a document (verified)
 - [StockOpname](stock-opname.md) - A counted stock correction; today written only by checkout when units are missing (verified)

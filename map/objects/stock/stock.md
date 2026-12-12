@@ -3,14 +3,14 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:696
 description: Qty per (barang, lokasi); computer stock = rows on lokasi_available_stock() minus open claims
 ---
 
 # Stock
 
-How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over the rows on `lokasi_available_stock()` (renamed from `sellable_walk`, 2026-12-12: the active rak in id order, then the lantai `settings.GUDANG_ID`) minus open claims. It is what an order line's `qty_komputer` snapshots at allocation, and claims are taken along the same list, first rak first. Rusak and lost stock is on no row: see [barang-rusak-lost](barang-rusak-lost.md).
+How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over the rows on `lokasi_available_stock()` (renamed from `sellable_walk`, 2026-12-12: the active rak in id order, then the lantai `settings.GUDANG_ID`) minus open claims. It is what an order line's `qty_komputer` snapshots at allocation, and claims are taken along the same list, first rak first. Rusak and hilang stock is on no row: see [barang-rusak-lost](barang-rusak-lost.md).
 
 ## Why this shape
 
@@ -22,7 +22,7 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 |---|---|---|
 | PB receive and PE increase (`_increase`) | the PB / PE is the trail | `backend/core/purchasing/service.py:428` |
 | PE decrease on the lantai | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:479` |
-| `write_off`: mark / kembali rusak or lost, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:311` |
+| `write_off`: mark / kembali rusak or hilang, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:311` |
 
 ## Shape
 

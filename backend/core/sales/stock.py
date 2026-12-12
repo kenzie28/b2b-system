@@ -31,7 +31,7 @@ from core.models import (
     StockReservasi,
 )
 
-# Registered DELIVERY ids (map/objects/masters/lokasi-stock.md). Rusak and lost stock is
+# Registered DELIVERY ids (map/objects/masters/lokasi-stock.md). Rusak and hilang stock is
 # not a lokasi: it is a BarangRusak / BarangLost document (see write_off below).
 DLV01 = 'DLV01'
 OUT01 = 'OUT01'
@@ -294,13 +294,13 @@ def post_konsinyasi(*, barang_id, lokasi_id, qty, reference_doc, user, when=None
     )
 
 
-# Rusak and lost ------------------------------------------------------------------
+# Rusak and hilang ------------------------------------------------------------------
 
 WRITE_OFF_MODELS = {'RUSAK': BarangRusak, 'LOST': BarangLost}
 
 
 def write_off_balance(model, barang_ids=None):
-    """{barang_id: open qty} still rusak (BarangRusak) or lost (BarangLost)."""
+    """{barang_id: open qty} still rusak (BarangRusak) or hilang (BarangLost)."""
     qs = model.objects.all()
     if barang_ids is not None:
         qs = qs.filter(barang_id__in=list(barang_ids))

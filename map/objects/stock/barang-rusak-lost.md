@@ -3,25 +3,25 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/documents.py:831
-description: BR / BL: stock that left every lokasi as rusak or lost; an open balance per barang that kembali puts back
+description: BR / BL: Barang Rusak / Barang Hilang, stock that left every lokasi; an open balance per barang that kembali puts back; no admin screen for now
 ---
 
 # BarangRusak (BR), BarangLost (BL)
 
-Stock that is damaged or missing. Code: `BarangRusak`, `BarangLost`, both on the abstract `StockWriteOff`; each is a document with its own ReferenceDocument. Screens: Gudang → Barang Rusak, Barang Lost.
+Stock that is damaged or missing: Barang Rusak and **Barang Hilang**. Code: `BarangRusak`, `BarangLost` (the product name changed from "Barang Lost" to "Barang Hilang" on 2026-12-12, owner; code names, the `BL` code, `LOST` and the `/lost/` URL stay), both on the abstract `StockWriteOff`; each is a document with its own ReferenceDocument.
 
 ## Why this shape
 
-**Decision (owner, 2026-12-11): rusak and lost are not a lokasi.** They replaced the HIL01 and RSK01 [lokasi-stock](../masters/lokasi-stock.md) rows. A document with qty > 0 takes qty off a lokasi; one with qty < 0 (kembali) puts qty back on a lokasi. The open balance per barang is the sum of qty and never goes below 0. The owner chose "can be undone": repaired or found stock comes back to the lantai or a rak, and that runs [pending-release](../../processes/pending-release.md) because computer stock rises.
+**Decision (owner, 2026-12-11): rusak and hilang are not a lokasi.** They replaced the HIL01 and RSK01 [lokasi-stock](../masters/lokasi-stock.md) rows. A document with qty > 0 takes qty off a lokasi; one with qty < 0 (kembali) puts qty back on a lokasi. The open balance per barang is the sum of qty and never goes below 0. The owner chose "can be undone": repaired or found stock comes back to the lantai or a rak, and that runs [pending-release](../../processes/pending-release.md) because computer stock rises.
 
 The document is the trail: like PB receipts, a write-off changes the [stock](stock.md) row directly and writes no [stock-log](stock-log.md) (a StockLog needs two lokasi). `sumber` names the document that caused it.
 
 | Writer | Kind | lokasi | sumber |
 |---|---|---|---|
-| Gudang → mark rusak / mark lost | BR / BL | LANTAI, RAK (also inactive), PACKING; qty ≤ stock minus open claims (and minus packed qty waiting for its load) | empty |
-| Gudang → kembali | BR / BL, qty < 0 | LANTAI or an active RAK; qty ≤ open balance | empty |
+| `catat` (gudang API, no screen) | BR / BL | LANTAI, RAK (also inactive), PACKING; qty ≤ stock minus open claims (and minus packed qty waiting for its load) | empty |
+| `kembali` (gudang API, no screen) | BR / BL, qty < 0 | LANTAI or an active RAK; qty ≤ open balance | empty |
 | Agreement, alasan Barang Rusak: the short units | BR | `DLV01` (they come off the truck) | the agreement's DE |
 | Delivery Edit after close, alasan Barang Rusak | BR | OUT01, where the units came back from (for a KO, its KonsinyasiStock goes down too) | the DE |
 | Checkout, qty not found | BL | the claim's lokasi | the WO |
@@ -47,14 +47,14 @@ The document codes: BR is Barang Rusak. Batal Reservasi used BR before; it was r
 
 ## If you change this
 
-- **Hits:** `WriteOffPage.tsx`; sidebar; `post_checkout`; `_plan_moves` / `post_agreement`; `_delivery_edit_moves` / `post_delivery_edit`; computer stock (a write-off lowers a sellable row; kembali raises one); seed `gudang()` step
+- **Hits:** `post_checkout`; `_plan_moves` / `post_agreement`; `_delivery_edit_moves` / `post_delivery_edit`; computer stock (a write-off lowers a sellable row; kembali raises one); seed `gudang()` step
 - **Does not hit:** claims (RB / RP), StockLog
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| Gudang → Barang Rusak, Barang Lost | read / write |
+| `/api/gudang/rusak/`, `/api/gudang/lost/` | read / write (no admin screen since 2026-12-12) |
 | Work order → Delivery Edit (Barang Rusak), Checkout | write |
 
 ## See

@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---
@@ -18,7 +18,7 @@ Every quantity is a [stock](../stock/stock.md) row keyed by (barang, lokasi), so
 
 **Decision (owner, 2026-12-11): one gudang, no GUDANG tipe.** The gudang is not a row. Inside it, stock sits on the **LANTAI** (the floor: received, no rak yet) or on a **RAK**; a **PACKING** row is a packing area. There is one LANTAI, `settings.GUDANG_ID` (default `GDG01`): registration refuses LANTAI on any other id, and code reads the floor by that id. A RAK has no parent: the old `gudang` FK and its "RAK must have a GUDANG parent" rule are gone.
 
-**Decision (owner, 2026-12-11): rusak and lost are not lokasi.** The old HIL01 (lost) and RSK01 (damaged) rows are gone. Rusak and lost stock is a [Barang Rusak / Barang Lost](../stock/barang-rusak-lost.md) document: it takes qty off a lokasi into an open balance and can be put back.
+**Decision (owner, 2026-12-11): rusak and hilang are not lokasi.** The old HIL01 (lost) and RSK01 (damaged) rows are gone. Rusak and hilang stock is a [Barang Rusak / Barang Hilang](../stock/barang-rusak-lost.md) document: it takes qty off a lokasi into an open balance and can be put back.
 
 **Decision (owner, 2026-12-12): no TOKO or KONSINYASI tipe.** After a TO is handed over (`OUT01`), this system stops tracking that stock. A store's stock may come back into scope later, and the owner will design that then. A consignment store is a [KonsinyasiLokasi](konsinyasi-lokasi.md), with its own KonsinyasiStock. The `customer_lokasi` FK that only these tipes used is gone.
 
@@ -38,7 +38,7 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 
 - id, nama, tipe (default RAK), aktif. `backend/core/models/masters.py:175`
 - Registration: LANTAI only for `settings.GUDANG_ID`; refuses to deactivate a RAK that still holds stock. `backend/core/registration/services.py:159`, `backend/core/registration/services.py:477`
-- Warehouse roles for Pindah barang and Rusak / Lost: LANTAI, RAK, RAK_NONAKTIF, PACKING. `backend/core/gudang/service.py:81`
+- Warehouse roles for Pindah barang and Rusak / Hilang: LANTAI, RAK, RAK_NONAKTIF, PACKING. `backend/core/gudang/service.py:81`
 
 ## Connected to
 

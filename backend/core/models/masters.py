@@ -176,7 +176,7 @@ class LokasiStock(models.Model):
     """A place stock sits. Map: map/objects/masters/lokasi-stock.md.
 
     There is one gudang. Its floor is the LANTAI row settings.GUDANG_ID (stock that has no
-    rak yet); its shelves are RAK rows. Rusak and lost stock is not a lokasi: see
+    rak yet); its shelves are RAK rows. Rusak and hilang stock is not a lokasi: see
     BarangRusak and BarangLost. A konsinyasi store is not a lokasi either: see KonsinyasiLokasi.
     """
 

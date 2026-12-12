@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 universe: live
 description: Give a barang a barcode no other barang has (typed or generated EAN-13), record it, print labels; Barcode ganda lists clashes
 consumes: [../objects/masters/barang.md]
@@ -37,7 +37,7 @@ The input is a barang and either a typed code or a request to generate one. Unde
 
 | Surface | Role |
 |---|---|
-| Gudang → Cetak Barcode, Barcode ganda | start / read |
+| Gudang → Barcode → Cetak Barcode, Barcode Ganda (one sidebar dropdown since 2026-12-12; a collapsed dropdown still shows the Barcode Ganda count) | start / read |
 
 ## See
 

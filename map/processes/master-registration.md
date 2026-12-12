@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 universe: live
 description: Create/update masters: one record with children, several rows, or CSV upload -> preview -> confirm; all-or-nothing
 consumes: [../objects/platform/master-registry.md, ../objects/platform/pending-master-file.md]
@@ -40,7 +40,7 @@ Validating the whole batch first lets the UI show every error at once. Re-valida
 
 | Surface | Role |
 |---|---|
-| Master screens (Supplier, Customer, Barang, Stock lokasi, Online store) | start it |
+| Sidebar Master dropdown (since 2026-12-12): Supplier, Customer, Barang, Stock Lokasi, Konsinyasi Lokasi, Online Store | start it |
 
 ## See
 

@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-12 PENDING
 universe: live
 description: Move stock between warehouse roles (lantai, rak, packing): one BP + one StockLog per line, all or nothing; Belum di rak and Stock per lokasi read the result
 consumes: [../objects/stock/stock.md, ../objects/masters/lokasi-stock.md, ../objects/stock/reservasi.md]
@@ -10,7 +10,7 @@ produces: [../objects/stock/barang-pindah.md, ../objects/stock/stock-log.md, ../
 
 # Pindah barang
 
-Moves stock inside the warehouse, most often from the lantai (the gudang floor) onto a rak. Marking stock rusak or lost is not a move: see [barang-rusak-lost](../objects/stock/barang-rusak-lost.md).
+Moves stock inside the warehouse, most often from the lantai (the gudang floor) onto a rak. Marking stock rusak or hilang is not a move: see [barang-rusak-lost](../objects/stock/barang-rusak-lost.md).
 
 ## Input → Movement → Output
 

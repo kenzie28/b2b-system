@@ -3,14 +3,14 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-12 PENDING
 entity: backend/core/models/gudang.py:29
 description: One barcode change made by Cetak Barcode, manual or generated
 ---
 
 # BarcodeHistori
 
-History of barcode changes. Code: `BarcodeHistori`. Screens: Gudang → Cetak Barcode, Barcode ganda.
+History of barcode changes. Code: `BarcodeHistori`. Screens: Gudang → Barcode → Cetak Barcode, Barcode Ganda.
 
 ## Why this shape
 
@@ -37,7 +37,7 @@ History of barcode changes. Code: `BarcodeHistori`. Screens: Gudang → Cetak Ba
 
 | Surface | Role |
 |---|---|
-| Gudang → Cetak Barcode | writes |
+| Gudang → Barcode → Cetak Barcode | writes |
 
 ## See
 
