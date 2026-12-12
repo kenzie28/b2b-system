@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 fd1504c
 entity: backend/core/models/imports.py:6
 description: One uploaded CSV per (user, key) held between preview and confirm; used by masters, orders, KP and Tugas Opname
 ---

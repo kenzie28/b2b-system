@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 fd1504c
 entity: backend/core/models/gudang.py:29
 description: One barcode change made by Cetak Barcode, manual or generated
 ---

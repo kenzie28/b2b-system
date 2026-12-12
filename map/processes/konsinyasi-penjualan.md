@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 fd1504c
 universe: live
 description: Monthly sales per KonsinyasiLokasi, from form or CSV -> one KP per (periode, lokasi) -> KonsinyasiStock down
 consumes: [../objects/masters/konsinyasi-lokasi.md, ../objects/masters/barang.md, ../objects/platform/pending-master-file.md]

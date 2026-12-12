@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 fd1504c
 entity: backend/core/models/documents.py:838
 description: BR / BL: Barang Rusak / Barang Hilang, stock that left every lokasi; an open balance per barang that kembali puts back; no admin screen for now
 ---

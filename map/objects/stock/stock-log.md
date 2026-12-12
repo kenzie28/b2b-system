@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 fd1504c
 entity: backend/core/models/documents.py:874
 description: Append-only log: one row per stock move, dari → ke, referencing a document
 ---

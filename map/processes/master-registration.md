@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 PENDING
+verified: 2026-12-12 fd1504c
 universe: live
 description: Create/update masters: one record with children, several rows, or CSV upload -> preview -> confirm; all-or-nothing
 consumes: [../objects/platform/master-registry.md, ../objects/platform/pending-master-file.md]
