@@ -12,7 +12,7 @@ import PurchaseFormPage from './purchasing/PurchaseFormPage.tsx'
 import PurchaseListPage from './purchasing/PurchaseListPage.tsx'
 import { KonsinyasiDetailPage, KonsinyasiFormPage, KonsinyasiListPage } from './sales/KonsinyasiPages.tsx'
 import OrderDetailPage from './sales/OrderDetailPage.tsx'
-import OrderFormPage from './sales/OrderFormPage.tsx'
+import { OrderDitolakDetailPage, OrderDitolakListPage } from './sales/OrderDitolakPages.tsx'
 import OrderListPage from './sales/OrderListPage.tsx'
 import PrintPage from './sales/PrintPage.tsx'
 import WorkOrderPage from './sales/WorkOrderPage.tsx'
@@ -63,9 +63,10 @@ export default function App() {
         <Route path="/konsinyasi-orders" element={<OrderListPage key="KO" fixedType="KO" />} />
         <Route path="/transfer-orders" element={<OrderListPage key="TO" fixedType="TO" />} />
         <Route path="/online-orders" element={<OrderListPage key="OO" fixedType="OO" />} />
-        <Route path="/orders/:id/edit" element={<OrderFormPage />} />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
         <Route path="/work-orders/:id" element={<WorkOrderPage />} />
+        <Route path="/order-ditolak" element={<OrderDitolakListPage />} />
+        <Route path="/order-ditolak/:id" element={<OrderDitolakDetailPage />} />
         <Route path="/purchase-orders" element={<PurchaseListPage />} />
         <Route path="/purchase-orders/new" element={<PurchaseFormPage />} />
         <Route path="/purchase-orders/:id/edit" element={<PurchaseFormPage />} />

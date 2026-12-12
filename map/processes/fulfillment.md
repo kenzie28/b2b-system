@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 93ddb18
+verified: 2026-12-12 PENDING
 universe: live
 description: WO: cancel claims (RB) -> checkout to a PACKING lokasi (RP; RB + opname + Barang Lost for shortages) -> load to DLV01 -> agreement to OUT01, plus KonsinyasiStock for a KO (DE if qty differs) -> faktur CSV
 consumes: [../objects/outbound/work-order.md, ../objects/stock/reservasi.md, ../objects/stock/stock.md]
@@ -18,19 +18,19 @@ Takes a work order from claimed stock to delivered stock. Each step has a previe
 
 ## Why this shape
 
-Each step's state is read from what it wrote (RP exists, a log to DLV01, a log from DLV01 or a DE), so the WO header stores no status and cannot drift. Stock shortages found at checkout correct the books immediately so the next stock check sees real numbers.
+Each step's state is read from what it wrote (RP exists, a log to DLV01, a log from DLV01 or a DE), so the WO header stores no status and cannot drift. Stock shortages found at checkout correct the books immediately so the next allocation sees real numbers.
 
 ## Steps
 
-1. WO page data: `work_order_detail`. `backend/core/sales/views.py:239`, `backend/core/sales/fulfillment.py:127`
-2. Cancel: `post_cancel` (+ waiting retry). `backend/core/sales/views.py:249`, `backend/core/sales/fulfillment.py:202`
+1. WO page data: `work_order_detail`. `backend/core/sales/views.py:244`, `backend/core/sales/fulfillment.py:127`
+2. Cancel: `post_cancel` (+ [pending release](pending-release.md); only in PROSES_GUDANG). `backend/core/sales/views.py:254`, `backend/core/sales/fulfillment.py:202`
 3. Checkout: `_checkout_plan`, `post_checkout`. `backend/core/sales/fulfillment.py:254`, `backend/core/sales/fulfillment.py:297`
 4. Print picking list: `print_data`. `backend/core/sales/fulfillment.py:355`
-5. Load: `post_load` (only in READY). `backend/core/sales/views.py:271`, `backend/core/sales/fulfillment.py:425`
+5. Load: `post_load` (only in READY). `backend/core/sales/views.py:276`, `backend/core/sales/fulfillment.py:425`
 6. Agreement: `_agreement_plan`, `_destination`, `_plan_moves`, `post_agreement`. `backend/core/sales/fulfillment.py:544`, `backend/core/sales/fulfillment.py:451`, `backend/core/sales/fulfillment.py:586`, `backend/core/sales/fulfillment.py:680`
-7. Delivery edit after close: `preview_delivery_edit`, `post_delivery_edit`. `backend/core/sales/views.py:293`
-8. Faktur: `faktur_csv`. `backend/core/sales/views.py:308`, `backend/core/sales/fulfillment.py:746`
-9. State after each step: `work_order_state`. `backend/core/sales/state.py:43`
+7. Delivery edit after close: `preview_delivery_edit`, `post_delivery_edit`. `backend/core/sales/views.py:298`
+8. Faktur: `faktur_csv`. `backend/core/sales/views.py:313`, `backend/core/sales/fulfillment.py:746`
+9. State after each step: `work_order_state`. `backend/core/sales/state.py:41`
 
 ## If you change this
 

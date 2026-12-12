@@ -9,7 +9,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | [CONTEXT.md](CONTEXT.md) | how to walk the map, and what each universe means |
 | [objects/](objects/CONTEXT.md) | one card per model, in clusters: masters, documents, inbound, outbound, stock, gudang, platform |
 | [effects/](effects/CONTEXT.md) | "changing X: open these cards", known drift, what points in from outside |
-| [processes/](processes/CONTEXT.md) | the 13 flows that run: System Controls, sign-in, registration, seed, Pembelian, order CSV → stock check → fulfillment, waiting retry, KP, Pindah barang, Cetak Barcode, Tugas Opname |
+| [processes/](processes/CONTEXT.md) | the 12 flows that run: System Controls, sign-in, registration, seed, Pembelian, order CSV (allocates) → fulfillment, pending release, KP, Pindah barang, Cetak Barcode, Tugas Opname |
 | [_meta/schema.md](_meta/schema.md) | card types, frontmatter, the four universes |
 | `_templates/`, `_tools/` | card starters; `index.py` and `links.py` |
 
@@ -30,6 +30,12 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | Konsinyasi | consignment: KO sends stock, KP reports monthly sales | `KonsinyasiOrder`, `KonsinyasiPenjualan` |
 | Konsinyasi lokasi | a consignment store (not a lokasi stock) and the stock still ours there | `KonsinyasiLokasi`, `KonsinyasiStock` |
 | WO | work order: the picking list for one order | `WorkOrder` |
+| OD / Order Ditolak | what an order asked for and did not get at its allocation; at most one per order, review-only | `OrderDitolak` |
+| Alokasi | deciding an order once: `qty_komputer` snapshot, `qty_alokasi` per line, OD for the rest, WO + claims; at CSV confirm or on release from PENDING | `reserve.allocate` |
+| Lokasi available stock | the lokasi stock is sold from, in claim order: active rak by id, then the lantai | `lokasi_available_stock()` |
+| PENDING | an SO / KO / TO with `min_qty_ditunggu` and some line below `min_qty_diminta`: nothing allocated, released when stock goes up | derived state |
+| Proses Gudang | an order with a WO not yet checked out (was PICKING) | `PROSES_GUDANG` |
+| BATAL (order) | a PENDING order cancelled by the admin; no OD | `OutboundOrder.batal` |
 | SR / RB / RP | claim stock / cancel a claim / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |
 | BP / Pindah barang | move stock between lokasi | `BarangPindah` |
 | Belum di rak | stock on the lantai, not yet put on a rak | `Stock` rows at the lantai |
@@ -40,4 +46,4 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 
 ## Status at a glance
 
-Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only, WO, claims, DE, KP), Gudang (Pindah barang, barcodes) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/lost as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).
+Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only and allocated at confirm, PENDING and its release, Order Ditolak, WO, claims, DE, KP), Gudang (Pindah barang, barcodes) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/lost as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).

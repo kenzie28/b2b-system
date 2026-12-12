@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:203
 description: A consignment store (not a LokasiStock), with its own KonsinyasiStock and KonsinyasiStockLog; KO fills it, KP and DE empty it
 ---
@@ -34,9 +34,9 @@ A KO needs exactly one active KonsinyasiLokasi for its [lokasi-customer](lokasi-
 ## Shape
 
 - KonsinyasiLokasi: id (5 alnum), nama, customer_lokasi FK (required), aktif. `backend/core/models/masters.py:203`
-- KonsinyasiStock: unique (barang, lokasi), qty ≥ 0. `backend/core/models/documents.py:818`
-- KonsinyasiStockLog: tanggal, barang, lokasi, reference_doc, qty ≠ 0, user. `backend/core/models/documents.py:842`
-- `konsinyasi_lokasi_for`, `konsinyasi_qty`, `post_konsinyasi`. `backend/core/sales/stock.py:190`, `backend/core/sales/stock.py:263`, `backend/core/sales/stock.py:270`
+- KonsinyasiStock: unique (barang, lokasi), qty ≥ 0. `backend/core/models/documents.py:919`
+- KonsinyasiStockLog: tanggal, barang, lokasi, reference_doc, qty ≠ 0, user. `backend/core/models/documents.py:943`
+- `konsinyasi_lokasi_for`, `konsinyasi_qty`, `post_konsinyasi`. `backend/core/sales/stock.py:191`, `backend/core/sales/stock.py:264`, `backend/core/sales/stock.py:271`
 - Agreement and DE moves carry a signed `konsinyasi` qty; `_post_moves` applies it. `backend/core/sales/fulfillment.py:451`, `backend/core/sales/fulfillment.py:462`, `backend/core/sales/fulfillment.py:646`
 - Registration: `SPECS['konsinyasi_lokasi']` (path `konsinyasi-lokasi`). `backend/core/registration/registry.py:222`
 - Seed: `KNS01` at Toko Maju Blok B (PIC Dedi). `backend/core/management/commands/seed_test_data.py:228`
@@ -51,7 +51,7 @@ A KO needs exactly one active KonsinyasiLokasi for its [lokasi-customer](lokasi-
 ## If you change this
 
 - **Hits:** `konsinyasi_lokasi_for` (orders, reserve, fulfillment); `_destination` / `_post_moves` / `_arrive` in fulfillment; `_parse_lokasi`, `_check_group`, `post_groups` in `core/sales/konsinyasi.py`; `KonsinyasiPages.tsx` picker (`konsinyasi-lokasi` master); `KONSINYASI_EXAMPLE` (`KNS01`); seed `ensure_konsinyasi` and `seed-test.py`
-- **Does not hit:** `Stock` / `StockLog` rows, the sellable walk, Pindah barang, Opname
+- **Does not hit:** `Stock` / `StockLog` rows, `lokasi_available_stock`, Pindah barang, Opname
 
 ## Surfaces
 

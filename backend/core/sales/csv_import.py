@@ -23,7 +23,7 @@ from core.registration.parsing import (
 )
 
 from .orders import KINDS, REQUIRED_HEADER, _Errors, insert_order, parse_header, parse_line
-from .stock import PostError
+from .stock import PostError, computer_stock, lock_barang, lokasi_available_stock
 
 
 @dataclass(frozen=True)
@@ -48,10 +48,6 @@ KP_COLUMNS = ('periode', 'lokasi', 'barang', 'qty', 'hrg_jual', 'diskon_persenta
 KP_SPEC = FileSpec('konsinyasi_penjualan', KP_COLUMNS, ('periode', 'lokasi', 'barang', 'qty'))
 
 GRID_SPECS = {
-    'order-lines-SO': FileSpec('grid', KINDS['SO'].line_fields, ('barang', 'qty')),
-    'order-lines-KO': FileSpec('grid', KINDS['KO'].line_fields, ('barang', 'qty')),
-    'order-lines-TO': FileSpec('grid', KINDS['TO'].line_fields, ('barang', 'qty')),
-    'order-lines-OO': FileSpec('grid', KINDS['OO'].line_fields, ('barang', 'qty')),
     'checkout': FileSpec('grid', ('id', 'qty'), ('id', 'qty')),
     'agreement': FileSpec('grid', ('barang', 'qty_diterima'), ('barang', 'qty_diterima')),
     'konsinyasi-lines': FileSpec('grid', ('barang', 'qty', 'hrg_jual', 'diskon_persentase'), ('barang', 'qty')),
@@ -135,6 +131,49 @@ def _file_failure(parsed):
     return {'data_rows': data_rows, 'preview_rows': [], 'errors': parsed.file_errors, 'can_confirm': False}
 
 
+def allocation_preview(code, orders, stock=None):
+    """The allocation rule, read-only, for every order in file order (reserve.py).
+
+    An allocated order draws the simulated stock down for the orders after it; a PENDING
+    order does not. Confirm reads stock again under lock, so it may differ.
+    """
+    from .reserve import line_allocation, waits
+
+    kind = KINDS[code]
+    barang_ids = {line['barang'].pk for _, _, lines in orders for line in lines}
+    stock = dict(computer_stock(barang_ids) if stock is None else stock)
+    result = []
+    for grup, header, lines in orders:
+        ditunggu = bool(kind.customer and header.get('min_qty_ditunggu'))
+        mins = [line.get('min_qty_diminta', 0) if kind.customer else 0 for line in lines]
+        pending = waits(kind.customer, ditunggu, [
+            (min_qty, stock.get(line['barang'].pk, 0)) for min_qty, line in zip(mins, lines)
+        ])
+        rows = []
+        for min_qty, line in zip(mins, lines):
+            barang_id = line['barang'].pk
+            komputer = max(stock.get(barang_id, 0), 0)
+            row = {
+                'barang': barang_id,
+                'nama': line['barang'].nama,
+                'qty_diminta': line['qty_diminta'],
+                'min_qty_diminta': min_qty if kind.customer else None,
+                'qty_komputer': komputer,
+                'qty_alokasi': None,
+                'qty_ditolak': None,
+                'alasan': None,
+            }
+            if not pending:
+                alokasi, alasan = line_allocation(kind.customer, line['qty_diminta'], min_qty, komputer)
+                row.update({'qty_alokasi': alokasi, 'qty_ditolak': line['qty_diminta'] - alokasi, 'alasan': alasan})
+            rows.append(row)
+        if not pending:
+            for row in rows:
+                stock[row['barang']] = stock.get(row['barang'], 0) - row['qty_alokasi']
+        result.append({'grup': grup, 'result': 'PENDING' if pending else 'ALLOCATE', 'lines': rows})
+    return result
+
+
 def inspect_orders(code, text):
     spec = order_file_spec(code)
     parsed = parse_csv(spec, text)
@@ -144,25 +183,48 @@ def inspect_orders(code, text):
     errors = list(parsed.row_errors) + errors
     preview = _preview(spec, parsed, errors)
     preview['orders'] = len(orders)
+    if preview['can_confirm']:
+        preview['allocation'] = allocation_preview(code, orders)
+        preview['allocation_note'] = 'Confirm menghitung ulang stock. Hasilnya bisa berbeda jika stock berubah.'
     return preview, orders
 
 
 def confirm_orders(code, text, user):
+    """Insert every order in the file, then allocate it or leave it PENDING, in file order.
+
+    Returns (result, None) or (None, preview with errors). ``result`` is
+    {'created': ids, 'pending': ids, 'order_ditolak': ids, 'work_orders': ids}.
+    """
+    from .reserve import place_order
+
     preview, orders = inspect_orders(code, text)
     if not preview['can_confirm']:
         preview['detail'] = NOTHING_TO_INSERT if preview['data_rows'] == 0 and not preview['errors'] else NOT_SAVED
         return None, preview
     kind = KINDS[code]
+    result = {'created': [], 'pending': [], 'order_ditolak': [], 'work_orders': []}
     try:
         with transaction.atomic():
-            created = [insert_order(kind, header, lines, user).pk for _, header, lines in orders]
-    except IntegrityError:
+            lock_barang({line['barang'].pk for _, _, lines in orders for line in lines})
+            walk = lokasi_available_stock()
+            for _, header, lines in orders:
+                order = insert_order(kind, header, lines, user)
+                placed = place_order(kind, order, user, walk)
+                result['created'].append(order.pk)
+                if placed['pending']:
+                    result['pending'].append(order.pk)
+                if placed['order_ditolak']:
+                    result['order_ditolak'].append(placed['order_ditolak'])
+                if placed['work_order']:
+                    result['work_orders'].append(placed['work_order'])
+    except (IntegrityError, PostError) as exc:
         preview, _ = inspect_orders(code, text)
         preview['detail'] = NOT_SAVED
         preview['can_confirm'] = False
-        preview['errors'] = preview['errors'] or [field_error('Data bentrok dengan penyimpanan lain.')]
+        message = exc.message if isinstance(exc, PostError) else 'Data bentrok dengan penyimpanan lain.'
+        preview['errors'] = preview['errors'] or [field_error(message)]
         return None, preview
-    return created, None
+    return result, None
 
 
 # Konsinyasi penjualan ------------------------------------------------------------

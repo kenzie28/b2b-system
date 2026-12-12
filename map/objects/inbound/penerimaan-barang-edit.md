@@ -3,8 +3,8 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-11 194de78
-entity: backend/core/models/documents.py:271
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:307
 description: Correction of a receipt: Salah Kirim or Barang Rusak, signed qty_delta per line
 ---
 
@@ -18,8 +18,8 @@ A PB is never changed; each PE stacks on top, and the current receipt is the PB 
 
 ## Shape
 
-- Header: dokumen PK, purchase_order FK, tanggal_edit, keterangan (CorrectionReason). `backend/core/models/documents.py:271`
-- Lines: unique (edit, barang), qty_delta signed, dpp_terbaru, ppn_terbaru. `backend/core/models/documents.py:291`
+- Header: dokumen PK, purchase_order FK, tanggal_edit, keterangan (CorrectionReason). `backend/core/models/documents.py:307`
+- Lines: unique (edit, barang), qty_delta signed, dpp_terbaru, ppn_terbaru. `backend/core/models/documents.py:327`
 - `correct` and its line rules. `backend/core/purchasing/service.py:587`, `backend/core/purchasing/service.py:633`
 - `_decrease_for_correction`. `backend/core/purchasing/service.py:458`
 - `current_receipt`. `backend/core/purchasing/service.py:312`
@@ -34,7 +34,7 @@ A PB is never changed; each PE stacks on top, and the current receipt is the PB 
 
 ## If you change this
 
-- **Hits:** `correct`, `suggest_correction`, `post_existing_cost`; gudang and rak stock; StockLog negative-qty rule (`backend/core/models/documents.py:801`); PO detail screen correction form
+- **Hits:** `correct`, `suggest_correction`, `post_existing_cost`; gudang and rak stock; StockLog negative-qty rule (`backend/core/models/documents.py:903`); PO detail screen correction form
 - **Does not hit:** the PB row itself
 
 ## Surfaces

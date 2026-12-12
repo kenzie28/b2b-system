@@ -25,11 +25,11 @@ from core.models.base import CorrectionReason
 from core.registration.parsing import field_error
 
 from .orders import details_of, load_order, resolve_address, touch
-from .reserve import run_waiting_retry, waiting_candidates
+from .reserve import pending_candidates, release_pending
 from .state import (
     CLOSED,
     IN_DELIVERY,
-    PICKING,
+    PROSES_GUDANG,
     READY,
     is_checked_out,
     is_handed_off,
@@ -49,7 +49,7 @@ from .stock import (
     post_log,
     require_lokasi,
     round_money,
-    sellable_walk,
+    lokasi_available_stock,
     stock_qty,
     take_slices,
     write_off,
@@ -161,8 +161,8 @@ def work_order_detail(wo_id):
         ],
         'lines': lines,
         'claims': [_claim_json(claim) for claim in _claims(work_order)],
-        'can_cancel': state == PICKING,
-        'can_checkout': state == PICKING,
+        'can_cancel': state == PROSES_GUDANG,
+        'can_checkout': state == PROSES_GUDANG,
         'can_print': state in (READY, IN_DELIVERY) or (state == CLOSED and is_loaded(work_order)),
         'can_load': state == READY,
         'can_agree': state == IN_DELIVERY,
@@ -208,7 +208,7 @@ def post_cancel(wo_id, user, raw_entries):
         if errors:
             raise PostError('Batal reservasi tidak dapat disimpan.', errors=errors)
         touched = {row['barang'] for row in rows}
-        candidates = waiting_candidates(touched)
+        candidates = pending_candidates(touched)
         created = []
         lines = {line.barang_id: line for line in _lines(work_order)}
         for row in rows:
@@ -219,7 +219,7 @@ def post_cancel(wo_id, user, raw_entries):
             line.qty_diminta -= row['batal']
             line.save(update_fields=['qty_diminta'])
         touch(work_order.pk)
-        retried = run_waiting_retry(candidates, user)
+        retried = release_pending(candidates, user)
         return {'reservasi_batal': created, 'work_orders_created': retried}
 
 
@@ -255,7 +255,7 @@ def _checkout_plan(work_order, lokasi_id, raw_entries):
     state = work_order_state(work_order)
     if is_checked_out(work_order):
         raise PostError('Checkout sudah diposting.', status=409)
-    if state != PICKING:
+    if state != PROSES_GUDANG:
         raise PostError('Work order sudah ditutup.', status=409)
     errors = []
     packing = _packing_lokasi(lokasi_id)
@@ -662,7 +662,7 @@ def preview_agreement(wo_id, raw_entries, alasan=None, tanggal=None):
         errors.append(field_error(exc.message))
     if destination:
         moves, move_errors = _plan_moves(
-            work_order, kind, order, loaded, rows, destination, sellable_walk(), alasan, konsinyasi,
+            work_order, kind, order, loaded, rows, destination, lokasi_available_stock(), alasan, konsinyasi,
         )
         errors.extend(move_errors)
     return {
@@ -689,14 +689,14 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
             raise PostError('Delivery edit untuk work order ini sudah ada.', status=409)
         require_lokasi(DLV01, LokasiStock.Tipe.DELIVERY)
         destination, konsinyasi = _destination(kind, order)
-        walk = sellable_walk()
+        walk = lokasi_available_stock()
         moves, move_errors = _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan, konsinyasi)
         errors.extend(move_errors)
         if errors:
             raise PostError('Agreement tidak dapat disimpan.', errors=errors, payload={'rows': rows})
-        # Returns land on the lantai, so they can release waiting orders. Rusak units do not.
+        # Returns land on the lantai, so they can release PENDING orders. Rusak units do not.
         returned = {move['barang'] for move in moves if move['kind'] == 'RETURN'}
-        candidates = waiting_candidates(returned)
+        candidates = pending_candidates(returned)
         reference = work_order.dokumen
         delivery_edit = None
         if differs:
@@ -718,7 +718,7 @@ def post_agreement(wo_id, user, raw_entries, alasan=None, tanggal=None):
             moves, konsinyasi=konsinyasi, reference=reference, user=user, when=timezone.now(),
             keterangan=f'Agreement {work_order.pk}',
         )
-        retried = run_waiting_retry(candidates, user)
+        retried = release_pending(candidates, user)
         return {
             'work_orders_created': retried,
             'delivery_edit': delivery_edit.pk if delivery_edit else None,
@@ -793,7 +793,7 @@ def faktur_csv(wo_id):
         if kind.code == 'OO' and order_line is not None:
             row['hrg_jual'] = format(order_line.hrg_jual, 'f')
             row['diskon_nominal'] = format(order_line.diskon_nominal, 'f')
-            nilai = Decimal(qty) * order_line.hrg_jual - order_line.diskon_nominal * Decimal(qty) / Decimal(order_line.qty)
+            nilai = Decimal(qty) * order_line.hrg_jual - order_line.diskon_nominal * Decimal(qty) / Decimal(order_line.qty_diminta)
             row['nilai'] = format(round_money(nilai), 'f')
         writer.writerow([row[name] for name in FAKTUR_COLUMNS])
     return f'faktur-{order.pk}.csv', buffer.getvalue()
@@ -911,7 +911,7 @@ def preview_delivery_edit(wo_id, raw_entries, alasan=None, tanggal=None):
     work_order = load_work_order(wo_id)
     kind, order, rows, tanggal_value, errors = _delivery_edit_plan(work_order, raw_entries, alasan, tanggal)
     destination, konsinyasi, back_to, moves, move_errors = _delivery_edit_moves(
-        kind, order, rows, alasan, sellable_walk(),
+        kind, order, rows, alasan, lokasi_available_stock(),
     )
     errors = errors + move_errors
     return {
@@ -933,13 +933,13 @@ def post_delivery_edit(wo_id, user, raw_entries, alasan=None, tanggal=None):
         kind, order, rows, tanggal_value, errors = _delivery_edit_plan(work_order, raw_entries, alasan, tanggal)
         if alasan == CorrectionReason.SALAH_KIRIM:
             require_lokasi(settings.GUDANG_ID, LokasiStock.Tipe.LANTAI)
-        walk = sellable_walk()
+        walk = lokasi_available_stock()
         destination, konsinyasi, back_to, moves, move_errors = _delivery_edit_moves(kind, order, rows, alasan, walk)
         errors = errors + move_errors
         if errors:
             raise PostError('Delivery edit tidak dapat disimpan.', errors=errors)
         returned = {move['barang'] for move in moves if move['kind'] == 'RETURN' and back_to == settings.GUDANG_ID}
-        candidates = waiting_candidates(returned)
+        candidates = pending_candidates(returned)
         doc = ReferenceDocument.buat('DE', user)
         delivery_edit = DeliveryEdit.objects.create(dokumen=doc, order=order.dokumen, tanggal=tanggal_value, alasan=alasan)
         DeliveryEditDetail.objects.bulk_create([
@@ -957,7 +957,7 @@ def post_delivery_edit(wo_id, user, raw_entries, alasan=None, tanggal=None):
             keterangan=f'Delivery Edit {doc.pk}',
         )
         touch(work_order.pk)
-        retried = run_waiting_retry(candidates, user)
+        retried = release_pending(candidates, user)
         return {
             'delivery_edit': delivery_edit.pk,
             'work_orders_created': retried,

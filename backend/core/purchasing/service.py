@@ -481,18 +481,18 @@ def _decrease_for_correction(barang_id, gudang_id, qty, dokumen, user, when):
     row.save()
 
 
-def _waiting_retry(barang_ids):
-    """Hook into the sales flow: release waiting orders that this increase now covers."""
+def _release_pending(barang_ids):
+    """Hook into the sales flow: release PENDING orders that this increase now covers."""
     from core.sales import reserve
 
-    candidates = reserve.waiting_candidates(barang_ids)
+    candidates = reserve.pending_candidates(barang_ids)
 
     def finish(user):
         if not candidates:
             return []
         try:
             with transaction.atomic():
-                return reserve.run_waiting_retry(candidates, user)
+                return reserve.release_pending(candidates, user)
         except PostError:
             return []
 
@@ -559,7 +559,7 @@ def receive(po_id, raw, user):
 
         barang_ids = [line['barang'].pk for line in lines]
         locked = lock_barang(barang_ids)
-        finish_retry = _waiting_retry(barang_ids)
+        finish_release = _release_pending(barang_ids)
         dokumen = _new_document('PB', user)
         when = _doc_date(dokumen)
         pb = PenerimaanBarang(
@@ -578,7 +578,7 @@ def receive(po_id, raw, user):
             PenerimaanBarangDetail(penerimaan=pb, barang_id=line['barang'].pk, qty=line['qty'], dpp=line['dpp'], ppn=line['ppn'])
             for line in lines
         ])
-        released = finish_retry(user)
+        released = finish_release(user)
     return pb, released
 
 
@@ -666,7 +666,7 @@ def correct(po_id, raw, user):
         barang_ids = [line['barang'].pk for line in lines]
         locked = lock_barang(barang_ids)
         increases = [line['barang'].pk for line in lines if line['delta'] > 0]
-        finish_retry = _waiting_retry(increases)
+        finish_release = _release_pending(increases)
         dokumen = _new_document('PE', user)
         when = _doc_date(dokumen)
         edit = PenerimaanBarangEdit(
@@ -694,7 +694,7 @@ def correct(po_id, raw, user):
             )
             for line in lines
         ])
-        released = finish_retry(user)
+        released = finish_release(user)
     return edit, released
 
 

@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-11 194de78
+verified: 2026-12-12 PENDING
 universe: live
 description: Move stock between warehouse roles (lantai, rak, packing): one BP + one StockLog per line, all or nothing; Belum di rak and Stock per lokasi read the result
 consumes: [../objects/stock/stock.md, ../objects/masters/lokasi-stock.md, ../objects/stock/reservasi.md]
@@ -14,7 +14,7 @@ Moves stock inside the warehouse, most often from the lantai (the gudang floor) 
 
 ## Input → Movement → Output
 
-The input is lines of (barang, dari, ke, qty). Each end's warehouse role decides whether the move is allowed; qty may not exceed stock minus open claims, and packed qty waiting for its load stays on the packing area. Posting writes one BP and one StockLog per line in one transaction; a move into the lantai or a rak from outside runs the waiting retry. Allowed: lantai → rak; rak (also inactive) → rak or lantai; packing → rak or lantai. Belum di rak lists lantai qty by age (red after 24 hours); Stock per lokasi lists every warehouse row.
+The input is lines of (barang, dari, ke, qty). Each end's warehouse role decides whether the move is allowed; qty may not exceed stock minus open claims, and packed qty waiting for its load stays on the packing area. Posting writes one BP and one StockLog per line in one transaction; a move into the lantai or a rak from outside runs [pending-release](pending-release.md). Allowed: lantai → rak; rak (also inactive) → rak or lantai; packing → rak or lantai. Belum di rak lists lantai qty by age (red after 24 hours); Stock per lokasi lists every warehouse row.
 
 ## Why this shape
 
@@ -31,7 +31,7 @@ Routing every move through `post_log` keeps the never-below-zero rule and the lo
 ## If you change this
 
 - **Hits:** `PindahPage.tsx`, `BelumDiRakPage.tsx`, `StockLokasiPage.tsx`; sidebar badge; `ALLOWED` and roles; `git show 07c6a30:docs/gudang-flow.md`
-- **Does not hit:** purchase or sales documents (except the waiting retry)
+- **Does not hit:** purchase or sales documents (except the pending release)
 
 ## Surfaces
 

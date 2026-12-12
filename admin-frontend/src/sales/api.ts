@@ -13,43 +13,50 @@ export const ORDER_TYPES: { code: OrderType; label: string }[] = [
 ]
 
 export const STATE_LABELS: Record<string, string> = {
-  ENTERED: 'Entered',
-  WAITING: 'Waiting',
-  BLOCKED: 'Blocked',
-  PICKING: 'Picking',
+  PENDING: 'Pending',
+  PROSES_GUDANG: 'Proses Gudang',
   READY: 'Ready To Send',
   IN_DELIVERY: 'In Delivery',
   CLOSED: 'Closed',
+  BATAL: 'Batal',
 }
 
 export const STATE_COLORS: Record<string, string> = {
-  ENTERED: 'default',
-  WAITING: 'gold',
-  BLOCKED: 'red',
-  PICKING: 'blue',
+  PENDING: 'gold',
+  PROSES_GUDANG: 'blue',
   READY: 'cyan',
   IN_DELIVERY: 'purple',
   CLOSED: 'green',
+  BATAL: 'default',
 }
 
-export const LINE_FIELDS: Record<OrderType, string[]> = {
-  SO: ['barang', 'qty', 'min_qty', 'msrp', 'diskon'],
-  KO: ['barang', 'qty', 'min_qty'],
-  TO: ['barang', 'qty', 'min_qty'],
-  OO: ['barang', 'qty', 'hrg_jual', 'diskon_nominal'],
+export const ALASAN_LABELS: Record<string, string> = {
+  STOCK_KOSONG: 'Stock Kosong',
+  DI_BAWAH_MIN_QTY: 'Di Bawah Min Qty',
+  STOCK_KURANG: 'Stock Kurang',
+}
+
+export const ALASAN_COLORS: Record<string, string> = {
+  STOCK_KOSONG: 'red',
+  DI_BAWAH_MIN_QTY: 'volcano',
+  STOCK_KURANG: 'orange',
 }
 
 export interface OrderLine {
   barang: string
   nama: string
   satuan: string
-  qty: number
-  min_qty?: number
+  qty_diminta: number
+  min_qty_diminta?: number
+  /** Snapshot at allocation; null while PENDING. */
+  qty_komputer: number | null
+  qty_alokasi: number | null
   msrp?: string
   diskon?: string
   hrg_jual?: string
   diskon_nominal?: string
-  computer_stock: number
+  /** Live computer stock, only on a PENDING order. */
+  computer_stock?: number
   qty_work_order?: number
   qty_ketemu?: number
   selisih?: number
@@ -68,6 +75,7 @@ export interface Order {
   customer_aktif?: boolean
   jenis_alamat?: string
   min_qty_ditunggu?: boolean
+  batal?: boolean
   nama_pic?: string
   no_hp?: string
   online_store?: string
@@ -76,34 +84,56 @@ export interface Order {
   alamat: string
   state: string
   work_order: string | null
+  order_ditolak: string | null
+  can_cancel: boolean
   can_delivery_edit?: boolean
   lines: OrderLine[]
 }
 
-export interface PlanRow {
+export interface AllocationLine {
   barang: string
   nama: string
-  barang_aktif: boolean
-  qty: number
-  min_qty: number | null
-  computer_stock: number
-  result: 'SHIP' | 'WAIT' | 'REMOVE'
-  promised: number | null
-  promised_default: number | null
-  need: number
-  purchase: { kind: string; qty?: number; supplier?: string; purchase_orders?: string[] } | null
-  slices: { lokasi: string; qty: number }[]
+  qty_diminta: number
+  min_qty_diminta: number | null
+  qty_komputer: number
+  qty_alokasi: number | null
+  qty_ditolak: number | null
+  alasan: string | null
 }
 
-export interface Plan {
+/** The CSV preview's read-only run of the allocation rule, per order in file order. */
+export interface AllocationPreview {
+  grup: string
+  result: 'PENDING' | 'ALLOCATE'
+  lines: AllocationLine[]
+}
+
+export interface OrderDitolakLine {
+  barang: string
+  nama: string
+  satuan: string
+  qty_diminta: number
+  min_qty_diminta: number | null
+  qty_komputer: number
+  qty_alokasi: number
+  qty_ditolak: number
+  alasan: string
+}
+
+export interface OrderDitolak {
+  id: string
   order: string
   type: OrderType
-  outcome: 'HOLD' | 'RESERVE' | null
-  rows: PlanRow[]
-  purchase_orders: { supplier: string; dpp: string; lines: { barang: string; qty: number; dpp: string }[] }[]
-  errors: RowError[]
-  can_post: boolean
-  blocked_reason: string | null
+  tanggal: string
+  user: string
+  dibuat: string
+  lines_count: number
+  qty_ditolak: number
+  customer?: string
+  customer_nama?: string
+  online_store?: string
+  online_store_name?: string
+  lines?: OrderDitolakLine[]
 }
 
 export interface Claim {
@@ -170,22 +200,30 @@ export function listOrders(params: { page?: number; type?: string; state?: strin
 
 export const getOrder = (id: string) => json<Order>(`/api/sales/orders/${enc(id)}/`)
 
-export const updateOrder = (id: string, header: unknown, lines: unknown[]) =>
-  json<Order>(`/api/sales/orders/${enc(id)}/`, { method: 'PUT', body: JSON.stringify({ header, lines }) })
-
-export const deleteOrder = (id: string) => json<unknown>(`/api/sales/orders/${enc(id)}/`, { method: 'DELETE' })
-
 export const updateAlamat = (id: string, jenis_alamat: string) =>
   json<Order>(`/api/sales/orders/${enc(id)}/alamat/`, { method: 'PATCH', body: JSON.stringify({ jenis_alamat }) })
 
-export const previewStockCheck = (id: string, promised: Record<string, number>) =>
-  post<Plan>(`/api/sales/orders/${enc(id)}/stock-check/preview/`, { promised })
+export const cancelOrder = (id: string) => post<Order>(`/api/sales/orders/${enc(id)}/cancel/`)
 
-export const postStockCheck = (id: string, promised: Record<string, number>, expected_stock: Record<string, number>) =>
-  post<{ plan: Plan; work_order: string | null; purchase_orders: string[] }>(
-    `/api/sales/orders/${enc(id)}/stock-check/`,
-    { promised, expected_stock },
-  )
+export function listOrderDitolak(params: {
+  page?: number
+  type?: string
+  customer?: string
+  online_store?: string
+  order?: string
+  tanggal_dari?: string
+  tanggal_sampai?: string
+}) {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value) {
+      search.set(key, String(value))
+    }
+  }
+  return json<{ count: number; results: OrderDitolak[] }>(`/api/sales/order-ditolak/?${search}`)
+}
+
+export const getOrderDitolak = (id: string) => json<OrderDitolak>(`/api/sales/order-ditolak/${enc(id)}/`)
 
 export async function gridCsv(grid: string, file: File) {
   const body = new FormData()

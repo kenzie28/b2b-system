@@ -1,213 +1,142 @@
-"""Stock check, purchase orders for shortages, reservation, and the waiting retry."""
+"""Allocation of an outbound order, PENDING orders and their release, and the work order with its claims.
 
-from collections import OrderedDict
+Every order is decided once (map/objects/outbound/order-ditolak.md):
+- at CSV confirm, or
+- when a PENDING order is released because stock went up.
 
-from django.conf import settings
+Step 1: an SO / KO / TO with min_qty_ditunggu where some line has computer stock below its
+min_qty_diminta is PENDING: nothing is allocated, rejected or claimed.
+Step 2: otherwise each line gets qty_komputer (the computer stock now) and
+qty_alokasi = min(qty_komputer, qty_diminta), or 0 when the line is rejected. Every shortfall
+is an OrderDitolakDetail, and the allocated qty is claimed on a new work order in the same
+transaction.
+"""
+
 from django.db import transaction
 from django.utils import timezone
 
 from core.models import (
-    PurchaseOrder,
-    PurchaseOrderDetail,
+    OrderDitolak,
+    OrderDitolakDetail,
     ReferenceDocument,
     StockReservasi,
     WorkOrder,
     WorkOrderDetail,
 )
-from core.registration.parsing import field_error
 
-from .orders import CUSTOMER_KINDS, KINDS, details_of, load_order, work_order_for
-from .state import open_purchase_by_barang, pre_work_order_state
+from .orders import KINDS, details_of, load_order, work_order_for
+from .state import pre_work_order_state
 from .stock import (
     PostError,
     computer_stock,
     konsinyasi_lokasi_for,
     lock_barang,
-    round_money,
-    sellable_walk,
+    lokasi_available_stock,
     take_slices,
 )
 
-SHIP = 'SHIP'
-WAIT = 'WAIT'
-REMOVE = 'REMOVE'
-HOLD = 'HOLD'
-RESERVE = 'RESERVE'
+STOCK_KOSONG = OrderDitolakDetail.Alasan.STOCK_KOSONG
+DI_BAWAH_MIN_QTY = OrderDitolakDetail.Alasan.DI_BAWAH_MIN_QTY
+STOCK_KURANG = OrderDitolakDetail.Alasan.STOCK_KURANG
 
 
-def _line_result(kind, order, line, stock):
-    min_qty = line.min_qty if kind.customer else 0
-    flag = order.min_qty_ditunggu if kind.customer else False
-    if not line.barang.aktif:
-        return WAIT if flag else REMOVE
-    if not kind.customer:
-        return SHIP if stock > 0 else REMOVE
-    if stock >= min_qty and stock >= 1:
-        return SHIP
-    if stock == 0 and min_qty == 0:
-        return REMOVE
-    if stock < min_qty and not flag:
-        return REMOVE
-    return WAIT
+# The rule ---------------------------------------------------------------------------
+#
+# On plain values, so the CSV preview (dicts) and the allocation (model rows) share it.
+
+def waits(customer, min_qty_ditunggu, lines):
+    """Step 1. ``lines`` is [(min_qty_diminta, qty_komputer)]. True: the order is PENDING."""
+    if not customer or not min_qty_ditunggu:
+        return False
+    return any(komputer < min_qty for min_qty, komputer in lines)
 
 
-def build_plan(kind, order, lines, promised=None, walk=None):
-    """The stock-check preview. ``promised`` maps barang id to an edited promised qty."""
-    promised = promised or {}
-    walk = sellable_walk() if walk is None else walk
-    stock = computer_stock([line.barang_id for line in lines], walk)
-    errors = []
-    rows = []
+def line_allocation(customer, qty_diminta, min_qty_diminta, qty_komputer):
+    """Step 2 for one line: (qty_alokasi, alasan or None)."""
+    if qty_komputer <= 0:
+        return 0, STOCK_KOSONG
+    if customer and qty_komputer < min_qty_diminta:
+        return 0, DI_BAWAH_MIN_QTY
+    alokasi = min(qty_komputer, qty_diminta)
+    return alokasi, (STOCK_KURANG if alokasi < qty_diminta else None)
+
+
+def _min_of(kind, line):
+    return line.min_qty_diminta if kind.customer else 0
+
+
+def is_pending_now(kind, order, lines, stock):
+    return waits(
+        kind.customer,
+        kind.customer and order.min_qty_ditunggu,
+        [(_min_of(kind, line), stock.get(line.barang_id, 0)) for line in lines],
+    )
+
+
+# Allocation -------------------------------------------------------------------------
+
+def allocate(kind, order, lines, stock, user, walk):
+    """Step 2: write the snapshot on every line, the OrderDitolak, and the work order with its claims.
+
+    The caller holds the barang locks and read ``stock`` under them. Returns
+    {'work_order': id or None, 'order_ditolak': id or None}.
+    """
+    ditolak = []
+    promised = {}
     for line in lines:
-        computer = stock.get(line.barang_id, 0)
-        result = _line_result(kind, order, line, computer)
-        min_qty = line.min_qty if kind.customer else 0
-        row = {
-            'barang': line.barang_id,
-            'nama': line.barang.nama,
-            'barang_aktif': line.barang.aktif,
-            'qty': line.qty,
-            'min_qty': line.min_qty if kind.customer else None,
-            'computer_stock': computer,
-            'result': result,
-            'promised': None,
-            'promised_default': None,
-            'need': 0,
-            'purchase': None,
-            'slices': [],
-        }
-        if result == SHIP:
-            default = min(line.qty, computer)
-            row['promised_default'] = default
-            value = promised.get(line.barang_id, default)
-            try:
-                value = int(value)
-            except (TypeError, ValueError):
-                value = None
-            if value is None or value < min_qty or value > min(line.qty, computer) or value < 1:
-                errors.append(field_error(
-                    f'Promised harus dari {max(min_qty, 1)} sampai {min(line.qty, computer)}.',
-                    field='promised',
-                    index=len(rows),
-                ))
-                value = default
-            row['promised'] = value
-        rows.append(row)
+        komputer = max(stock.get(line.barang_id, 0), 0)
+        alokasi, alasan = line_allocation(kind.customer, line.qty_diminta, _min_of(kind, line), komputer)
+        line.qty_komputer = komputer
+        line.qty_alokasi = alokasi
+        if alokasi > 0:
+            promised[line.barang_id] = alokasi
+        if alasan is not None:
+            ditolak.append((line, alasan))
+    kind.detail_model.objects.bulk_update(lines, ['qty_komputer', 'qty_alokasi'])
 
-    outcome = None
-    if any(row['result'] == WAIT for row in rows):
-        outcome = HOLD
-        for row in rows:
-            row['promised'] = None
-            row['need'] = max(0, row['qty'] - row['computer_stock'])
-    elif any(row['result'] == SHIP for row in rows):
-        outcome = RESERVE
-        for row in rows:
-            if row['result'] == SHIP:
-                row['need'] = row['qty'] - row['promised']
-            else:
-                row['need'] = max(0, row['qty'] - row['computer_stock'])
+    order_ditolak = None
+    if ditolak:
+        order_ditolak = OrderDitolak.objects.create(
+            dokumen=ReferenceDocument.buat('OD', user),
+            order=order.dokumen,
+            tanggal=timezone.localdate(),
+        )
+        OrderDitolakDetail.objects.bulk_create([
+            OrderDitolakDetail(
+                order_ditolak=order_ditolak,
+                barang_id=line.barang_id,
+                qty_diminta=line.qty_diminta,
+                min_qty_diminta=line.min_qty_diminta if kind.customer else None,
+                qty_komputer=line.qty_komputer,
+                qty_alokasi=line.qty_alokasi,
+                qty_ditolak=line.qty_diminta - line.qty_alokasi,
+                alasan=alasan,
+            )
+            for line, alasan in ditolak
+        ])
 
-    # Purchase plan. Off unless SALES_CREATE_PURCHASE_ORDERS is set.
-    create_purchases = getattr(settings, 'SALES_CREATE_PURCHASE_ORDERS', False)
-    by_barang = {line.barang_id: line for line in lines}
-    open_lines = open_purchase_by_barang([row['barang'] for row in rows if row['need'] > 0])
-    purchases = OrderedDict()
-    for row in rows:
-        line = by_barang[row['barang']]
-        open_qty = sum(qty for _, qty in open_lines.get(row['barang'], []))
-        remainder = row['need'] - open_qty
-        if outcome is None:
-            continue
-        if remainder > 0 and not create_purchases:
-            row['purchase'] = {'kind': 'SHORT', 'qty': remainder}
-        elif remainder > 0:
-            barang = line.barang
-            if not barang.aktif or not barang.supplier_default.aktif:
-                row['purchase'] = {'kind': 'BLOCKED'}
-            else:
-                row['purchase'] = {'kind': 'NEW', 'qty': remainder, 'supplier': barang.supplier_default_id}
-                purchases.setdefault(barang.supplier_default_id, []).append({
-                    'barang': barang.pk,
-                    'qty': remainder,
-                    'dpp': format(round_money(barang.hrg_beli_terakhir * remainder), 'f'),
-                    'ppn': '0.00',
-                })
-        elif row['need'] > 0 and open_lines.get(row['barang']):
-            row['purchase'] = {
-                'kind': 'OPEN',
-                'purchase_orders': [po_id for po_id, _ in open_lines[row['barang']]],
-            }
-        elif not line.barang.aktif:
-            row['purchase'] = {'kind': 'BLOCKED'} if row['need'] > 0 else None
-
-    # Slices for the claims.
-    if outcome == RESERVE and not errors:
-        for row in rows:
-            if row['result'] == SHIP:
-                slices = take_slices(row['barang'], row['promised'], walk) or []
-                row['slices'] = [{'lokasi': lokasi_id, 'qty': qty} for lokasi_id, qty in slices]
-
-    blocked_reason = None
-    if kind.customer and not order.customer_lokasi.customer.aktif:
-        blocked_reason = 'Customer tidak aktif.'
-    elif kind.code == 'KO' and konsinyasi_lokasi_for(order.customer_lokasi_id) is None:
-        blocked_reason = 'Lokasi customer harus memiliki tepat satu konsinyasi lokasi yang aktif.'
-    elif outcome is None:
-        blocked_reason = 'Semua baris akan dihapus. Ubah order terlebih dahulu.'
-    elif outcome == HOLD and not purchases:
-        blocked_reason = 'Order menunggu stock. Tidak ada yang ditulis sampai stock cukup.'
-
-    purchase_list = [
-        {
-            'supplier': supplier_id,
-            'dpp': format(sum(round_money(item['dpp']) for item in items), 'f'),
-            'ppn': '0.00',
-            'lines': items,
-        }
-        for supplier_id, items in purchases.items()
-    ]
+    work_order = create_work_order(order.dokumen, promised, user, walk) if promised else None
     return {
-        'order': order.pk,
-        'type': kind.code,
-        'outcome': outcome,
-        'rows': rows,
-        'purchase_orders': purchase_list,
-        'errors': errors,
-        'can_post': blocked_reason is None and not errors,
-        'blocked_reason': blocked_reason,
+        'work_order': work_order.pk if work_order else None,
+        'order_ditolak': order_ditolak.pk if order_ditolak else None,
     }
 
 
-def _create_purchase_orders(purchase_list, user):
-    created = []
-    for purchase in purchase_list:
-        doc = ReferenceDocument.buat('PO', user)
-        po = PurchaseOrder.objects.create(
-            dokumen=doc,
-            supplier_id=purchase['supplier'],
-            tanggal=timezone.localdate(),
-            dpp=round_money(purchase['dpp']),
-            ppn=0,
-            batal=False,
-        )
-        PurchaseOrderDetail.objects.bulk_create([
-            PurchaseOrderDetail(
-                purchase_order=po,
-                barang_id=item['barang'],
-                qty=item['qty'],
-                dpp=round_money(item['dpp']),
-                ppn=0,
-            )
-            for item in purchase['lines']
-        ])
-        created.append(po.pk)
-    return created
+def place_order(kind, order, user, walk):
+    """A freshly inserted order: PENDING, or allocated now. The caller holds the barang locks.
+
+    Returns {'pending': bool, 'work_order': ..., 'order_ditolak': ...}.
+    """
+    lines = details_of(kind, order)
+    stock = computer_stock([line.barang_id for line in lines], walk)
+    if is_pending_now(kind, order, lines, stock):
+        return {'pending': True, 'work_order': None, 'order_ditolak': None}
+    return {'pending': False, **allocate(kind, order, lines, stock, user, walk)}
 
 
 def create_work_order(order_doc, promised_by_barang, user, walk=None):
     """One work order, its details, and the claims. Caller holds the barang locks."""
-    walk = sellable_walk() if walk is None else walk
+    walk = lokasi_available_stock() if walk is None else walk
     doc = ReferenceDocument.buat('WO', user)
     work_order = WorkOrder.objects.create(dokumen=doc, order=order_doc, tanggal=timezone.localdate())
     for barang_id in sorted(promised_by_barang):
@@ -226,107 +155,53 @@ def create_work_order(order_doc, promised_by_barang, user, walk=None):
     return work_order
 
 
-def preview_stock_check(doc_id, promised=None):
-    kind, order = load_order(doc_id)
-    if order is None:
-        raise PostError('Order tidak ditemukan.', status=404)
-    if work_order_for(doc_id) is not None:
-        raise PostError('Order sudah memiliki work order.', status=409)
-    return build_plan(kind, order, details_of(kind, order), promised)
+# PENDING ----------------------------------------------------------------------------
+
+def is_pending(kind, order, lines=None):
+    """No work order, not batal, and its lines not allocated."""
+    if kind.customer and order.batal:
+        return False
+    lines = details_of(kind, order) if lines is None else lines
+    if not lines or any(line.qty_alokasi is not None for line in lines):
+        return False
+    return work_order_for(order.pk) is None
 
 
-def post_stock_check(doc_id, user, promised=None, expected_stock=None):
-    """Run the plan again under lock and write it. Returns (plan, result)."""
-    with transaction.atomic():
-        kind, order = load_order(doc_id, lock=True)
-        if order is None:
-            raise PostError('Order tidak ditemukan.', status=404)
-        if work_order_for(doc_id) is not None:
-            raise PostError('Order sudah memiliki work order.', status=409)
-        lines = details_of(kind, order)
-        lock_barang([line.barang_id for line in lines])
-        walk = sellable_walk()
-        plan = build_plan(kind, order, lines, promised, walk)
-        if expected_stock is not None:
-            changed = [
-                row['barang'] for row in plan['rows']
-                if str(expected_stock.get(row['barang'])) != str(row['computer_stock'])
-            ]
-            if changed:
-                raise PostError(
-                    'Stock sudah berubah. Periksa jumlah terbaru.',
-                    payload={'plan': build_plan(kind, order, lines, None, walk)},
-                    status=409,
-                )
-        if not plan['can_post']:
-            raise PostError(
-                plan['blocked_reason'] or 'Rencana tidak valid.',
-                errors=plan['errors'],
-                payload={'plan': plan},
-            )
-        purchase_ids = _create_purchase_orders(plan['purchase_orders'], user)
-        result = {'purchase_orders': purchase_ids, 'work_order': None}
-        if plan['outcome'] == RESERVE:
-            # The order keeps its lines as entered. The work order carries the
-            # promised qty, and a Remove line is left out of the work order.
-            promised_by_barang = {
-                row['barang']: row['promised'] for row in plan['rows'] if row['result'] == SHIP
-            }
-            work_order = create_work_order(order.dokumen, promised_by_barang, user, walk)
-            result['work_order'] = work_order.pk
-        return plan, result
-
-
-# Waiting retry ------------------------------------------------------------------
-
-def waiting_candidates(barang_ids):
-    """Waiting orders touching these barang that are below some line's min_qty now.
-
-    Call before the post's increases.
-    """
+def pending_candidates(barang_ids):
+    """PENDING orders with a line on one of these barang. Call before the post's increases."""
     barang_ids = set(barang_ids)
     if not barang_ids:
         return []
     candidates = []
-    for code in CUSTOMER_KINDS:
-        kind = KINDS[code]
-        filters = {
-            'min_qty_ditunggu': True,
-            'details__barang_id__in': barang_ids,
-        }
-        headers = (
-            kind.header_model.objects.filter(**filters)
-            .exclude(dokumen__work_orders__isnull=False)
-            .distinct()
-            .values_list('pk', flat=True)
+    for kind in KINDS.values():
+        qs = kind.header_model.objects.filter(
+            details__barang_id__in=barang_ids, details__qty_alokasi__isnull=True,
         )
-        candidates.extend(headers)
-    below = []
-    for doc_id in candidates:
-        kind, order = load_order(doc_id)
-        lines = details_of(kind, order)
-        stock = computer_stock([line.barang_id for line in lines])
-        if any(stock.get(line.barang_id, 0) < line.min_qty for line in lines):
-            below.append(doc_id)
-    return below
+        if kind.customer:
+            qs = qs.filter(batal=False)
+        candidates.extend(
+            qs.exclude(dokumen__work_orders__isnull=False).distinct().values_list('pk', flat=True)
+        )
+    return candidates
 
 
-def run_waiting_retry(candidate_ids, user):
-    """Reserve each candidate whose every line is now covered. Returns work-order ids.
+def release_pending(candidate_ids, user):
+    """Allocate each candidate that is no longer short of a min. Returns the work-order ids created.
 
-    Computer stock is read again for each order, so an earlier order (by tanggal,
-    then id) takes stock first.
+    Oldest first (tanggal, then id); computer stock is read again for each order, so an
+    earlier order takes the stock first. The caller is inside a transaction.
     """
     loaded = []
-    for doc_id in candidate_ids:
+    for doc_id in set(candidate_ids):
         kind, order = load_order(doc_id, lock=True)
-        if order is None or not order.min_qty_ditunggu or work_order_for(doc_id) is not None:
+        if order is None or not is_pending(kind, order):
             continue
         loaded.append((order.tanggal, doc_id, kind, order))
     loaded.sort(key=lambda item: (item[0], item[1]))
     created = []
     for _, doc_id, kind, order in loaded:
-        if not order.customer_lokasi.customer.aktif:
+        # A customer or barang retired since, or a KO that lost its konsinyasi lokasi, stays PENDING.
+        if kind.customer and not order.customer_lokasi.customer.aktif:
             continue
         if kind.code == 'KO' and konsinyasi_lokasi_for(order.customer_lokasi_id) is None:
             continue
@@ -334,25 +209,34 @@ def run_waiting_retry(candidate_ids, user):
         if any(not line.barang.aktif for line in lines):
             continue
         lock_barang([line.barang_id for line in lines])
-        walk = sellable_walk()
+        walk = lokasi_available_stock()
         stock = computer_stock([line.barang_id for line in lines], walk)
-        if any(stock.get(line.barang_id, 0) < line.min_qty for line in lines):
+        if is_pending_now(kind, order, lines, stock):
             continue
-        promised = {line.barang_id: min(line.qty, stock.get(line.barang_id, 0)) for line in lines}
-        if not any(value > 0 for value in promised.values()):
-            continue
-        promised = {barang_id: value for barang_id, value in promised.items() if value > 0}
-        work_order = create_work_order(order.dokumen, promised, user, walk)
-        created.append(work_order.pk)
+        result = allocate(kind, order, lines, stock, user, walk)
+        if result['work_order']:
+            created.append(result['work_order'])
     return created
 
 
-def order_overview(kind, order, lines, stock=None):
-    """State for an order with or without a work order."""
+def cancel_order(doc_id):
+    """Cancel a PENDING order: batal = true. Nothing else is written."""
+    with transaction.atomic():
+        kind, order = load_order(doc_id, lock=True)
+        if order is None:
+            raise PostError('Order tidak ditemukan.', status=404)
+        if not kind.customer or not is_pending(kind, order):
+            raise PostError('Hanya order PENDING yang dapat dibatalkan.', status=409)
+        order.batal = True
+        order.save()
+        return order
+
+
+def order_overview(kind, order, lines):
+    """(state, work order or None)."""
     from .state import work_order_state
 
     work_order = work_order_for(order.pk)
     if work_order is not None:
         return work_order_state(work_order), work_order
-    return pre_work_order_state(kind, order, lines, stock), None
-
+    return pre_work_order_state(kind, order, lines), None

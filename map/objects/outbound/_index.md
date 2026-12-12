@@ -3,6 +3,7 @@
 
 - [DeliveryEdit (DE)](delivery-edit.md) - Written by the agreement when a qty differs, and any number of times later on a closed, delivered order (verified)
 - [KonsinyasiPenjualan (KP)](konsinyasi-penjualan.md) - Monthly consignment sales report per KonsinyasiLokasi; takes sold qty off its KonsinyasiStock (verified)
-- [OnlineOrder (OO)](online-order.md) - Online store order; created only from CSV; no customer, no min_qty (verified)
-- [SalesOrder, KonsinyasiOrder, TransferOrder](outbound-orders.md) - SO / KO / TO: customer orders on OutboundOrder; created only from CSV; state is derived (verified)
-- [WorkOrder (WO)](work-order.md) - Picking list for one order, made by the stock check; its state is derived from SR/BR/RP and logs (verified)
+- [OnlineOrder (OO)](online-order.md) - Online store order; created only from CSV and allocated at once; no customer, no min_qty_diminta, never PENDING (verified)
+- [OrderDitolak (OD)](order-ditolak.md) - OD: what an outbound order asked for and did not get, written once at its allocation; one per order at most, review-only (verified)
+- [SalesOrder, KonsinyasiOrder, TransferOrder](outbound-orders.md) - SO / KO / TO: customer orders on OutboundOrder; created only from CSV and allocated (or PENDING) at once; never edited; state is derived (verified)
+- [WorkOrder (WO)](work-order.md) - Picking list for one order, written by its allocation (CSV confirm or pending release); its state is derived from SR/BR/RP and logs (verified)

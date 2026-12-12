@@ -50,6 +50,7 @@ class ReferenceDocument(models.Model):
         BARANG_PINDAH = 'BP', 'Barang Pindah'
         BARANG_RUSAK = 'BR', 'Barang Rusak'
         BARANG_LOST = 'BL', 'Barang Lost'
+        ORDER_DITOLAK = 'OD', 'Order Ditolak'
 
     ID_PREFIX = 'A80'
     MAX_USER_ID = 9_999_999
@@ -164,6 +165,8 @@ class OutboundOrder(DocumentHeader):
     customer_lokasi = models.ForeignKey(LokasiCustomer, on_delete=models.PROTECT)
     jenis_alamat = models.CharField(max_length=12, choices=JenisAlamat.choices)
     min_qty_ditunggu = models.BooleanField(default=False)
+    # Set only by cancelling a PENDING order (map/objects/outbound/outbound-orders.md).
+    batal = models.BooleanField(default=False)
 
     class Meta:
         abstract = True
@@ -174,6 +177,37 @@ def _validate_order_link(order_id, order):
         raise ValidationError({'order': 'Order wajib diisi.'})
     if order.document_type not in ORDER_DOCUMENT_TYPES:
         raise ValidationError({'order': 'Order harus bertipe SO, TO, KO, atau OO.'})
+
+
+def allocation_constraints(prefix, *, customer):
+    """Checks on an order line's allocation (map/objects/outbound/order-ditolak.md).
+
+    qty_komputer and qty_alokasi are NULL while the order is PENDING, and set together
+    when it is allocated. 0 <= qty_alokasi <= min(qty_diminta, qty_komputer). On customer
+    kinds a line is rejected (0) or gets at least min_qty_diminta.
+    """
+    Q, F = models.Q, models.F
+    pending = Q(qty_komputer__isnull=True, qty_alokasi__isnull=True)
+    checks = [
+        models.CheckConstraint(
+            check=pending | Q(qty_komputer__isnull=False, qty_alokasi__isnull=False),
+            name=f'{prefix}_allocation_both_or_neither',
+        ),
+        models.CheckConstraint(
+            check=pending | Q(qty_komputer__gte=0, qty_alokasi__gte=0, qty_alokasi__lte=F('qty_diminta')),
+            name=f'{prefix}_qty_alokasi_range',
+        ),
+        models.CheckConstraint(
+            check=pending | Q(qty_alokasi__lte=F('qty_komputer')),
+            name=f'{prefix}_qty_alokasi_within_komputer',
+        ),
+    ]
+    if customer:
+        checks.append(models.CheckConstraint(
+            check=pending | Q(qty_alokasi=0) | Q(qty_alokasi__gte=F('min_qty_diminta')),
+            name=f'{prefix}_qty_alokasi_meets_min',
+        ))
+    return checks
 
 
 class PurchaseOrder(DocumentHeader):
@@ -329,16 +363,19 @@ class SalesOrder(OutboundOrder):
 class SalesOrderDetail(models.Model):
     sales_order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name='details')
     barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='sales_order_lines')
-    qty = models.IntegerField()
-    min_qty = models.IntegerField()
+    qty_diminta = models.IntegerField()
+    min_qty_diminta = models.IntegerField()
+    qty_komputer = models.IntegerField(null=True, blank=True)
+    qty_alokasi = models.IntegerField(null=True, blank=True)
     msrp = money_field()
     diskon = percent_field()
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['sales_order', 'barang'], name='sales_order_detail_barang_unique'),
-            nonnegative_qty('qty', 'sales_order_detail_qty_nonnegative'),
-            nonnegative_qty('min_qty', 'sales_order_detail_min_qty_nonnegative'),
+            nonnegative_qty('qty_diminta', 'sales_order_detail_qty_diminta_nonnegative'),
+            nonnegative_qty('min_qty_diminta', 'sales_order_detail_min_qty_diminta_nonnegative'),
+            *allocation_constraints('sales_order_detail', customer=True),
         ]
 
     def __str__(self):
@@ -365,8 +402,10 @@ class KonsinyasiOrderDetail(models.Model):
         related_name='details',
     )
     barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='konsinyasi_order_lines')
-    qty = models.IntegerField()
-    min_qty = models.IntegerField()
+    qty_diminta = models.IntegerField()
+    min_qty_diminta = models.IntegerField()
+    qty_komputer = models.IntegerField(null=True, blank=True)
+    qty_alokasi = models.IntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -374,8 +413,9 @@ class KonsinyasiOrderDetail(models.Model):
                 fields=['konsinyasi_order', 'barang'],
                 name='konsinyasi_order_detail_barang_unique',
             ),
-            nonnegative_qty('qty', 'konsinyasi_order_detail_qty_nonnegative'),
-            nonnegative_qty('min_qty', 'konsinyasi_order_detail_min_qty_nonnegative'),
+            nonnegative_qty('qty_diminta', 'konsinyasi_order_detail_qty_diminta_nonnegative'),
+            nonnegative_qty('min_qty_diminta', 'konsinyasi_order_detail_min_qty_diminta_nonnegative'),
+            *allocation_constraints('konsinyasi_order_detail', customer=True),
         ]
 
     def __str__(self):
@@ -402,8 +442,10 @@ class TransferOrderDetail(models.Model):
         related_name='details',
     )
     barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='transfer_order_lines')
-    qty = models.IntegerField()
-    min_qty = models.IntegerField()
+    qty_diminta = models.IntegerField()
+    min_qty_diminta = models.IntegerField()
+    qty_komputer = models.IntegerField(null=True, blank=True)
+    qty_alokasi = models.IntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -411,8 +453,9 @@ class TransferOrderDetail(models.Model):
                 fields=['transfer_order', 'barang'],
                 name='transfer_order_detail_barang_unique',
             ),
-            nonnegative_qty('qty', 'transfer_order_detail_qty_nonnegative'),
-            nonnegative_qty('min_qty', 'transfer_order_detail_min_qty_nonnegative'),
+            nonnegative_qty('qty_diminta', 'transfer_order_detail_qty_diminta_nonnegative'),
+            nonnegative_qty('min_qty_diminta', 'transfer_order_detail_min_qty_diminta_nonnegative'),
+            *allocation_constraints('transfer_order_detail', customer=True),
         ]
 
     def __str__(self):
@@ -437,18 +480,76 @@ class OnlineOrder(DocumentHeader):
 class OnlineOrderDetail(models.Model):
     online_order = models.ForeignKey(OnlineOrder, on_delete=models.CASCADE, related_name='details')
     barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='online_order_lines')
-    qty = models.IntegerField()
+    qty_diminta = models.IntegerField()
+    qty_komputer = models.IntegerField(null=True, blank=True)
+    qty_alokasi = models.IntegerField(null=True, blank=True)
     hrg_jual = money_field()
     diskon_nominal = money_field()
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['online_order', 'barang'], name='online_order_detail_barang_unique'),
-            nonnegative_qty('qty', 'online_order_detail_qty_nonnegative'),
+            nonnegative_qty('qty_diminta', 'online_order_detail_qty_diminta_nonnegative'),
+            *allocation_constraints('online_order_detail', customer=False),
         ]
 
     def __str__(self):
         return f'{self.online_order_id} {self.barang_id}'
+
+
+class OrderDitolak(DocumentHeader):
+    """What an outbound order asked for and did not get, written once at its allocation.
+
+    Map: map/objects/outbound/order-ditolak.md.
+    """
+
+    DOCUMENT_TYPE = ReferenceDocument.DocumentType.ORDER_DITOLAK
+
+    dokumen = document_pk('order_ditolak')
+    order = models.OneToOneField(ReferenceDocument, on_delete=models.PROTECT, related_name='ditolak')
+    tanggal = models.DateField()
+
+    class Meta:
+        verbose_name = 'order ditolak'
+        verbose_name_plural = 'order ditolak'
+
+    def __str__(self):
+        return self.pk
+
+    def save(self, *args, **kwargs):
+        _validate_order_link(self.order_id, self.order if self.order_id else None)
+        super().save(*args, **kwargs)
+
+
+class OrderDitolakDetail(models.Model):
+    class Alasan(models.TextChoices):
+        STOCK_KOSONG = 'STOCK_KOSONG', 'Stock Kosong'
+        DI_BAWAH_MIN_QTY = 'DI_BAWAH_MIN_QTY', 'Di Bawah Min Qty'
+        STOCK_KURANG = 'STOCK_KURANG', 'Stock Kurang'
+
+    order_ditolak = models.ForeignKey(OrderDitolak, on_delete=models.CASCADE, related_name='details')
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='order_ditolak_lines')
+    qty_diminta = models.IntegerField()
+    min_qty_diminta = models.IntegerField(null=True, blank=True)  # NULL on an online order
+    qty_komputer = models.IntegerField()
+    qty_alokasi = models.IntegerField()
+    qty_ditolak = models.IntegerField()
+    alasan = models.CharField(max_length=20, choices=Alasan.choices)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['order_ditolak', 'barang'], name='order_ditolak_detail_barang_unique'),
+            nonnegative_qty('qty_komputer', 'order_ditolak_detail_qty_komputer_nonnegative'),
+            nonnegative_qty('qty_alokasi', 'order_ditolak_detail_qty_alokasi_nonnegative'),
+            positive_qty('qty_ditolak', 'order_ditolak_detail_qty_ditolak_positive'),
+            models.CheckConstraint(
+                check=models.Q(qty_ditolak=models.F('qty_diminta') - models.F('qty_alokasi')),
+                name='order_ditolak_detail_qty_ditolak_is_selisih',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.order_ditolak_id} {self.barang_id}'
 
 
 class KonsinyasiPenjualan(DocumentHeader):

@@ -3,8 +3,8 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
-entity: backend/core/models/documents.py:454
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:555
 description: Monthly consignment sales report per KonsinyasiLokasi; takes sold qty off its KonsinyasiStock
 ---
 
@@ -18,11 +18,11 @@ Consigned stock stays ours in the KonsinyasiStock of a [KonsinyasiLokasi](../mas
 
 ## Shape
 
-- Header: dokumen PK, periode (day 1, check + save), lokasi FK to KonsinyasiLokasi. `backend/core/models/documents.py:454`
-- Lines: unique per barang, qty ≥ 0, hrg_jual, diskon_persentase. `backend/core/models/documents.py:480`
+- Header: dokumen PK, periode (day 1, check + save), lokasi FK to KonsinyasiLokasi. `backend/core/models/documents.py:555`
+- Lines: unique per barang, qty ≥ 0, hrg_jual, diskon_persentase. `backend/core/models/documents.py:581`
 - `_check_group` (pair unique, qty ≤ KonsinyasiStock). `backend/core/sales/konsinyasi.py:103`
 - `post_groups` (`post_konsinyasi` −qty). `backend/core/sales/konsinyasi.py:194`
-- Form and CSV entry. `backend/core/sales/konsinyasi.py:231`, `backend/core/sales/csv_import.py:183`
+- Form and CSV entry. `backend/core/sales/konsinyasi.py:231`, `backend/core/sales/csv_import.py:245`
 
 ## Connected to
 

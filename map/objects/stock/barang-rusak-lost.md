@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
-entity: backend/core/models/documents.py:730
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:831
 description: BR / BL: stock that left every lokasi as rusak or lost; an open balance per barang that kembali puts back
 ---
 
@@ -14,7 +14,7 @@ Stock that is damaged or missing. Code: `BarangRusak`, `BarangLost`, both on the
 
 ## Why this shape
 
-**Decision (owner, 2026-12-11): rusak and lost are not a lokasi.** They replaced the HIL01 and RSK01 [lokasi-stock](../masters/lokasi-stock.md) rows. A document with qty > 0 takes qty off a lokasi; one with qty < 0 (kembali) puts qty back on a lokasi. The open balance per barang is the sum of qty and never goes below 0. The owner chose "can be undone": repaired or found stock comes back to the lantai or a rak, and that runs the waiting retry because computer stock rises.
+**Decision (owner, 2026-12-11): rusak and lost are not a lokasi.** They replaced the HIL01 and RSK01 [lokasi-stock](../masters/lokasi-stock.md) rows. A document with qty > 0 takes qty off a lokasi; one with qty < 0 (kembali) puts qty back on a lokasi. The open balance per barang is the sum of qty and never goes below 0. The owner chose "can be undone": repaired or found stock comes back to the lantai or a rak, and that runs [pending-release](../../processes/pending-release.md) because computer stock rises.
 
 The document is the trail: like PB receipts, a write-off changes the [stock](stock.md) row directly and writes no [stock-log](stock-log.md) (a StockLog needs two lokasi). `sumber` names the document that caused it.
 
@@ -26,14 +26,14 @@ The document is the trail: like PB receipts, a write-off changes the [stock](sto
 | Delivery Edit after close, alasan Barang Rusak | BR | OUT01, where the units came back from (for a KO, its KonsinyasiStock goes down too) | the DE |
 | Checkout, qty not found | BL | the claim's lokasi | the WO |
 
-Checkout still writes its RB and [stock-opname](stock-opname.md) row as before; the BL is what lowers the stock row. At the agreement, Salah Kirim short units still go back to the lantai; Barang Rusak short units become a BR (owner, 2026-12-11) and do not run the waiting retry.
+Checkout still writes its RB and [stock-opname](stock-opname.md) row as before; the BL is what lowers the stock row. At the agreement, Salah Kirim short units still go back to the lantai; Barang Rusak short units become a BR (owner, 2026-12-11) and do not run the pending release.
 
 The document codes: BR is Barang Rusak. Batal Reservasi used BR before; it was renamed **ReservasiBatal (RB)** (owner, 2026-12-11), see [reservasi](reservasi.md).
 
 ## Shape
 
-- dokumen PK, barang, lokasi, qty ≠ 0, sumber FK ReferenceDocument (nullable), keterangan ≤ 200. `backend/core/models/documents.py:730`, `backend/core/models/documents.py:758`, `backend/core/models/documents.py:769`
-- `write_off`, `write_off_balance` (the posting primitive; callers hold `lock_barang`). `backend/core/sales/stock.py:301`, `backend/core/sales/stock.py:310`
+- dokumen PK, barang, lokasi, qty ≠ 0, sumber FK ReferenceDocument (nullable), keterangan ≤ 200. `backend/core/models/documents.py:831`, `backend/core/models/documents.py:859`, `backend/core/models/documents.py:870`
+- `write_off`, `write_off_balance` (the posting primitive; callers hold `lock_barang`). `backend/core/sales/stock.py:302`, `backend/core/sales/stock.py:311`
 - Gudang `catat`, `kembali`, `saldo`. `backend/core/gudang/writeoff.py:72`, `backend/core/gudang/writeoff.py:107`, `backend/core/gudang/writeoff.py:147`
 - API `/api/gudang/rusak/`, `/api/gudang/lost/` (GET list + `saldo`, POST mark), `…/kembali/`. `backend/core/gudang/views.py:134`, `backend/core/gudang/views.py:155`
 - Agreement, DE and checkout writers. `backend/core/sales/fulfillment.py:586`, `backend/core/sales/fulfillment.py:869`, `backend/core/sales/fulfillment.py:336`

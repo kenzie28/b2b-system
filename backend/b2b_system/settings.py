@@ -207,5 +207,3 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_BEAT_SCHEDULE = {}
 
-# The stock check writes purchase orders for shortages only when this is on.
-SALES_CREATE_PURCHASE_ORDERS = os.environ.get('SALES_CREATE_PURCHASE_ORDERS', '0') == '1'

@@ -12,14 +12,16 @@ What you get (ids are printed at the end):
 - Pembelian: a received PO, a received PO with a Penerimaan Edit, an open PO, a cancelled PO.
 - Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and on the lantai (GDG01),
   Barang Rusak marked and partly back on the rak, and Barang Lost from a short checkout.
-- Entered orders for SO, KO and TO in every stock case: stock covers qty, stock between
-  min_qty and qty, stock below min_qty, each with min_qty_ditunggu 0 and 1 (except 1 + below
-  min_qty, which is Waiting by definition).
-- Penjualan, one order per state: Entered, Waiting, Blocked, Picking, Ready To Send,
-  In Delivery, and Closed (exact, with an agreement Delivery Edit, with Delivery Edits
-  after close, with a short checkout, cancelled before delivery).
+- Allocation cases for SO, KO and TO, each with an Order Ditolak: a line below min_qty_diminta
+  (DI_BAWAH_MIN_QTY), stock short of qty_diminta (STOCK_KURANG), no stock at all so every line is
+  rejected and the order is Closed with no work order (STOCK_KOSONG), min_qty_ditunggu met, and
+  min_qty_ditunggu not met (PENDING).
+- Penjualan, one order per state: Pending, Batal, Proses Gudang, Ready To Send, In Delivery,
+  and Closed (exact, with an agreement Delivery Edit, with Delivery Edits after close, with a
+  short checkout, cancelled before delivery).
 - Konsinyasi and Transfer Orders in every state; Online Orders in every state they can reach
-  (Entered, Picking, Ready To Send, In Delivery, Closed: online orders never wait for stock).
+  (Proses Gudang, Ready To Send, In Delivery, Closed: online orders never wait for stock).
+- An open PO for 0001005: receive it to release the PENDING orders.
 - A Konsinyasi Penjualan from the KO delivered to KNS01.
 - Tugas Opname for this month (Opname password: opname123).
 - System Controls: three allowed employees.
@@ -42,7 +44,6 @@ def setup_django():
     for name in ('API_KEY', 'DB_ENGINE', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'):
         os.environ.pop(name, None)
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'b2b_system.settings')
-    os.environ['SALES_CREATE_PURCHASE_ORDERS'] = ''
     sys.path.insert(0, str(BACKEND))
     os.chdir(BACKEND)
     import django
@@ -112,7 +113,7 @@ class Seeder:
              'barcode': '8991001005005', 'hrg_beli_terakhir': '15000', 'hrg_retail': '22000'},
             {'id': '0001006', 'nama': 'Spidol Hitam', 'satuan': 'PCS', 'supplier_default': 'SUP1',
              'barcode': '8991001006002', 'hrg_beli_terakhir': '6000', 'hrg_retail': '9000'},
-            # Only the Entered stock cases use it, so its computer stock stays exactly ENTERED_STOCK.
+            # Only the allocation cases use it: each order type starts them with ALLOC_STOCK on hand.
             {'id': '0001007', 'nama': 'Buku Tulis', 'satuan': 'PCS', 'supplier_default': 'SUP1',
              'barcode': '8991001007009', 'hrg_beli_terakhir': '4000', 'hrg_retail': '7000'},
         )
@@ -140,11 +141,11 @@ class Seeder:
         received = po('SUP1', [
             {'barang': '0001001', 'qty': '200', 'dpp': '9000000', 'ppn': '990000'},
             {'barang': '0001004', 'qty': '120', 'dpp': '360000', 'ppn': '39600'},
-            {'barang': '0001007', 'qty': str(self.ENTERED_STOCK), 'dpp': '40000', 'ppn': '4400'},
+            {'barang': '0001007', 'qty': str(self.ALLOC_STOCK), 'dpp': '40000', 'ppn': '4400'},
         ], 10)
         service.receive(received.pk, {'lines': [
             {'barang': '0001001', 'qty': '200'}, {'barang': '0001004', 'qty': '120'},
-            {'barang': '0001007', 'qty': str(self.ENTERED_STOCK)},
+            {'barang': '0001007', 'qty': str(self.ALLOC_STOCK)},
         ]}, self.user)
 
         corrected = po('SUP2', [{'barang': '0001002', 'qty': '50', 'dpp': '4250000', 'ppn': '467500'}], 8)
@@ -155,12 +156,14 @@ class Seeder:
         }, self.user)
 
         open_po = po('SUP1', [{'barang': '0001001', 'qty': '50', 'dpp': '', 'ppn': ''}], 2)
+        self.release_po = po('SUP2', [{'barang': '0001005', 'qty': '20', 'dpp': '', 'ppn': ''}], 1)
         cancelled = po('SUP2', [{'barang': '0001005', 'qty': '10', 'dpp': '', 'ppn': ''}], 3)
         service.cancel_po(cancelled.pk, self.user)
 
         self.note('PO received', received.pk)
         self.note('PO received + Penerimaan Edit', f'{corrected.pk} (edit {edit.pk})')
         self.note('PO open', open_po.pk)
+        self.note('PO open, 0001005 x20', f'{self.release_po.pk} (receive it to release the PENDING orders)')
         self.note('PO cancelled', cancelled.pk)
 
     # Gudang --------------------------------------------------------------------------
@@ -193,24 +196,25 @@ class Seeder:
 
         columns = list(order_file_spec(code).columns)
         lines = [','.join(columns)] + [','.join(str(row.get(name, '')) for name in columns) for row in rows]
-        created, failure = confirm_orders(code, '\n'.join(lines) + '\n', self.user)
+        result, failure = confirm_orders(code, '\n'.join(lines) + '\n', self.user)
         if failure:
             raise SystemExit(f'{code} CSV: {failure}')
-        return created
+        return result['created']
 
     def customer_rows(self, grup, lokasi, items, ditunggu=0):
         return [
             {'grup': grup, 'tanggal': self.today.isoformat(), 'customer_lokasi': lokasi,
              'jenis_alamat': 'ALAMAT_KIRIM', 'min_qty_ditunggu': ditunggu,
-             'barang': barang, 'qty': qty, 'min_qty': min_qty}
+             'barang': barang, 'qty_diminta': qty, 'min_qty_diminta': min_qty}
             for barang, qty, min_qty in items
         ]
 
-    def check(self, order_id):
-        from core.sales import reserve
+    def work_order(self, order_id):
+        """The work order the allocation wrote at import, or None."""
+        from core.sales.orders import work_order_for
 
-        _, result = reserve.post_stock_check(order_id, self.user)
-        return result['work_order']
+        work_order = work_order_for(order_id)
+        return work_order.pk if work_order else None
 
     def claims(self, wo):
         from core.sales import fulfillment
@@ -241,15 +245,13 @@ class Seeder:
         fulfillment.post_agreement(wo, self.user, entries, alasan, self.today.isoformat())
 
     def penjualan(self):
-        from core.models import Barang
-        from core.sales import fulfillment
+        from core.sales import fulfillment, reserve
 
-        a, b = self.lokasi_a, self.lokasi_b
+        a = self.lokasi_a
+        names = ['PROSES_GUDANG', 'READY', 'DELIVERY', 'EXACT', 'AGREE_DE', 'LATER_DE', 'SHORT', 'CANCELLED',
+                 'PENDING', 'BATAL']
         so = self.import_orders('SO', [
-            *self.customer_rows('ENTERED', a, [('0001001', 5, ''), ('0001004', 2, '')]),
-            *self.customer_rows('WAITING', a, [('0001005', 10, 10)], ditunggu=1),
-            *self.customer_rows('BLOCKED', a, [('0001006', 5, 5)], ditunggu=1),
-            *self.customer_rows('PICKING', a, [('0001001', 8, ''), ('0001004', 4, '')]),
+            *self.customer_rows('PROSES_GUDANG', a, [('0001001', 8, ''), ('0001004', 4, '')]),
             *self.customer_rows('READY', a, [('0001001', 6, '')]),
             *self.customer_rows('DELIVERY', a, [('0001002', 5, '')]),
             *self.customer_rows('EXACT', a, [('0001001', 10, ''), ('0001004', 5, '')]),
@@ -257,17 +259,17 @@ class Seeder:
             *self.customer_rows('LATER_DE', a, [('0001002', 8, '')]),
             *self.customer_rows('SHORT', a, [('0001004', 5, '')]),
             *self.customer_rows('CANCELLED', a, [('0001001', 2, '')]),
+            # 0001005 has no stock: these wait for the open PO.
+            *self.customer_rows('PENDING', a, [('0001005', 10, 10)], ditunggu=1),
+            *self.customer_rows('BATAL', a, [('0001005', 3, 3)], ditunggu=1),
         ])
-        so = dict(zip(['ENTERED', 'WAITING', 'BLOCKED', 'PICKING', 'READY', 'DELIVERY', 'EXACT', 'AGREE_DE',
-                       'LATER_DE', 'SHORT', 'CANCELLED'], so))
+        so = dict(zip(names, so))
+        reserve.cancel_order(so['BATAL'])
 
-        # KO, TO and OO in every state they can reach (imported before 0001006 is retired).
+        # KO, TO and OO in every state they can reach.
         others = self.import_other_types()
 
-        # Blocked: the barang is short and can no longer be bought.
-        Barang.objects.filter(pk='0001006').update(aktif=False)
-
-        wo = {name: self.check(so[name]) for name in ('PICKING', 'READY', 'DELIVERY', 'EXACT', 'AGREE_DE', 'LATER_DE', 'SHORT', 'CANCELLED')}
+        wo = {name: self.work_order(so[name]) for name in names[:8]}
         self.checkout(wo['READY'])
         self.checkout(wo['DELIVERY'])
         fulfillment.post_load(wo['DELIVERY'], self.user)
@@ -289,69 +291,86 @@ class Seeder:
         fulfillment.post_cancel(wo['CANCELLED'], self.user, {claim['id']: claim['qty_sisa'] for claim in self.claims(wo['CANCELLED'])})
 
         labels = {
-            'ENTERED': 'SO Entered', 'WAITING': 'SO Waiting', 'BLOCKED': 'SO Blocked', 'PICKING': 'SO Picking',
+            'PENDING': 'SO Pending', 'BATAL': 'SO Batal', 'PROSES_GUDANG': 'SO Proses Gudang',
             'READY': 'SO Ready To Send', 'DELIVERY': 'SO In Delivery', 'EXACT': 'SO Closed, exact',
             'AGREE_DE': 'SO Closed, Delivery Edit at agreement', 'SHORT': 'SO Closed, short checkout',
             'CANCELLED': 'SO Closed, cancelled (no Delivery Edit offered)',
         }
         for name, label in labels.items():
-            self.note(label, so[name] + (f' (WO {wo[name]})' if name in wo else ''))
+            self.note(label, so[name] + (f' (WO {wo[name]})' if wo.get(name) else ''))
         self.note('SO Closed, 2 Delivery Edits after close', f'{so["LATER_DE"]} (WO {wo["LATER_DE"]}; {de1["delivery_edit"]}, {de2["delivery_edit"]})')
 
         self.advance_other_types(others)
-        self.entered_stock_cases()
+        self.allocation_cases()
 
-    # Every state for KO, TO and OO. OO has no Waiting or Blocked: only customer orders wait for stock.
+    # Every state for KO, TO and OO. OO has no Pending or Batal: only customer orders wait for stock.
     STATE_ITEMS = {
-        'ENTERED': ([('0001001', 3, '')], 0),
-        'WAITING': ([('0001005', 4, 4)], 1),
-        'BLOCKED': ([('0001006', 2, 2)], 1),
-        'PICKING': ([('0001001', 2, ''), ('0001004', 1, '')], 0),
+        'PENDING': ([('0001005', 4, 4)], 1),
+        'BATAL': ([('0001005', 2, 2)], 1),
+        'PROSES_GUDANG': ([('0001001', 2, ''), ('0001004', 1, '')], 0),
         'READY': ([('0001001', 2, '')], 0),
         'IN_DELIVERY': ([('0001004', 2, '')], 0),
         'CLOSED': ([('0001001', 5, ''), ('0001004', 3, '')], 0),
     }
     LABELS = {
-        'ENTERED': 'Entered', 'WAITING': 'Waiting', 'BLOCKED': 'Blocked', 'PICKING': 'Picking',
+        'PENDING': 'Pending', 'BATAL': 'Batal', 'PROSES_GUDANG': 'Proses Gudang',
         'READY': 'Ready To Send', 'IN_DELIVERY': 'In Delivery', 'CLOSED': 'Closed',
     }
 
-    # Entered orders against 0001007 (computer stock ENTERED_STOCK = 10), for SO, KO and TO.
-    # min_qty_ditunggu = 1 with stock below min_qty is not Entered but Waiting (seeded above).
-    ENTERED_STOCK = 10
-    ENTERED_CASES = (
-        # (grup, min_qty_ditunggu, qty, min_qty, label)
-        ('E-FULL-0', 0, 8, 5, 'stock covers qty, does not wait'),
-        ('E-PART-0', 0, 15, 6, 'stock below qty but at least min_qty, does not wait'),
-        ('E-LOW-0', 0, 20, 12, 'stock below min_qty, does not wait'),
-        ('E-FULL-1', 1, 8, 5, 'stock covers qty, waits'),
-        ('E-PART-1', 1, 15, 6, 'stock below qty but at least min_qty, waits'),
+    # Allocation cases against 0001007, which has ALLOC_STOCK on hand when each type's file is confirmed.
+    # The orders in one file draw it down in file order.
+    ALLOC_STOCK = 10
+    ALLOC_CASES = (
+        # (grup, min_qty_ditunggu, [(barang, qty_diminta, min_qty_diminta)], label)
+        ('A-DI-BAWAH-MIN', 0, [('0001007', 20, 12), ('0001001', 2, '')],
+         'Order Ditolak DI_BAWAH_MIN_QTY (stock 10 < min 12), other line allocated'),
+        ('A-KURANG', 0, [('0001007', 15, 6)], 'Order Ditolak STOCK_KURANG (10 of 15 allocated)'),
+        ('A-KOSONG', 0, [('0001007', 3, '')], 'Order Ditolak STOCK_KOSONG, every line rejected: Closed, no WO'),
+        ('A-DITUNGGU', 1, [('0001001', 4, 2)], 'min_qty_ditunggu, every min met: allocated'),
+        ('A-PENDING', 1, [('0001006', 5, 5)], 'min_qty_ditunggu, below min: Pending'),
     )
 
-    def entered_stock_cases(self):
-        for code, lokasi in (('SO', self.lokasi_a), ('KO', self.lokasi_b), ('TO', self.lokasi_a)):
+    def restock_alloc(self):
+        """Receive ALLOC_STOCK more of 0001007, which the previous type's cases used up."""
+        from core.purchasing import service
+
+        po = service.create_po({'supplier': 'SUP1', 'tanggal': self.today.isoformat()}, [
+            {'barang': '0001007', 'qty': str(self.ALLOC_STOCK), 'dpp': '40000', 'ppn': '4400'},
+        ], self.user)
+        service.receive(po.pk, {'lines': [{'barang': '0001007', 'qty': str(self.ALLOC_STOCK)}]}, self.user)
+
+    def allocation_cases(self):
+        from core.sales.ditolak import for_order
+
+        for index, (code, lokasi) in enumerate((('SO', self.lokasi_a), ('KO', self.lokasi_b), ('TO', self.lokasi_a))):
+            if index:
+                self.restock_alloc()
             rows = []
-            for grup, ditunggu, qty, min_qty, _ in self.ENTERED_CASES:
-                rows += [{**row, 'grup': grup} for row in self.customer_rows(grup, lokasi, [('0001007', qty, min_qty)], ditunggu)]
+            for grup, ditunggu, items, _ in self.ALLOC_CASES:
+                rows += self.customer_rows(grup, lokasi, items, ditunggu)
             created = self.import_orders(code, rows)
-            for (grup, ditunggu, qty, min_qty, label), order_id in zip(self.ENTERED_CASES, created):
-                self.note(f'{code} Entered, {label}', f'{order_id} (qty {qty}, min {min_qty}, stock {self.ENTERED_STOCK})')
+            for (grup, _, _, label), order_id in zip(self.ALLOC_CASES, created):
+                od = for_order(order_id)
+                self.note(f'{code} {label}', order_id + (f' ({od})' if od else ''))
 
     def import_other_types(self):
         """{(code, state): order id} for KO, TO and OO."""
+        from core.sales import reserve
+
         result = {}
         for code, lokasi in (('KO', self.lokasi_b), ('TO', self.lokasi_a)):
             rows = []
             for state, (items, ditunggu) in self.STATE_ITEMS.items():
                 rows += self.customer_rows(state, lokasi, items, ditunggu)
             result.update({(code, state): pk for state, pk in zip(self.STATE_ITEMS, self.import_orders(code, rows))})
+            reserve.cancel_order(result[(code, 'BATAL')])
         day = self.today.isoformat()
-        oo_states = [state for state in self.STATE_ITEMS if state not in ('WAITING', 'BLOCKED')]
+        oo_states = [state for state in self.STATE_ITEMS if state not in ('PENDING', 'BATAL')]
         rows = []
         for number, state in enumerate(oo_states, start=1):
             store = '01' if number % 2 else '02'
             for index, (barang, qty, _) in enumerate(self.STATE_ITEMS[state][0]):
-                row = {'grup': f'INV-{number}', 'tanggal': day, 'online_store': store, 'barang': barang, 'qty': qty}
+                row = {'grup': f'INV-{number}', 'tanggal': day, 'online_store': store, 'barang': barang, 'qty_diminta': qty}
                 if index == 0:
                     row.update({'hrg_jual': '65000', 'diskon_nominal': '5000'})
                 rows.append(row)
@@ -359,13 +378,11 @@ class Seeder:
         return result
 
     def advance(self, order_id, state):
-        """Post the steps that put a fresh order in ``state``. Returns the work order id, if any."""
+        """Post the steps that put a freshly allocated order in ``state``. Returns the work order id, if any."""
         from core.sales import fulfillment
 
-        if state in ('ENTERED', 'WAITING', 'BLOCKED'):
-            return None
-        wo = self.check(order_id)
-        if state == 'PICKING':
+        wo = self.work_order(order_id)
+        if state in ('PENDING', 'BATAL', 'PROSES_GUDANG'):
             return wo
         self.checkout(wo)
         if state == 'IN_DELIVERY':

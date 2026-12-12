@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---
@@ -27,7 +27,7 @@ Code relies on these ids and tipes:
 | Id / tipe | Role | Named in |
 |---|---|---|
 | `settings.GUDANG_ID` (default `GDG01`), tipe LANTAI | the gudang floor; every receipt lands here; Belum di rak | `backend/b2b_system/settings.py:199` |
-| tipe RAK | shelves of the one gudang; sellable when active | `backend/core/sales/stock.py:114` |
+| tipe RAK | shelves of the one gudang; on `lokasi_available_stock()` when active | `backend/core/sales/stock.py:114` |
 | tipe PACKING (e.g. `PCK01`) | packing areas; checkout moves picks here | `backend/core/sales/fulfillment.py:228` |
 | `DLV01`, tipe DELIVERY | on the truck (load) | `backend/core/sales/stock.py:36` |
 | `OUT01`, tipe DELIVERY | handed to the customer | `backend/core/sales/stock.py:36` |
@@ -49,7 +49,7 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 
 ## If you change this
 
-- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `sellable_walk` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:504`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `TugasOpnamePage.tsx` LANTAI)
+- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `lokasi_available_stock` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:504`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `TugasOpnamePage.tsx` LANTAI)
 - **Does not hit:** [lokasi-customer](lokasi-customer.md), [konsinyasi-lokasi](konsinyasi-lokasi.md)
 
 ## Surfaces
@@ -57,7 +57,7 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 | Surface | Role |
 |---|---|
 | admin UI Master → Stock lokasi | read / write |
-| Gudang screens, stock check, receipts | read |
+| Gudang screens, order allocation, receipts | read |
 
 ## See
 

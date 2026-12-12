@@ -109,13 +109,14 @@ def open_sisa_by_row(barang_ids):
     return totals
 
 
-# Sellable lokasi --------------------------------------------------------------
+# Lokasi available stock --------------------------------------------------------
 
-def sellable_walk():
-    """Lokasi ids a reserve can take, in the reserve walk order.
+def lokasi_available_stock():
+    """Lokasi ids stock can be sold from, in the order a claim takes them.
 
     The one gudang: its active rak in id order, then its floor (the LANTAI row
-    settings.GUDANG_ID) when that row is active.
+    settings.GUDANG_ID) when that row is active. Used to count computer stock and,
+    in this order, to claim it (take_slices).
     """
     walk = list(
         LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, aktif=True)
@@ -138,7 +139,7 @@ def stock_qty_by_row(barang_ids, lokasi_ids=None):
 
 def available_rows(barang_id, walk=None):
     """[(lokasi_id, available)] on sellable rows in walk order, available > 0."""
-    walk = sellable_walk() if walk is None else walk
+    walk = lokasi_available_stock() if walk is None else walk
     qty = stock_qty_by_row([barang_id], walk)
     sisa = open_sisa_by_row([barang_id])
     rows = []
@@ -152,7 +153,7 @@ def available_rows(barang_id, walk=None):
 def computer_stock(barang_ids, walk=None):
     """{barang_id: computer stock}. Missing barang count as 0."""
     barang_ids = list(set(barang_ids))
-    walk = sellable_walk() if walk is None else walk
+    walk = lokasi_available_stock() if walk is None else walk
     walk_set = set(walk)
     result = {barang_id: 0 for barang_id in barang_ids}
     for (barang_id, lokasi_id), qty in stock_qty_by_row(barang_ids, walk).items():

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Alert, Button, Modal, Table, Typography, Upload } from 'antd'
+import { Alert, Button, Modal, Table, Tag, Typography, Upload } from 'antd'
 import { request } from '../masters/api.ts'
 import type { Preview, RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
-import { downloadCsv, errorsOf } from './api.ts'
+import { ALASAN_COLORS, ALASAN_LABELS, downloadCsv, errorsOf } from './api.ts'
+import type { AllocationPreview } from './api.ts'
 import type { CsvExample } from './csvExamples.ts'
 
 const sheetCell: CSSProperties = {
@@ -101,7 +102,9 @@ export default function SalesCsvModal({
   onClose: () => void
   onDone: (created: string[]) => void
 }) {
-  const [preview, setPreview] = useState<(Preview & { orders?: number; documents?: number }) | null>(null)
+  const [preview, setPreview] = useState<
+    (Preview & { orders?: number; documents?: number; allocation?: AllocationPreview[]; allocation_note?: string }) | null
+  >(null)
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
@@ -228,6 +231,47 @@ export default function SalesCsvModal({
             pagination={{ pageSize: 10, showSizeChanger: false }}
             scroll={{ x: 'max-content' }}
           />
+          {preview.allocation && (
+            <>
+              <Typography.Title level={5} style={{ marginTop: 16 }}>
+                Allocation
+              </Typography.Title>
+              {preview.allocation_note && (
+                <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
+                  {preview.allocation_note}
+                </Typography.Text>
+              )}
+              <Table
+                size="small"
+                rowKey="key"
+                pagination={{ pageSize: 10, showSizeChanger: false }}
+                scroll={{ x: 'max-content' }}
+                dataSource={preview.allocation.flatMap((order) =>
+                  order.lines.map((line, index) => ({ ...line, grup: order.grup, result: order.result, first: index === 0, key: `${order.grup}-${line.barang}` })),
+                )}
+                columns={[
+                  { title: 'Grup', dataIndex: 'grup', render: (value: string, row: { first: boolean }) => (row.first ? value : '') },
+                  {
+                    title: 'Result',
+                    dataIndex: 'result',
+                    render: (value: string, row: { first: boolean }) =>
+                      row.first ? <Tag color={value === 'PENDING' ? 'gold' : 'blue'}>{value === 'PENDING' ? 'Pending' : 'Allocate'}</Tag> : '',
+                  },
+                  { title: 'Barang', dataIndex: 'barang' },
+                  { title: 'Diminta', dataIndex: 'qty_diminta' },
+                  { title: 'Min', dataIndex: 'min_qty_diminta', render: (value: number | null) => value ?? '—' },
+                  { title: 'Komputer', dataIndex: 'qty_komputer' },
+                  { title: 'Alokasi', dataIndex: 'qty_alokasi', render: (value: number | null) => value ?? '—' },
+                  { title: 'Ditolak', dataIndex: 'qty_ditolak', render: (value: number | null) => (value ? value : '—') },
+                  {
+                    title: 'Alasan',
+                    dataIndex: 'alasan',
+                    render: (value: string | null) => (value ? <Tag color={ALASAN_COLORS[value]}>{ALASAN_LABELS[value]}</Tag> : ''),
+                  },
+                ]}
+              />
+            </>
+          )}
         </>
       )}
     </Modal>

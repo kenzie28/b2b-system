@@ -5,21 +5,19 @@ from django.db.models import Sum
 from core.models import (
     ReservasiBatal,
     DeliveryEdit,
-    PurchaseOrderDetail,
     ReservasiPacking,
     StockLog,
 )
 
-from .stock import DLV01, computer_stock
+from .stock import DLV01
 
-ENTERED = 'ENTERED'
-WAITING = 'WAITING'
-BLOCKED = 'BLOCKED'
-PICKING = 'PICKING'
+PENDING = 'PENDING'
+BATAL = 'BATAL'
+PROSES_GUDANG = 'PROSES_GUDANG'
 READY = 'READY'
 IN_DELIVERY = 'IN_DELIVERY'
 CLOSED = 'CLOSED'
-STATES = (ENTERED, WAITING, BLOCKED, PICKING, READY, IN_DELIVERY, CLOSED)
+STATES = (PENDING, PROSES_GUDANG, READY, IN_DELIVERY, CLOSED, BATAL)
 
 
 def is_checked_out(work_order):
@@ -51,42 +49,20 @@ def work_order_state(work_order):
         return IN_DELIVERY
     if is_closed_by_cancel(work_order):
         return CLOSED
-    return PICKING
+    return PROSES_GUDANG
 
 
-def open_purchase_by_barang(barang_ids):
-    """{barang_id: [(purchase_order_id, qty)]} for open purchase lines."""
-    result = {}
-    rows = (
-        PurchaseOrderDetail.objects.filter(
-            barang_id__in=list(barang_ids),
-            purchase_order__batal=False,
-            purchase_order__penerimaan__isnull=True,
-        )
-        .order_by('purchase_order_id')
-        .values_list('barang_id', 'purchase_order_id', 'qty')
-    )
-    for barang_id, po_id, qty in rows:
-        result.setdefault(barang_id, []).append((po_id, qty))
-    return result
+def pre_work_order_state(kind, order, lines):
+    """BATAL, PENDING, or CLOSED for an order with no work order.
 
-
-def pre_work_order_state(kind, order, lines, stock=None):
-    """ENTERED, WAITING, or BLOCKED for an order with no work order."""
-    if not kind.customer or not order.min_qty_ditunggu:
-        return ENTERED
-    stock = stock if stock is not None else computer_stock([line.barang_id for line in lines])
-    short = [line for line in lines if stock.get(line.barang_id, 0) < line.min_qty]
-    if not short:
-        return ENTERED
-    open_lines = open_purchase_by_barang([line.barang_id for line in short])
-    for line in short:
-        if line.barang_id in open_lines:
-            continue
-        barang = line.barang
-        if not barang.aktif or not barang.supplier_default.aktif:
-            return BLOCKED
-    return WAITING
+    Cancelled while PENDING: BATAL. Lines not allocated yet: PENDING. Allocated with no
+    work order (every line rejected): CLOSED.
+    """
+    if kind.customer and order.batal:
+        return BATAL
+    if any(line.qty_alokasi is None for line in lines):
+        return PENDING
+    return CLOSED
 
 
 def missing_by_line(work_order):

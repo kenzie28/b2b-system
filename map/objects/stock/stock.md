@@ -3,14 +3,14 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
-entity: backend/core/models/documents.py:595
-description: Qty per (barang, lokasi); computer stock = sellable rows minus open claims
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:696
+description: Qty per (barang, lokasi); computer stock = rows on lokasi_available_stock() minus open claims
 ---
 
 # Stock
 
-How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over sellable rows (the active rak, then the lantai `settings.GUDANG_ID`) minus open claims. Rusak and lost stock is on no row: see [barang-rusak-lost](barang-rusak-lost.md).
+How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over the rows on `lokasi_available_stock()` (renamed from `sellable_walk`, 2026-12-12: the active rak in id order, then the lantai `settings.GUDANG_ID`) minus open claims. It is what an order line's `qty_komputer` snapshots at allocation, and claims are taken along the same list, first rak first. Rusak and lost stock is on no row: see [barang-rusak-lost](barang-rusak-lost.md).
 
 ## Why this shape
 
@@ -22,15 +22,15 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 |---|---|---|
 | PB receive and PE increase (`_increase`) | the PB / PE is the trail | `backend/core/purchasing/service.py:428` |
 | PE decrease on the lantai | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:479` |
-| `write_off`: mark / kembali rusak or lost, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:310` |
+| `write_off`: mark / kembali rusak or lost, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:311` |
 
 ## Shape
 
-- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:595`
-- `masuk_sejak` kept in `save()`. `backend/core/models/documents.py:613`
+- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:696`
+- `masuk_sejak` kept in `save()`. `backend/core/models/documents.py:714`
 - `lock_barang`. `backend/core/sales/stock.py:64`
-- `_change_row`, `post_log`, `set_stock_qty`, `write_off`. `backend/core/sales/stock.py:198`, `backend/core/sales/stock.py:214`, `backend/core/sales/stock.py:240`, `backend/core/sales/stock.py:310`
-- Sellable walk and computer stock. `backend/core/sales/stock.py:114`, `backend/core/sales/stock.py:152`
+- `_change_row`, `post_log`, `set_stock_qty`, `write_off`. `backend/core/sales/stock.py:199`, `backend/core/sales/stock.py:215`, `backend/core/sales/stock.py:241`, `backend/core/sales/stock.py:311`
+- `lokasi_available_stock` and computer stock. `backend/core/sales/stock.py:114`, `backend/core/sales/stock.py:153`
 
 ## Connected to
 
@@ -49,7 +49,7 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 | Surface | Role |
 |---|---|
 | Gudang → Stock per lokasi, Belum di rak | read |
-| order list / stock check | read (computer stock) |
+| CSV confirm, pending release, PENDING order detail | read (computer stock) |
 
 ## See
 

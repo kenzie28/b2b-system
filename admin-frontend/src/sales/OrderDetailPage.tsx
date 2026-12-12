@@ -1,50 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  Alert,
-  App as AntApp,
-  Button,
-  Descriptions,
-  InputNumber,
-  Popconfirm,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from 'antd'
+import { Alert, App as AntApp, Button, Descriptions, Popconfirm, Select, Table, Tag, Typography } from 'antd'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
-import {
-  STATE_COLORS,
-  STATE_LABELS,
-  deleteOrder,
-  errorsOf,
-  getOrder,
-  postStockCheck,
-  previewStockCheck,
-  updateAlamat,
-} from './api.ts'
-import type { Order, Plan, PlanRow } from './api.ts'
-
-const RESULT_COLORS: Record<string, string> = { SHIP: 'green', WAIT: 'gold', REMOVE: 'red' }
-
-function purchaseText(row: PlanRow) {
-  const purchase = row.purchase
-  if (!purchase) {
-    return '—'
-  }
-  if (purchase.kind === 'NEW') {
-    return `New PO ${purchase.qty} (${purchase.supplier})`
-  }
-  if (purchase.kind === 'OPEN') {
-    return `Open PO ${purchase.purchase_orders?.join(', ')}`
-  }
-  if (purchase.kind === 'SHORT') {
-    return `Short ${purchase.qty}`
-  }
-  return 'Blocked'
-}
+import { STATE_COLORS, STATE_LABELS, cancelOrder, errorsOf, getOrder, updateAlamat } from './api.ts'
+import type { Order, OrderLine } from './api.ts'
 
 function ErrorList({ errors }: { errors: RowError[] }) {
   if (!errors.length) {
@@ -66,15 +26,14 @@ function ErrorList({ errors }: { errors: RowError[] }) {
   )
 }
 
+const dash = (value: number | null | undefined) => (value == null ? '—' : value)
+
 export default function OrderDetailPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const { message } = AntApp.useApp()
   const [order, setOrder] = useState<Order | null>(null)
   const [errors, setErrors] = useState<RowError[]>([])
-  const [plan, setPlan] = useState<Plan | null>(null)
-  const [promised, setPromised] = useState<Record<string, number>>({})
-  const [busy, setBusy] = useState(false)
 
   const reload = useCallback(() => {
     getOrder(id)
@@ -87,76 +46,40 @@ export default function OrderDetailPage() {
 
   useEffect(reload, [reload])
 
-  const runPreview = async (next: Record<string, number>) => {
-    try {
-      setPlan(await previewStockCheck(id, next))
-      setErrors([])
-    } catch (error: unknown) {
-      setErrors(errorsOf(error))
-    }
-  }
-
-  const postPlan = async () => {
-    if (!plan) {
-      return
-    }
-    setBusy(true)
-    const expected = Object.fromEntries(plan.rows.map((row) => [row.barang, row.computer_stock]))
-    try {
-      const result = await postStockCheck(id, promised, expected)
-      message.success(result.work_order ? `Work order ${result.work_order} created.` : 'Stock check posted.')
-      setPlan(null)
-      reload()
-    } catch (error: unknown) {
-      setErrors(errorsOf(error))
-      void runPreview({})
-    } finally {
-      setBusy(false)
-    }
-  }
-
   if (!order) {
     return <div className="page-card"><ErrorList errors={errors} /></div>
   }
 
-  const editable = !order.work_order
   const customerKind = order.type !== 'OO'
-  const canCheck = editable && (order.state === 'ENTERED' || order.state === 'WAITING' || order.state === 'BLOCKED')
+  const pending = order.state === 'PENDING'
+  // Jenis alamat changes only once the order is in the gudang, and not after load.
+  const alamatEditable = !!order.work_order && (order.state === 'PROSES_GUDANG' || order.state === 'READY')
 
   return (
     <div className="page-card">
       <div className="page-heading">
         <Typography.Title level={3}>
-          {order.id} <Tag color={STATE_COLORS[order.state]}>{STATE_LABELS[order.state]}</Tag>
+          {order.id} <Tag color={STATE_COLORS[order.state]}>{STATE_LABELS[order.state] ?? order.state}</Tag>
         </Typography.Title>
         <div className="toolbar">
-          {editable && <Button onClick={() => navigate(`/orders/${order.id}/edit`)}>Edit</Button>}
-          {editable && (
+          {order.can_cancel && (
             <Popconfirm
-              title="Delete this order?"
+              title="Cancel this pending order?"
+              description="It becomes Batal and is never allocated."
               onConfirm={async () => {
                 try {
-                  await deleteOrder(order.id)
-                  message.success('Order deleted.')
-                  navigate('/orders')
+                  setOrder(await cancelOrder(order.id))
+                  message.success('Order cancelled.')
                 } catch (error: unknown) {
                   setErrors(errorsOf(error))
                 }
               }}
             >
-              <Button danger>Delete</Button>
+              <Button danger>Cancel Order</Button>
             </Popconfirm>
           )}
-          {canCheck && (
-            <Button
-              type="primary"
-              onClick={() => {
-                setPromised({})
-                void runPreview({})
-              }}
-            >
-              Check Stock
-            </Button>
+          {order.order_ditolak && (
+            <Button onClick={() => navigate(`/order-ditolak/${order.order_ditolak}`)}>Order Ditolak</Button>
           )}
           {order.can_delivery_edit && (
             <Button onClick={() => navigate(`/work-orders/${order.work_order}#delivery-edit`)}>Create Delivery Edit</Button>
@@ -169,6 +92,15 @@ export default function OrderDetailPage() {
         </div>
       </div>
       <ErrorList errors={errors} />
+      {pending && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="Waiting for stock"
+          description="Some line's computer stock is below its min qty. The order is allocated automatically when stock goes up and every line is covered."
+        />
+      )}
       <Descriptions size="small" bordered column={2}>
         <Descriptions.Item label="Type">{order.type}</Descriptions.Item>
         <Descriptions.Item label="Tanggal">{order.tanggal}</Descriptions.Item>
@@ -185,7 +117,7 @@ export default function OrderDetailPage() {
                 size="small"
                 style={{ width: 180 }}
                 value={order.jenis_alamat}
-                disabled={['IN_DELIVERY', 'CLOSED'].includes(order.state)}
+                disabled={!alamatEditable}
                 options={['ALAMAT_KIRIM', 'ALAMAT_TOKO', 'ALAMAT_PT'].map((value) => ({ value, label: value }))}
                 onChange={async (value: string) => {
                   try {
@@ -211,6 +143,11 @@ export default function OrderDetailPage() {
             <Link to={`/work-orders/${order.work_order}`}>{order.work_order}</Link>
           </Descriptions.Item>
         )}
+        {order.order_ditolak && (
+          <Descriptions.Item label="Order Ditolak" span={2}>
+            <Link to={`/order-ditolak/${order.order_ditolak}`}>{order.order_ditolak}</Link>
+          </Descriptions.Item>
+        )}
       </Descriptions>
 
       <Typography.Title level={5} style={{ marginTop: 16 }}>Lines</Typography.Title>
@@ -223,14 +160,49 @@ export default function OrderDetailPage() {
         columns={[
           { title: 'Barang', dataIndex: 'barang' },
           { title: 'Nama', dataIndex: 'nama' },
-          { title: 'Qty Diminta', dataIndex: 'qty' },
-          ...(customerKind ? [{ title: 'Min Qty', dataIndex: 'min_qty' }] : []),
-          { title: 'Computer Stock', dataIndex: 'computer_stock' },
+          { title: 'Qty Diminta', dataIndex: 'qty_diminta' },
+          ...(customerKind ? [{ title: 'Min Qty Diminta', dataIndex: 'min_qty_diminta' }] : []),
+          ...(pending
+            ? [
+                {
+                  title: 'Computer Stock (Now)',
+                  render: (_: unknown, line: OrderLine) => {
+                    const short = (line.computer_stock ?? 0) < (line.min_qty_diminta ?? 0)
+                    return <span className={short ? 'text-danger' : undefined}>{line.computer_stock}</span>
+                  },
+                },
+              ]
+            : [
+                { title: 'Qty Komputer', dataIndex: 'qty_komputer', render: dash },
+                {
+                  title: 'Qty Alokasi',
+                  render: (_: unknown, line: OrderLine) => {
+                    if (line.qty_alokasi == null) {
+                      return '—'
+                    }
+                    const ditolak = line.qty_diminta - line.qty_alokasi
+                    return ditolak > 0 ? (
+                      <>
+                        {line.qty_alokasi}{' '}
+                        <Tag color={line.qty_alokasi === 0 ? 'red' : 'orange'}>
+                          {order.order_ditolak ? (
+                            <Link to={`/order-ditolak/${order.order_ditolak}`}>−{ditolak} ditolak</Link>
+                          ) : (
+                            `−${ditolak}`
+                          )}
+                        </Tag>
+                      </>
+                    ) : (
+                      line.qty_alokasi
+                    )
+                  },
+                },
+              ]),
           ...(order.work_order
             ? [
                 { title: 'Qty Work Order', dataIndex: 'qty_work_order' },
                 {
-                  title: 'Selisih',
+                  title: 'Batal',
                   dataIndex: 'selisih',
                   render: (value: number) => (value ? <Tag color="orange">{value}</Tag> : '0'),
                 },
@@ -251,66 +223,6 @@ export default function OrderDetailPage() {
             : []),
         ]}
       />
-
-      {plan && (
-        <div style={{ marginTop: 24 }}>
-          <Typography.Title level={4}>
-            Stock Check: {plan.outcome === 'HOLD' ? 'Hold (Order Waits)' : plan.outcome === 'RESERVE' ? 'Reserve' : 'Not Available'}
-          </Typography.Title>
-          {plan.blocked_reason && <Alert type="warning" showIcon title={plan.blocked_reason} style={{ marginBottom: 12 }} />}
-          <ErrorList errors={plan.errors} />
-          <Table
-            size="small"
-            rowKey="barang"
-            pagination={false}
-            dataSource={plan.rows}
-            scroll={{ x: 'max-content' }}
-            columns={[
-              { title: 'Barang', render: (_: unknown, row: PlanRow) => `${row.barang} · ${row.nama}` },
-              { title: 'Qty', dataIndex: 'qty' },
-              { title: 'Min Qty', dataIndex: 'min_qty', render: (value: number | null) => value ?? 0 },
-              { title: 'Computer Stock', dataIndex: 'computer_stock' },
-              {
-                title: 'Promised',
-                render: (_: unknown, row: PlanRow) =>
-                  plan.outcome === 'RESERVE' && row.result === 'SHIP' ? (
-                    <InputNumber
-                      size="small"
-                      min={Math.max(row.min_qty ?? 0, 1)}
-                      max={Math.min(row.qty, row.computer_stock)}
-                      value={promised[row.barang] ?? row.promised ?? undefined}
-                      onChange={(value) => {
-                        const next = { ...promised }
-                        if (value == null) {
-                          delete next[row.barang]
-                        } else {
-                          next[row.barang] = Number(value)
-                        }
-                        setPromised(next)
-                        void runPreview(next)
-                      }}
-                    />
-                  ) : (
-                    '—'
-                  ),
-              },
-              { title: 'Result', dataIndex: 'result', render: (value: string) => <Tag color={RESULT_COLORS[value]}>{value}</Tag> },
-              { title: 'Need', dataIndex: 'need' },
-              { title: 'Purchase', render: (_: unknown, row: PlanRow) => purchaseText(row) },
-              {
-                title: 'Slices',
-                render: (_: unknown, row: PlanRow) => row.slices.map((slice) => `${slice.lokasi}: ${slice.qty}`).join(', ') || '—',
-              },
-            ]}
-          />
-          <Space style={{ marginTop: 12 }}>
-            <Button type="primary" disabled={!plan.can_post} loading={busy} onClick={() => void postPlan()}>
-              Post
-            </Button>
-            <Button onClick={() => setPlan(null)}>Close</Button>
-          </Space>
-        </div>
-      )}
     </div>
   )
 }

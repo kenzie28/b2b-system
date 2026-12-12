@@ -105,7 +105,7 @@ def catat(jenis, raw_lines, user):
 
 
 def kembali(jenis, raw_lines, user):
-    """Put rusak or lost qty back on the lantai or an active rak; runs the waiting retry."""
+    """Put rusak or lost qty back on the lantai or an active rak; releases PENDING orders."""
     from core.sales import reserve
 
     model = model_for(jenis)
@@ -118,7 +118,7 @@ def kembali(jenis, raw_lines, user):
     with transaction.atomic():
         lock_barang(barang_ids)
         # Lantai and rak are computer stock, so every kembali is an increase.
-        candidates = reserve.waiting_candidates(barang_ids)
+        candidates = reserve.pending_candidates(barang_ids)
         balance = write_off_balance(model, barang_ids)
         for line in lines:
             left = balance.get(line['barang'], 0)
@@ -138,7 +138,7 @@ def kembali(jenis, raw_lines, user):
         if candidates:
             try:
                 with transaction.atomic():
-                    work_orders = reserve.run_waiting_retry(candidates, user)
+                    work_orders = reserve.release_pending(candidates, user)
             except PostError:
                 work_orders = []  # The return stands; the order waits for the next increase.
     return rows, work_orders

@@ -3,8 +3,8 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-11 194de78
-entity: backend/core/models/documents.py:227
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:263
 description: Goods receipt against a PO: raises gudang stock and supplier prices; writes no StockLog
 ---
 
@@ -14,17 +14,17 @@ The one receipt of a PO. Code: `PenerimaanBarang`, `PenerimaanBarangDetail`.
 
 ## Why this shape
 
-Receiving is where stock enters the system, so it also owns cost: each line updates Barang and BarangSupplier last price, moving average and arrival dates. Lines may only be barang on the PO; blank dpp/ppn are scaled from the PO line. Quantity lands on the lantai (`settings.GUDANG_ID`, tipe LANTAI) through `_increase`, **not** `post_log`, so a PB writes no [stock-log](../stock/stock-log.md); the trail is the PB itself. After the increase it runs the waiting retry, so WAITING orders this receipt now covers get a work order in the same transaction.
+Receiving is where stock enters the system, so it also owns cost: each line updates Barang and BarangSupplier last price, moving average and arrival dates. Lines may only be barang on the PO; blank dpp/ppn are scaled from the PO line. Quantity lands on the lantai (`settings.GUDANG_ID`, tipe LANTAI) through `_increase`, **not** `post_log`, so a PB writes no [stock-log](../stock/stock-log.md); the trail is the PB itself. After the increase it runs [pending-release](../../processes/pending-release.md), so PENDING orders this receipt now covers are allocated (WO, claims, OD for short lines) in the same transaction.
 
 ## Shape
 
-- Header: dokumen PK, purchase_order one-to-one PROTECT, dpp_final, ppn_final. `backend/core/models/documents.py:227`
-- Lines: unique (pb, barang), qty > 0. `backend/core/models/documents.py:247`
+- Header: dokumen PK, purchase_order one-to-one PROTECT, dpp_final, ppn_final. `backend/core/models/documents.py:263`
+- Lines: unique (pb, barang), qty > 0. `backend/core/models/documents.py:283`
 - `receive`. `backend/core/purchasing/service.py:519`
 - `_increase` (direct Stock change). `backend/core/purchasing/service.py:428`
 - `the_gudang`. `backend/core/purchasing/service.py:504`
 - `post_introducing_cost`. `backend/core/purchasing/service.py:385`
-- `_waiting_retry`. `backend/core/purchasing/service.py:484`
+- `_release_pending`. `backend/core/purchasing/service.py:484`
 
 ## Connected to
 
@@ -35,7 +35,7 @@ Receiving is where stock enters the system, so it also owns cost: each line upda
 
 ## If you change this
 
-- **Hits:** `receive` and the cost functions; Barang / BarangSupplier prices; gudang stock and Belum di rak (`masuk_sejak`); sales waiting retry; `current_receipt` used by PE
+- **Hits:** `receive` and the cost functions; Barang / BarangSupplier prices; gudang stock and Belum di rak (`masuk_sejak`); sales pending release; `current_receipt` used by PE
 - **Does not hit:** rak rows. Receipts never go straight to a rak; Pindah barang does that
 
 ## Surfaces

@@ -82,27 +82,24 @@ class SeedTestScriptTests(TestCase):
         from core.sales import orders
         from core.sales.views import _order_summary
 
+        from core.models import OrderDitolakDetail
+
         seen = set()
-        stock_cases = set()
+        closed_without_work_order = set()
         for doc in ReferenceDocument.objects.filter(pk__regex=r'^...(SO|KO|TO|OO)'):
             kind, order = orders.load_order(doc.pk)
             summary = _order_summary(kind, order, {})
             seen.add((kind.code, summary['state']))
-            if kind.code == 'OO' or summary['state'] not in ('ENTERED', 'WAITING'):
-                continue
-            for line in summary['lines']:
-                stock, qty, min_qty = line['computer_stock'], line['qty'], line['min_qty'] or 0
-                case = 'full' if stock >= qty else ('part' if stock >= min_qty else 'low')
-                stock_cases.add((kind.code, bool(order.min_qty_ditunggu), case, summary['state']))
-        every = {'ENTERED', 'WAITING', 'BLOCKED', 'PICKING', 'READY', 'IN_DELIVERY', 'CLOSED'}
+            if summary['state'] == 'CLOSED' and summary['work_order'] is None:
+                self.assertIsNotNone(summary['order_ditolak'])
+                closed_without_work_order.add(kind.code)
+        every = {'PENDING', 'BATAL', 'PROSES_GUDANG', 'READY', 'IN_DELIVERY', 'CLOSED'}
         expected = {(code, state) for code in ('SO', 'KO', 'TO') for state in every}
-        expected |= {('OO', state) for state in every - {'WAITING', 'BLOCKED'}}
+        expected |= {('OO', state) for state in every - {'PENDING', 'BATAL'}}
         self.assertEqual(seen, expected)
-        # Entered: every stock case with min_qty_ditunggu off and on; on + below min_qty is Waiting.
-        for code in ('SO', 'KO', 'TO'):
-            for ditunggu, case in ((False, 'full'), (False, 'part'), (False, 'low'), (True, 'full'), (True, 'part')):
-                self.assertIn((code, ditunggu, case, 'ENTERED'), stock_cases)
-            self.assertIn((code, True, 'low', 'WAITING'), stock_cases)
+        # Every alasan, and an order whose every line was rejected, for each customer type.
+        self.assertEqual(set(OrderDitolakDetail.objects.values_list('alasan', flat=True)), set(OrderDitolakDetail.Alasan.values))
+        self.assertEqual(closed_without_work_order, {'SO', 'KO', 'TO'})
 
         from core.models import PurchaseOrder
         from core.purchasing.service import po_status

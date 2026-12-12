@@ -142,14 +142,13 @@ class PindahTests(GudangFixture):
         order = orders.create_order(orders.KINDS['SO'], {
             'tanggal': '2026-12-08', 'customer_lokasi': str(lokasi.pk), 'jenis_alamat': 'ALAMAT_KIRIM',
             'min_qty_ditunggu': '0',
-        }, [{'barang': '0001234', 'qty': '4', 'min_qty': '0'}], self.user)
-        reserve.post_stock_check(order.pk, self.user)
+        }, [{'barang': '0001234', 'qty_diminta': '4', 'min_qty_diminta': '0'}], self.user)
         with self.assertRaises(PostError):
             self.move(('0001234', 'GDG01', 'RAK01', 3))
         self.move(('0001234', 'GDG01', 'RAK01', 2))
         self.assertEqual(qty('0001234', 'GDG01'), 4)
 
-    def test_rusak_leaves_computer_stock_and_coming_back_runs_waiting_retry(self):
+    def test_rusak_leaves_computer_stock_and_coming_back_releases_pending(self):
         customer = Customer.objects.create(id='CUST01', nama='Toko', alamat='Jl')
         lokasi = LokasiCustomer.objects.create(customer=customer, alamat_toko='a', alamat_kirim='b', nama_pic='c')
         put('0001234', 'RAK01', 5)
@@ -161,9 +160,8 @@ class PindahTests(GudangFixture):
         order = orders.create_order(orders.KINDS['SO'], {
             'tanggal': '2026-12-08', 'customer_lokasi': str(lokasi.pk), 'jenis_alamat': 'ALAMAT_KIRIM',
             'min_qty_ditunggu': '1',
-        }, [{'barang': '0001234', 'qty': '4', 'min_qty': '4'}], self.user)
-        with self.assertRaises(PostError):  # a Hold writes nothing; the order waits
-            reserve.post_stock_check(order.pk, self.user)
+        }, [{'barang': '0001234', 'qty_diminta': '4', 'min_qty_diminta': '4'}], self.user)
+        self.assertTrue(reserve.is_pending(orders.KINDS['SO'], order))  # PENDING writes nothing
         self.assertFalse(WorkOrder.objects.exists())
         with self.assertRaises(PostError):  # more than is rusak
             writeoff.kembali('RUSAK', [{'barang': '0001234', 'lokasi': 'RAK02', 'qty': '6'}], self.user)
@@ -173,6 +171,19 @@ class PindahTests(GudangFixture):
         self.assertEqual(len(work_orders), 1)
         self.assertEqual(computer_stock(['0001234'])['0001234'], 1)
         self.assertEqual(write_off_balance(BarangRusak), {})
+
+    def test_pindah_into_available_stock_releases_pending(self):
+        customer = Customer.objects.create(id='CUST01', nama='Toko', alamat='Jl')
+        lokasi = LokasiCustomer.objects.create(customer=customer, alamat_toko='a', alamat_kirim='b', nama_pic='c')
+        put('0001234', 'PCK01', 3)  # packing is not available stock
+        order = orders.create_order(orders.KINDS['SO'], {
+            'tanggal': '2026-12-08', 'customer_lokasi': str(lokasi.pk), 'jenis_alamat': 'ALAMAT_KIRIM',
+            'min_qty_ditunggu': '1',
+        }, [{'barang': '0001234', 'qty_diminta': '3', 'min_qty_diminta': '3'}], self.user)
+        self.assertTrue(reserve.is_pending(orders.KINDS['SO'], order))
+        _, work_orders = self.move(('0001234', 'PCK01', 'GDG01', 3))
+        self.assertEqual(len(work_orders), 1)
+        self.assertEqual(order.details.get().qty_alokasi, 3)
 
     def test_mark_lost_checks_available_and_lokasi(self):
         put('0001234', 'GDG01', 3)
@@ -204,9 +215,8 @@ class PindahTests(GudangFixture):
         order = orders.create_order(orders.KINDS['SO'], {
             'tanggal': '2026-12-08', 'customer_lokasi': str(lokasi.pk), 'jenis_alamat': 'ALAMAT_KIRIM',
             'min_qty_ditunggu': '0',
-        }, [{'barang': '0001234', 'qty': '4', 'min_qty': '0'}], self.user)
-        _, result = reserve.post_stock_check(order.pk, self.user)
-        work_order = WorkOrder.objects.get(pk=result['work_order'])
+        }, [{'barang': '0001234', 'qty_diminta': '4', 'min_qty_diminta': '0'}], self.user)
+        work_order = WorkOrder.objects.get(order_id=order.pk)
         claim = work_order.details.get().claims.get()
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
         put('0001234', 'PCK01', 6)  # 2 units left behind from somewhere else

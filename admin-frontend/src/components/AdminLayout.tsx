@@ -31,6 +31,7 @@ const NAV: NavItem[] = [
       { label: 'Online Order', to: '/online-orders' },
       { label: 'Konsinyasi Order', to: '/konsinyasi-orders' },
       { label: 'Konsinyasi Penjualan', to: '/konsinyasi-penjualan' },
+      { label: 'Order Ditolak', to: '/order-ditolak' },
     ],
   },
   { label: 'Pembelian', to: '/purchase-orders' },

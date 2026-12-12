@@ -362,16 +362,15 @@ class LateCorrectionTests(PurchaseFixture):
         order = orders.create_order(orders.KINDS['SO'], {
             'tanggal': '2026-12-08', 'customer_lokasi': str(lokasi_customer.pk),
             'jenis_alamat': 'ALAMAT_KIRIM', 'min_qty_ditunggu': '0',
-        }, [{'barang': '0001234', 'qty': '8', 'min_qty': '1', 'msrp': '1', 'diskon': '0'}], self.user)
-        reserve.post_stock_check(order.pk, self.user)
+        }, [{'barang': '0001234', 'qty_diminta': '8', 'min_qty_diminta': '1', 'msrp': '1', 'diskon': '0'}], self.user)
         with self.assertRaises(PostError):
             self.correct(self.po, 'BARANG_RUSAK', [{'barang': '0001234', 'qty_delta': '-3'}])
         self.correct(self.po, 'BARANG_RUSAK', [{'barang': '0001234', 'qty_delta': '-2'}])
         self.assertEqual(qty('0001234', 'GDG01'), 8)
 
 
-class WaitingOrderTests(PurchaseFixture):
-    def test_receipt_releases_waiting_order(self):
+class PendingOrderTests(PurchaseFixture):
+    def test_receipt_releases_pending_order(self):
         customer = Customer.objects.create(id='CUST01', nama='Toko', alamat='Jl')
         lokasi_customer = LokasiCustomer.objects.create(
             customer=customer, alamat_toko='a', alamat_kirim='b', nama_pic='c',
@@ -379,14 +378,17 @@ class WaitingOrderTests(PurchaseFixture):
         order = orders.create_order(orders.KINDS['SO'], {
             'tanggal': '2026-12-08', 'customer_lokasi': str(lokasi_customer.pk),
             'jenis_alamat': 'ALAMAT_KIRIM', 'min_qty_ditunggu': '1',
-        }, [{'barang': '0001234', 'qty': '10', 'min_qty': '5', 'msrp': '1', 'diskon': '0'}], self.user)
-        with self.assertRaises(PostError):
-            reserve.post_stock_check(order.pk, self.user)  # waits: nothing written
+        }, [{'barang': '0001234', 'qty_diminta': '10', 'min_qty_diminta': '5', 'msrp': '1', 'diskon': '0'}], self.user)
+        self.assertTrue(reserve.is_pending(orders.KINDS['SO'], order))  # nothing written
         self.assertFalse(WorkOrder.objects.exists())
         po = self.make_po()
         pb, released = service.receive(po.pk, {'lines': [{'barang': '0001234', 'qty': '6'}]}, self.user)
         self.assertEqual(len(released), 1)
         self.assertEqual(WorkOrder.objects.get().details.get().qty_diminta, 6)
+        line = order.details.get()
+        self.assertEqual((line.qty_komputer, line.qty_alokasi), (6, 6))
+        od_line = order.dokumen.ditolak.details.get()
+        self.assertEqual((od_line.qty_ditolak, od_line.alasan), (4, 'STOCK_KURANG'))
 
 
 class PutawayTests(PurchaseFixture):

@@ -3,9 +3,9 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-11 de84361
-entity: backend/core/models/documents.py:420
-description: Online store order; created only from CSV; no customer, no min_qty
+verified: 2026-12-12 PENDING
+entity: backend/core/models/documents.py:465
+description: Online store order; created only from CSV and allocated at once; no customer, no min_qty_diminta, never PENDING
 ---
 
 # OnlineOrder (OO)
@@ -14,20 +14,20 @@ A marketplace order. Code: `OnlineOrder`, `OnlineOrderDetail`. Sidebar: Penjuala
 
 ## Why this shape
 
-An OO has an [online-store](../masters/online-store.md) instead of a customer lokasi, and lines carry hrg_jual and a nominal (amount) discount instead of msrp and %. There is no `min_qty` and no `min_qty_ditunggu`, so an OO is always ENTERED until its stock check. It shares the `OrderKind` machinery with SO/KO/TO.
+An OO has an [online-store](../masters/online-store.md) instead of a customer lokasi, and lines carry hrg_jual and a nominal (amount) discount instead of msrp and %. There is no `min_qty_diminta` and no `min_qty_ditunggu`, so an OO never waits: at CSV confirm each line gets `qty_alokasi = min(qty_komputer, qty_diminta)`, or 0 when computer stock is 0 (owner, 2026-12-12; see [order-ditolak](order-ditolak.md)). It shares the `OrderKind` machinery and the allocation with SO/KO/TO. The faktur still prorates `diskon_nominal` over `qty_diminta`.
 
 ## Shape
 
-- Header: dokumen PK, tanggal, online_store FK. `backend/core/models/documents.py:420`
-- Lines: unique per barang, qty ≥ 0, hrg_jual, diskon_nominal. `backend/core/models/documents.py:435`
-- Kind `OO`. `backend/core/sales/orders.py:70`
-- Line parse: hrg_jual defaults to `hrg_retail`; diskon_nominal ≤ hrg_jual × qty. `backend/core/sales/orders.py:290`
+- Header: dokumen PK, tanggal, online_store FK. `backend/core/models/documents.py:465`
+- Lines: unique per barang, `qty_diminta` ≥ 0, `qty_komputer` / `qty_alokasi` (same constraints as SO/KO/TO, without the min rule), hrg_jual, diskon_nominal. `backend/core/models/documents.py:480`
+- Kind `OO`. `backend/core/sales/orders.py:73`
+- Line parse: hrg_jual defaults to `hrg_retail`; diskon_nominal ≤ hrg_jual × qty_diminta. `backend/core/sales/orders.py:293`
 
 ## Connected to
 
 - **owns:** OnlineOrderDetail
 - **owned-by:** [online-store](../masters/online-store.md)
-- **joins:** [work-order](work-order.md); [reference-document](../documents/reference-document.md)
+- **joins:** [work-order](work-order.md); [order-ditolak](order-ditolak.md); [reference-document](../documents/reference-document.md)
 - **looks-like-but-is-not:** [outbound-orders](outbound-orders.md)
 
 ## If you change this

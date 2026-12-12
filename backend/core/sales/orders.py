@@ -1,4 +1,7 @@
-"""Customer and online orders: kinds, validation, save, edit, delete."""
+"""Customer and online orders: kinds, validation, insert, serialise.
+
+An order is never edited or deleted once saved: it is allocated or PENDING (reserve.py).
+"""
 
 import re
 from dataclasses import dataclass
@@ -57,25 +60,25 @@ class OrderKind:
 KINDS = {
     'SO': OrderKind(
         'SO', SalesOrder, SalesOrderDetail, 'sales_order', 'sales_order', True,
-        ('barang', 'qty', 'min_qty', 'msrp', 'diskon'), ('msrp', 'diskon'),
+        ('barang', 'qty_diminta', 'min_qty_diminta', 'msrp', 'diskon'), ('msrp', 'diskon'),
     ),
     'KO': OrderKind(
         'KO', KonsinyasiOrder, KonsinyasiOrderDetail, 'konsinyasi_order', 'konsinyasi_order', True,
-        ('barang', 'qty', 'min_qty'), (),
+        ('barang', 'qty_diminta', 'min_qty_diminta'), (),
     ),
     'TO': OrderKind(
         'TO', TransferOrder, TransferOrderDetail, 'transfer_order', 'transfer_order', True,
-        ('barang', 'qty', 'min_qty'), (),
+        ('barang', 'qty_diminta', 'min_qty_diminta'), (),
     ),
     'OO': OrderKind(
         'OO', OnlineOrder, OnlineOrderDetail, 'online_order', 'online_order', False,
-        ('barang', 'qty', 'hrg_jual', 'diskon_nominal'), ('hrg_jual', 'diskon_nominal'),
+        ('barang', 'qty_diminta', 'hrg_jual', 'diskon_nominal'), ('hrg_jual', 'diskon_nominal'),
     ),
 }
 CUSTOMER_KINDS = ('SO', 'KO', 'TO')
 REQUIRED_HEADER = {
-    True: ('grup', 'tanggal', 'customer_lokasi', 'jenis_alamat', 'barang', 'qty'),
-    False: ('grup', 'tanggal', 'online_store', 'barang', 'qty'),
+    True: ('grup', 'tanggal', 'customer_lokasi', 'jenis_alamat', 'barang', 'qty_diminta'),
+    False: ('grup', 'tanggal', 'online_store', 'barang', 'qty_diminta'),
 }
 
 
@@ -253,24 +256,24 @@ def parse_line(kind, raw, errors, *, row=None, index=None, barang_cache=None):
     values['barang'] = barang
 
     qty = None
-    if text['qty'] == '':
-        add('Wajib diisi.', 'qty')
+    if text['qty_diminta'] == '':
+        add('Wajib diisi.', 'qty_diminta')
     else:
-        qty = _parse_int(text['qty'], minimum=1)
+        qty = _parse_int(text['qty_diminta'], minimum=1)
         if qty is None:
-            add('Harus bilangan bulat 1 atau lebih.', 'qty')
-    values['qty'] = qty
+            add('Harus bilangan bulat 1 atau lebih.', 'qty_diminta')
+    values['qty_diminta'] = qty
 
     if kind.customer:
-        if text['min_qty'] == '':
-            values['min_qty'] = 0
+        if text['min_qty_diminta'] == '':
+            values['min_qty_diminta'] = 0
         else:
-            values['min_qty'] = _parse_int(text['min_qty'], minimum=0, maximum=qty)
-            if values['min_qty'] is None:
-                if qty is None and INT_RE.fullmatch(text['min_qty']):
-                    values['min_qty'] = int(text['min_qty'])
+            values['min_qty_diminta'] = _parse_int(text['min_qty_diminta'], minimum=0, maximum=qty)
+            if values['min_qty_diminta'] is None:
+                if qty is None and INT_RE.fullmatch(text['min_qty_diminta']):
+                    values['min_qty_diminta'] = int(text['min_qty_diminta'])
                 else:
-                    add('Harus bilangan bulat dari 0 sampai qty.', 'min_qty')
+                    add('Harus bilangan bulat dari 0 sampai qty_diminta.', 'min_qty_diminta')
 
     if kind.code == 'SO':
         if text['msrp'] == '':
@@ -301,7 +304,7 @@ def parse_line(kind, raw, errors, *, row=None, index=None, barang_cache=None):
                 add(message, 'diskon_nominal')
             elif values.get('hrg_jual') is not None and qty is not None:
                 if values['diskon_nominal'] > values['hrg_jual'] * qty:
-                    add('Diskon nominal paling banyak hrg_jual * qty.', 'diskon_nominal')
+                    add('Diskon nominal paling banyak hrg_jual * qty_diminta.', 'diskon_nominal')
     return values
 
 
@@ -349,9 +352,9 @@ def _header_kwargs(kind, header):
 
 
 def _line_kwargs(kind, line):
-    kwargs = {'barang': line['barang'], 'qty': line['qty']}
+    kwargs = {'barang': line['barang'], 'qty_diminta': line['qty_diminta']}
     if kind.customer:
-        kwargs['min_qty'] = line['min_qty']
+        kwargs['min_qty_diminta'] = line['min_qty_diminta']
     for name in kind.price_fields:
         kwargs[name] = line[name]
     return kwargs
@@ -368,44 +371,21 @@ def insert_order(kind, header, lines, user):
 
 
 def create_order(kind, header_raw, lines_raw, user):
+    """Validate, insert, and allocate one order (or leave it PENDING), as a CSV confirm does.
+
+    The API has no form for new orders; this is for tests and scripts.
+    """
+    from .reserve import place_order
+    from .stock import lock_barang, lokasi_available_stock
+
     header, lines, errors = validate_order(kind, header_raw, lines_raw)
     if errors:
         raise PostError('Order tidak valid.', errors=errors)
     with transaction.atomic():
-        return insert_order(kind, header, lines, user)
-
-
-def update_order(doc_id, header_raw, lines_raw):
-    with transaction.atomic():
-        kind, order = load_order(doc_id, lock=True)
-        if order is None:
-            raise PostError('Order tidak ditemukan.', status=404)
-        if work_order_for(doc_id) is not None:
-            raise PostError('Order sudah memiliki work order dan tidak dapat diubah.', status=409)
-        header, lines, errors = validate_order(kind, header_raw, lines_raw)
-        if errors:
-            raise PostError('Order tidak valid.', errors=errors)
-        for name, value in _header_kwargs(kind, header).items():
-            setattr(order, name, value)
-        order.save()
-        order.details.all().delete()
-        kind.detail_model.objects.bulk_create([
-            kind.detail_model(**{kind.detail_fk: order}, **_line_kwargs(kind, line)) for line in lines
-        ])
+        lock_barang([line['barang'].pk for line in lines])
+        order = insert_order(kind, header, lines, user)
+        place_order(kind, order, user, lokasi_available_stock())
         return order
-
-
-def delete_order(doc_id):
-    with transaction.atomic():
-        kind, order = load_order(doc_id, lock=True)
-        if order is None:
-            raise PostError('Order tidak ditemukan.', status=404)
-        if work_order_for(doc_id) is not None:
-            raise PostError('Order sudah memiliki work order dan tidak dapat dihapus.', status=409)
-        doc = order.dokumen
-        order.details.all().delete()
-        order.delete()
-        doc.delete()
 
 
 def update_jenis_alamat(doc_id, value):
@@ -423,7 +403,9 @@ def update_jenis_alamat(doc_id, value):
                 errors=[field_error('Nilai harus ALAMAT_KIRIM, ALAMAT_TOKO, atau ALAMAT_PT.', field='jenis_alamat')],
             )
         work_order = work_order_for(doc_id)
-        if work_order is not None and is_loaded(work_order):
+        if work_order is None:
+            raise PostError('Jenis alamat hanya dapat diubah pada order yang sudah di Proses Gudang.', status=409)
+        if is_loaded(work_order):
             raise PostError('Jenis alamat tidak dapat diubah setelah load.', status=409)
         order.jenis_alamat = value
         order.save()
@@ -452,10 +434,12 @@ def serialize_line(kind, line):
         'barang': line.barang_id,
         'nama': line.barang.nama,
         'satuan': line.barang.satuan,
-        'qty': line.qty,
+        'qty_diminta': line.qty_diminta,
+        'qty_komputer': line.qty_komputer,
+        'qty_alokasi': line.qty_alokasi,
     }
     if kind.customer:
-        data['min_qty'] = line.min_qty
+        data['min_qty_diminta'] = line.min_qty_diminta
     for name in kind.price_fields:
         data[name] = money_text(getattr(line, name))
     return data
@@ -480,6 +464,7 @@ def serialize_header(kind, order):
             'customer_aktif': lokasi.customer.aktif,
             'jenis_alamat': order.jenis_alamat,
             'min_qty_ditunggu': order.min_qty_ditunggu,
+            'batal': order.batal,
             'nama_pic': lokasi.nama_pic,
             'no_hp': lokasi.no_hp,
         })

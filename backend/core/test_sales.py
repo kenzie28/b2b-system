@@ -2,7 +2,8 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.db import IntegrityError, transaction
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -19,11 +20,11 @@ from core.models import (
     LokasiCustomer,
     LokasiStock,
     OnlineStore,
-    PurchaseOrder,
-    PurchaseOrderDetail,
+    OrderDitolak,
     ReservasiBatal,
     ReservasiPacking,
     SalesOrder,
+    SalesOrderDetail,
     Stock,
     StockLog,
     StockOpname,
@@ -83,27 +84,28 @@ class SalesFixture(TestCase):
             raw_header = {'tanggal': '2026-12-08', 'online_store': '01'}
         raw_header.update(header)
         if lines is None:
-            lines = [{'barang': '0001234', 'qty': '10', 'min_qty': '4', 'msrp': '52000.00', 'diskon': '5'}]
+            lines = [{'barang': '0001234', 'qty_diminta': '10', 'min_qty_diminta': '4', 'msrp': '52000.00', 'diskon': '5'}]
         return orders.create_order(kind, raw_header, lines, self.user)
 
+    def state(self, order):
+        kind, order = orders.load_order(order.pk)
+        return reserve.order_overview(kind, order, orders.details_of(kind, order))[0]
 
-@override_settings(SALES_CREATE_PURCHASE_ORDERS=True)
+    def line(self, order, barang='0001234'):
+        return order.details.get(barang_id=barang)
+
+
 class WorkedExampleTests(SalesFixture):
     def test_spec_worked_example(self):
         order = self.make_order()
-        plan = reserve.preview_stock_check(order.pk)
-        row = plan['rows'][0]
-        self.assertEqual(plan['outcome'], 'RESERVE')
-        self.assertEqual(row['promised'], 6)
-        self.assertEqual(row['need'], 4)
-        self.assertEqual(plan['purchase_orders'][0]['lines'][0]['dpp'], '180000.00')
-
-        _, result = reserve.post_stock_check(order.pk, self.user, expected_stock={'0001234': 6})
-        self.assertEqual(order.details.get().qty, 10)  # the order keeps what was asked
-        po = PurchaseOrder.objects.get(pk=result['purchase_orders'][0])
-        self.assertEqual(po.dpp, Decimal('180000.00'))
-        self.assertEqual(po.details.get().qty, 4)
-        work_order = WorkOrder.objects.get(pk=result['work_order'])
+        line = self.line(order)
+        # Asked 10, min 4, stock 6: allocated 6 at once, 4 rejected as STOCK_KURANG.
+        self.assertEqual((line.qty_diminta, line.qty_komputer, line.qty_alokasi), (10, 6, 6))
+        od = OrderDitolak.objects.get(order_id=order.pk)
+        od_line = od.details.get()
+        self.assertEqual((od_line.qty_ditolak, od_line.alasan), (4, 'STOCK_KURANG'))
+        self.assertEqual(self.state(order), 'PROSES_GUDANG')
+        work_order = WorkOrder.objects.get(order_id=order.pk)
         detail = work_order.details.get()
         self.assertEqual(detail.qty_diminta, 6)
         claim = StockReservasi.objects.get(work_order_detail=detail)
@@ -160,169 +162,260 @@ class WorkedExampleTests(SalesFixture):
         self.assertEqual(values['nilai'], '197600.00')
         self.assertEqual(values['tanggal'], '2026-12-10')
 
-    def test_waiting_order_reserves_after_increase(self):
-        Stock.objects.filter(barang=self.barang).update(qty=3)
-        waiting = self.make_order(min_qty_ditunggu='1')
-        plan, result = reserve.post_stock_check(waiting.pk, self.user)
-        self.assertEqual(plan['outcome'], 'HOLD')
-        self.assertIsNone(result['work_order'])
-        self.assertEqual(PurchaseOrderDetail.objects.get().qty, 7)
-        self.assertEqual(waiting.details.get().qty, 10)
-        self.assertEqual(reserve.order_overview(orders.KINDS['SO'], waiting, list(waiting.details.all()))[0], 'WAITING')
-
-        # Another order holds 5 of the stock; cancelling it increases computer stock.
-        Stock.objects.filter(barang=self.barang).update(qty=8)
-        holder = self.make_order(lines=[{'barang': '0001234', 'qty': '5', 'min_qty': '0'}])
-        _, held = reserve.post_stock_check(holder.pk, self.user)
-        self.assertEqual(computer_stock(['0001234'])['0001234'], 3)
-        claim = StockReservasi.objects.get(work_order_detail__work_order_id=held['work_order'])
-        result = fulfillment.post_cancel(held['work_order'], self.user, {claim.pk: 5})
-        self.assertEqual(len(result['work_orders_created']), 1)
-        self.assertEqual(waiting.details.get().qty, 10)
-        new_wo = WorkOrder.objects.get(pk=result['work_orders_created'][0])
-        self.assertEqual(new_wo.details.get().qty_diminta, 8)
-        self.assertEqual(PurchaseOrder.objects.count(), 1)
-        self.assertEqual(fulfillment.work_order_detail(held['work_order'])['state'], 'CLOSED')
 
 
-class StockCheckRuleTests(SalesFixture):
-    def test_no_purchase_orders_by_default(self):
-        order = self.make_order()
-        plan, _ = reserve.post_stock_check(order.pk, self.user)
-        self.assertEqual(plan['rows'][0]['purchase'], {'kind': 'SHORT', 'qty': 4})
-        self.assertFalse(PurchaseOrder.objects.exists())
-        Stock.objects.filter(barang=self.barang).update(qty=3)
-        waiting = self.make_order(min_qty_ditunggu='1')
-        plan = reserve.preview_stock_check(waiting.pk)
-        self.assertEqual(plan['outcome'], 'HOLD')
-        self.assertFalse(plan['can_post'])
+class AllocationTests(SalesFixture):
+    """Owner decisions 2026-12-12 (docs/design/order-ditolak.md): every order is decided when it is created."""
 
-    def test_remove_line_below_min_without_wait(self):
+    def test_full_allocation(self):
+        order = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '5', 'min_qty_diminta': '2'}])
+        line = self.line(order)
+        self.assertEqual((line.qty_komputer, line.qty_alokasi), (6, 5))
+        self.assertFalse(OrderDitolak.objects.exists())
+        self.assertEqual(WorkOrder.objects.get(order_id=order.pk).details.get().qty_diminta, 5)
+        self.assertEqual(StockReservasi.objects.get().qty, 5)  # SR qty equals qty_alokasi
+
+    def test_below_min_without_ditunggu_is_rejected(self):
         order = self.make_order(lines=[
-            {'barang': '0001234', 'qty': '3', 'min_qty': '1'},
-            {'barang': '0001235', 'qty': '2', 'min_qty': '2'},
+            {'barang': '0001234', 'qty_diminta': '3', 'min_qty_diminta': '1'},
+            {'barang': '0001235', 'qty_diminta': '2', 'min_qty_diminta': '2'},
         ])
-        plan = reserve.preview_stock_check(order.pk)
-        results = {row['barang']: row['result'] for row in plan['rows']}
-        self.assertEqual(results, {'0001234': 'SHIP', '0001235': 'REMOVE'})
-        reserve.post_stock_check(order.pk, self.user)
+        Stock.objects.create(barang=self.barang2, lokasi_id='GDG01', qty=0)
         self.assertEqual(order.details.count(), 2)
+        self.assertEqual(self.line(order, '0001235').qty_alokasi, 0)
         work_order = WorkOrder.objects.get(order_id=order.pk)
         self.assertEqual(list(work_order.details.values_list('barang_id', flat=True)), ['0001234'])
+        od_line = OrderDitolak.objects.get(order_id=order.pk).details.get()
+        self.assertEqual((od_line.barang_id, od_line.alasan, od_line.qty_ditolak), ('0001235', 'STOCK_KOSONG', 2))
 
-    def test_promised_edit_limits(self):
-        order = self.make_order()
-        plan = reserve.preview_stock_check(order.pk, {'0001234': 3})
-        self.assertTrue(plan['errors'])
-        plan = reserve.preview_stock_check(order.pk, {'0001234': 5})
-        self.assertFalse(plan['errors'])
-        self.assertEqual(plan['rows'][0]['need'], 5)
+        Stock.objects.create(barang=self.barang2, lokasi_id='PCK01', qty=50)  # packing is not available stock
+        rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK')
+        Stock.objects.create(barang=self.barang2, lokasi=rak, qty=1)
+        order = self.make_order(lines=[{'barang': '0001235', 'qty_diminta': '4', 'min_qty_diminta': '2'}])
+        line = self.line(order, '0001235')
+        self.assertEqual((line.qty_komputer, line.qty_alokasi), (1, 0))
+        od_line = OrderDitolak.objects.get(order_id=order.pk).details.get()
+        self.assertEqual((od_line.alasan, od_line.min_qty_diminta, od_line.qty_ditolak), ('DI_BAWAH_MIN_QTY', 2, 4))
 
-    def test_changed_stock_writes_nothing(self):
-        order = self.make_order()
-        with self.assertRaises(PostError) as caught:
-            reserve.post_stock_check(order.pk, self.user, expected_stock={'0001234': 9})
-        self.assertEqual(caught.exception.status, 409)
+    def test_every_line_rejected_closes_without_work_order(self):
+        order = self.make_order(lines=[{'barang': '0001235', 'qty_diminta': '2', 'min_qty_diminta': '0'}])
+        self.assertEqual(self.line(order, '0001235').qty_alokasi, 0)
+        self.assertFalse(WorkOrder.objects.filter(order_id=order.pk).exists())
+        self.assertEqual(OrderDitolak.objects.get(order_id=order.pk).details.get().alasan, 'STOCK_KOSONG')
+        self.assertEqual(self.state(order), 'CLOSED')
+
+    def test_ditunggu_below_min_is_pending(self):
+        order = self.make_order(min_qty_ditunggu='1', lines=[
+            {'barang': '0001234', 'qty_diminta': '3', 'min_qty_diminta': '1'},
+            {'barang': '0001235', 'qty_diminta': '2', 'min_qty_diminta': '2'},
+        ])
+        self.assertEqual(self.state(order), 'PENDING')
+        self.assertEqual(
+            list(order.details.values_list('qty_komputer', 'qty_alokasi')), [(None, None), (None, None)],
+        )
+        self.assertFalse(OrderDitolak.objects.exists())
         self.assertFalse(WorkOrder.objects.exists())
-        self.assertFalse(PurchaseOrder.objects.exists())
+        self.assertEqual(computer_stock(['0001234'])['0001234'], 6)  # nothing claimed
 
-    def test_all_remove_is_unavailable(self):
-        order = self.make_order(lines=[{'barang': '0001235', 'qty': '2', 'min_qty': '0'}])
-        plan = reserve.preview_stock_check(order.pk)
-        self.assertFalse(plan['can_post'])
+    def test_ditunggu_with_every_min_met_allocates_short(self):
+        order = self.make_order(min_qty_ditunggu='1')  # qty 10, min 4, stock 6
+        self.assertEqual(self.line(order).qty_alokasi, 6)
+        self.assertEqual(OrderDitolak.objects.get(order_id=order.pk).details.get().alasan, 'STOCK_KURANG')
 
-    def test_reserve_walk_order_uses_rak_first(self):
+    def test_existing_claims_are_not_computer_stock(self):
+        self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '4'}])
+        order = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '4'}])
+        line = self.line(order)
+        self.assertEqual((line.qty_komputer, line.qty_alokasi), (2, 2))
+
+    def test_claims_walk_rak_first(self):
         rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK')
         Stock.objects.create(barang=self.barang, lokasi=rak, qty=2)
         LokasiStock.objects.create(id='RAK02', nama='Rak mati', tipe='RAK', aktif=False)
         Stock.objects.create(barang=self.barang, lokasi_id='RAK02', qty=50)
-        Stock.objects.create(barang=self.barang, lokasi_id='PCK01', qty=50)  # packing is not sellable
+        Stock.objects.create(barang=self.barang, lokasi_id='PCK01', qty=50)  # packing is not available stock
         self.assertEqual(computer_stock(['0001234'])['0001234'], 8)
-        order = self.make_order(lines=[{'barang': '0001234', 'qty': '5', 'min_qty': '0'}])
-        _, result = reserve.post_stock_check(order.pk, self.user)
+        order = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '5'}])
         claims = list(
-            StockReservasi.objects.filter(work_order_detail__work_order_id=result['work_order'])
+            StockReservasi.objects.filter(work_order_detail__work_order__order_id=order.pk)
             .order_by('lokasi_id').values_list('lokasi_id', 'qty')
         )
         self.assertEqual(claims, [('GDG01', 3), ('RAK01', 2)])
 
-    def test_online_order_ship_or_remove(self):
+    def test_online_order_has_no_min(self):
         OnlineStore.objects.create(id='01', name='Toko Online', platform='SHOPEE')
         order = self.make_order('OO', lines=[
-            {'barang': '0001234', 'qty': '2', 'hrg_jual': '', 'diskon_nominal': '1000'},
-            {'barang': '0001235', 'qty': '1'},
+            {'barang': '0001234', 'qty_diminta': '8', 'hrg_jual': '', 'diskon_nominal': '1000'},
+            {'barang': '0001235', 'qty_diminta': '1'},
         ])
-        self.assertEqual(order.details.get(barang_id='0001234').hrg_jual, Decimal('60000.00'))
-        plan = reserve.preview_stock_check(order.pk)
-        self.assertEqual([row['result'] for row in plan['rows']], ['SHIP', 'REMOVE'])
+        self.assertEqual(self.line(order).hrg_jual, Decimal('60000.00'))
+        self.assertEqual(self.line(order).qty_alokasi, 6)
+        details = {d.barang_id: d for d in OrderDitolak.objects.get(order_id=order.pk).details.all()}
+        self.assertEqual((details['0001234'].alasan, details['0001234'].min_qty_diminta), ('STOCK_KURANG', None))
+        self.assertEqual(details['0001235'].alasan, 'STOCK_KOSONG')
+        self.assertEqual(self.state(order), 'PROSES_GUDANG')
 
     def test_konsinyasi_order_needs_one_lokasi(self):
         self.konsinyasi.aktif = False
         self.konsinyasi.save()
         with self.assertRaises(PostError):
-            self.make_order('KO', lines=[{'barang': '0001234', 'qty': '1'}])
+            self.make_order('KO', lines=[{'barang': '0001234', 'qty_diminta': '1'}])
+
+    def test_constraints(self):
+        order = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '3'}])
+        line = self.line(order)
+        for komputer, alokasi in ((2, 3), (None, 1), (5, 4), (5, -1)):
+            with self.subTest(komputer=komputer, alokasi=alokasi):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    SalesOrderDetail.objects.filter(pk=line.pk).update(qty_komputer=komputer, qty_alokasi=alokasi)
+        order = self.make_order(lines=[{'barang': '0001235', 'qty_diminta': '3', 'min_qty_diminta': '2'}])
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            SalesOrderDetail.objects.filter(sales_order=order).update(qty_komputer=5, qty_alokasi=1)  # below min
 
 
-class OrderEntryTests(SalesFixture):
-    def test_edit_and_delete_before_work_order(self):
-        order = self.make_order()
-        orders.update_order(order.pk, {
-            'tanggal': '2026-12-09', 'customer_lokasi': str(self.lokasi_customer.pk),
-            'jenis_alamat': 'ALAMAT_TOKO',
-        }, [{'barang': '0001235', 'qty': '3'}])
-        order.refresh_from_db()
-        self.assertEqual(order.jenis_alamat, 'ALAMAT_TOKO')
-        line = order.details.get()
-        self.assertEqual((line.barang_id, line.msrp), ('0001235', Decimal('10000.00')))
-        orders.delete_order(order.pk)
-        self.assertFalse(SalesOrder.objects.exists())
+class CsvConfirmTests(SalesFixture):
+    HEADER = 'grup,tanggal,customer_lokasi,jenis_alamat,min_qty_ditunggu,barang,qty_diminta,min_qty_diminta,msrp,diskon\n'
 
-    def test_frozen_after_work_order(self):
-        order = self.make_order()
-        reserve.post_stock_check(order.pk, self.user)
-        with self.assertRaises(PostError):
-            orders.update_order(order.pk, {}, [])
-        with self.assertRaises(PostError):
-            orders.delete_order(order.pk)
-        orders.update_jenis_alamat(order.pk, 'ALAMAT_PT')
+    def rows(self, *rows):
+        lokasi = self.lokasi_customer.pk
+        return self.HEADER + ''.join(
+            f'{grup},2026-12-08,{lokasi},ALAMAT_KIRIM,{ditunggu},{barang},{qty},{min_qty},,\n'
+            for grup, ditunggu, barang, qty, min_qty in rows
+        )
 
-    def test_duplicate_barang_rejected(self):
-        with self.assertRaises(PostError):
-            self.make_order(lines=[{'barang': '0001234', 'qty': '1'}, {'barang': '0001234', 'qty': '2'}])
+    def test_orders_share_stock_in_file_order_and_pending_takes_nothing(self):
+        from core.sales.csv_import import confirm_orders, inspect_orders
 
-    def test_csv_groups_orders(self):
+        text = self.rows(
+            ('1', 0, '0001234', 4, 0),
+            ('2', 1, '0001234', 5, 5),   # 2 left, below min: PENDING, claims nothing
+            ('3', 0, '0001234', 3, 0),   # still sees 2
+            ('4', 0, '0001234', 1, 0),   # 0 left
+        )
+        preview, _ = inspect_orders('SO', text)
+        self.assertTrue(preview['can_confirm'], preview['errors'])
+        planned = [(o['result'], o['lines'][0]['qty_alokasi'], o['lines'][0]['alasan']) for o in preview['allocation']]
+        self.assertEqual(planned, [
+            ('ALLOCATE', 4, None), ('PENDING', None, None), ('ALLOCATE', 2, 'STOCK_KURANG'), ('ALLOCATE', 0, 'STOCK_KOSONG'),
+        ])
+        result, failure = confirm_orders('SO', text, self.user)
+        self.assertIsNone(failure)
+        created = result['created']
+        self.assertEqual(len(created), 4)
+        self.assertEqual(result['pending'], [created[1]])
+        self.assertEqual(len(result['order_ditolak']), 2)
+        self.assertEqual(len(result['work_orders']), 2)
+        confirmed = []
+        for doc_id in created:
+            line = SalesOrder.objects.get(pk=doc_id).details.get()
+            confirmed.append(line.qty_alokasi)
+        # The preview matches confirm when stock is unchanged.
+        self.assertEqual(confirmed, [row[1] for row in planned])
+        self.assertEqual(
+            [self.state(SalesOrder.objects.get(pk=pk)) for pk in created],
+            ['PROSES_GUDANG', 'PENDING', 'PROSES_GUDANG', 'CLOSED'],
+        )
+
+    def test_csv_groups_and_header_checks(self):
         from core.sales.csv_import import confirm_orders, inspect_orders
 
         lokasi = self.lokasi_customer.pk
         text = (
-            'grup,tanggal,customer_lokasi,jenis_alamat,min_qty_ditunggu,barang,qty,min_qty,msrp,diskon\n'
-            f'1,2026-12-08,{lokasi},ALAMAT_KIRIM,0,0001234,10,4,52000.00,5\n'
-            f'1,2026-12-08,{lokasi},ALAMAT_KIRIM,0,0001235,2,2,10000.00,0\n'
-            f'2,2026-12-08,{lokasi},ALAMAT_PT,0,0001235,1,0,,\n'
+            self.HEADER
+            + f'1,2026-12-08,{lokasi},ALAMAT_KIRIM,0,0001234,10,4,52000.00,5\n'
+            + f'1,2026-12-08,{lokasi},ALAMAT_KIRIM,0,0001235,2,2,10000.00,0\n'
+            + f'2,2026-12-08,{lokasi},ALAMAT_PT,0,0001235,1,0,,\n'
         )
         preview, _ = inspect_orders('SO', text)
         self.assertTrue(preview['can_confirm'], preview['errors'])
         self.assertEqual(preview['orders'], 2)
-        created, failure = confirm_orders('SO', text, self.user)
+        result, failure = confirm_orders('SO', text, self.user)
         self.assertIsNone(failure)
-        self.assertEqual(len(created), 2)
+        self.assertEqual(len(result['created']), 2)
 
-        bad = text.replace('ALAMAT_PT,0,0001235', 'ALAMAT_PT,0,0001235').replace(
+        bad = text.replace(
             f'1,2026-12-08,{lokasi},ALAMAT_KIRIM,0,0001235', f'1,2026-12-09,{lokasi},ALAMAT_KIRIM,0,0001235'
         )
         preview, _ = inspect_orders('SO', bad)
         self.assertFalse(preview['can_confirm'])
 
-        ko = 'grup,tanggal,customer_lokasi,jenis_alamat,min_qty_ditunggu,barang,qty,min_qty,msrp\n'
-        preview, _ = inspect_orders('KO', ko)
+        old_columns = 'grup,tanggal,customer_lokasi,jenis_alamat,min_qty_ditunggu,barang,qty,min_qty\n'
+        preview, _ = inspect_orders('KO', old_columns)
         self.assertFalse(preview['can_confirm'])
+
+    def test_duplicate_barang_rejected(self):
+        with self.assertRaises(PostError):
+            self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '1'}, {'barang': '0001234', 'qty_diminta': '2'}])
+
+
+class PendingTests(SalesFixture):
+    def pending(self, qty_diminta=5, min_qty=5, **kwargs):
+        return self.make_order(
+            min_qty_ditunggu='1',
+            lines=[{'barang': '0001234', 'qty_diminta': str(qty_diminta), 'min_qty_diminta': str(min_qty)}],
+            **kwargs,
+        )
+
+    def test_work_order_cancel_releases_pending(self):
+        holder = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '5'}])
+        waiting = self.pending(qty_diminta=10, min_qty=5)  # 1 left
+        self.assertEqual(self.state(waiting), 'PENDING')
+        Stock.objects.filter(barang=self.barang).update(qty=8)  # 3 now; still below 5
+        held = WorkOrder.objects.get(order_id=holder.pk)
+        claim = StockReservasi.objects.get(work_order_detail__work_order=held)
+        result = fulfillment.post_cancel(held.pk, self.user, {claim.pk: 5})
+        self.assertEqual(len(result['work_orders_created']), 1)
+        line = self.line(waiting)
+        self.assertEqual((line.qty_komputer, line.qty_alokasi), (8, 8))
+        self.assertEqual(WorkOrder.objects.get(pk=result['work_orders_created'][0]).details.get().qty_diminta, 8)
+        od_line = OrderDitolak.objects.get(order_id=waiting.pk).details.get()
+        self.assertEqual((od_line.qty_ditolak, od_line.alasan), (2, 'STOCK_KURANG'))
+        self.assertEqual(self.state(waiting), 'PROSES_GUDANG')
+        self.assertEqual(fulfillment.work_order_detail(held.pk)['state'], 'CLOSED')
+
+    def test_not_enough_stays_pending_and_oldest_wins(self):
+        Stock.objects.filter(barang=self.barang).update(qty=0)
+        newer = self.pending(min_qty=5, tanggal='2026-12-09')
+        older = self.pending(min_qty=5, tanggal='2026-12-01', customer_lokasi=str(self.lokasi_customer.pk))
+        Stock.objects.filter(barang=self.barang).update(qty=4)
+        self.assertEqual(reserve.release_pending(reserve.pending_candidates(['0001234']), self.user), [])
+        self.assertEqual(self.state(older), 'PENDING')
+        Stock.objects.filter(barang=self.barang).update(qty=7)
+        created = reserve.release_pending(reserve.pending_candidates(['0001234']), self.user)
+        self.assertEqual(len(created), 1)
+        self.assertEqual(self.state(older), 'PROSES_GUDANG')
+        self.assertEqual(self.state(newer), 'PENDING')
+
+    def test_cancel_only_pending_and_batal_never_released(self):
+        waiting = self.pending(qty_diminta=10, min_qty=7)
+        reserve.cancel_order(waiting.pk)
+        waiting.refresh_from_db()
+        self.assertTrue(waiting.batal)
+        self.assertEqual(self.state(waiting), 'BATAL')
+        self.assertIsNone(self.line(waiting).qty_alokasi)
+        self.assertFalse(OrderDitolak.objects.exists())
+        with self.assertRaises(PostError):
+            reserve.cancel_order(waiting.pk)
+        Stock.objects.filter(barang=self.barang).update(qty=50)
+        self.assertEqual(reserve.pending_candidates(['0001234']), [])
+
+        allocated = self.make_order()
+        with self.assertRaises(PostError) as caught:
+            reserve.cancel_order(allocated.pk)
+        self.assertEqual(caught.exception.status, 409)
+
+    def test_no_jenis_alamat_change_while_pending(self):
+        waiting = self.pending(qty_diminta=10, min_qty=7)
+        with self.assertRaises(PostError):
+            orders.update_jenis_alamat(waiting.pk, 'ALAMAT_PT')
+        allocated = self.make_order()
+        orders.update_jenis_alamat(allocated.pk, 'ALAMAT_PT')
 
 
 class CheckoutAndAgreementTests(SalesFixture):
     def reserved(self, **kwargs):
-        order = self.make_order(lines=[{'barang': '0001234', 'qty': '4', 'min_qty': '0'}], **kwargs)
-        _, result = reserve.post_stock_check(order.pk, self.user)
-        work_order = WorkOrder.objects.get(pk=result['work_order'])
+        order = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '4', 'min_qty_diminta': '0'}], **kwargs)
+        work_order = WorkOrder.objects.get(order_id=order.pk)
         claim = StockReservasi.objects.get(work_order_detail__work_order=work_order)
         return order, work_order, claim
 
@@ -348,9 +441,8 @@ class CheckoutAndAgreementTests(SalesFixture):
             fulfillment.print_data(work_order.pk)
 
     def test_extra_units_and_konsinyasi_destination(self):
-        order = self.make_order('KO', lines=[{'barang': '0001234', 'qty': '3'}])
-        _, result = reserve.post_stock_check(order.pk, self.user)
-        work_order = WorkOrder.objects.get(pk=result['work_order'])
+        order = self.make_order('KO', lines=[{'barang': '0001234', 'qty_diminta': '3'}])
+        work_order = WorkOrder.objects.get(order_id=order.pk)
         claim = StockReservasi.objects.get(work_order_detail__work_order=work_order)
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 3})
         fulfillment.post_load(work_order.pk, self.user)
@@ -398,14 +490,14 @@ class CheckoutAndAgreementTests(SalesFixture):
         _, work_order, claim = self.reserved()
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
         fulfillment.post_load(work_order.pk, self.user)
-        waiting = self.make_order(lines=[{'barang': '0001234', 'qty': '5', 'min_qty': '5'}], min_qty_ditunggu='1')
+        waiting = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '5', 'min_qty_diminta': '5'}], min_qty_ditunggu='1')
         self.assertEqual(computer_stock(['0001234'])['0001234'], 2)
         result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 0}, 'SALAH_KIRIM')
         edit = DeliveryEdit.objects.get(pk=result['delivery_edit'])
         self.assertEqual(edit.details.get().qty_final, 0)
         self.assertEqual(qty('0001234', 'PCK01'), 0)
         self.assertEqual(qty('0001234', 'GDG01'), 6)
-        # The return released the waiting order.
+        # The return released the PENDING order.
         self.assertEqual(len(result['work_orders_created']), 1)
         self.assertEqual(WorkOrder.objects.get(order_id=waiting.pk).details.get().qty_diminta, 5)
         self.assertEqual(qty('0001234', 'DLV01'), 0)
@@ -419,7 +511,7 @@ class CheckoutAndAgreementTests(SalesFixture):
         _, work_order, claim = self.reserved()
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claim.pk: 4})
         fulfillment.post_load(work_order.pk, self.user)
-        waiting = self.make_order(lines=[{'barang': '0001234', 'qty': '5', 'min_qty': '5'}], min_qty_ditunggu='1')
+        waiting = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '5', 'min_qty_diminta': '5'}], min_qty_ditunggu='1')
         preview = fulfillment.preview_agreement(work_order.pk, {'0001234': 1}, 'BARANG_RUSAK')
         self.assertIn({'kind': 'RUSAK', 'barang': '0001234', 'dari': 'DLV01', 'ke': 'RUSAK', 'qty': 3}, preview['moves'])
         result = fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 1}, 'BARANG_RUSAK')
@@ -432,9 +524,8 @@ class CheckoutAndAgreementTests(SalesFixture):
     def test_returns_split_across_two_claims(self):
         rak = LokasiStock.objects.create(id='RAK01', nama='Rak', tipe='RAK')
         Stock.objects.create(barang=self.barang, lokasi=rak, qty=2)
-        order = self.make_order(lines=[{'barang': '0001234', 'qty': '8', 'min_qty': '0'}])
-        _, result = reserve.post_stock_check(order.pk, self.user)
-        work_order = WorkOrder.objects.get(pk=result['work_order'])
+        order = self.make_order(lines=[{'barang': '0001234', 'qty_diminta': '8', 'min_qty_diminta': '0'}])
+        work_order = WorkOrder.objects.get(order_id=order.pk)
         claims = {c.lokasi_id: c for c in StockReservasi.objects.filter(work_order_detail__work_order=work_order)}
         fulfillment.post_checkout(work_order.pk, self.user, 'PCK01', {claims['GDG01'].pk: 6, claims['RAK01'].pk: 2})
         fulfillment.post_load(work_order.pk, self.user)
@@ -507,6 +598,17 @@ class DeliveryEditAfterCloseTests(SalesFixture):
         self.assertIn(last['delivery_edit'], row)
         self.assertIn('2', row)
 
+    def test_salah_kirim_return_releases_pending(self):
+        work_order = self.closed()
+        fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 4})
+        waiting = self.make_order(
+            lines=[{'barang': '0001234', 'qty_diminta': '3', 'min_qty_diminta': '3'}], min_qty_ditunggu='1',
+        )
+        self.assertEqual(self.state(waiting), 'PENDING')  # 2 on the lantai
+        result = fulfillment.post_delivery_edit(work_order.pk, self.user, {'0001234': 3}, 'SALAH_KIRIM')
+        self.assertEqual(len(result['work_orders_created']), 1)
+        self.assertEqual(self.state(waiting), 'PROSES_GUDANG')
+
     def test_refuses_unchanged_and_short_stock(self):
         work_order = self.closed()
         fulfillment.post_agreement(work_order.pk, self.user, {'0001234': 4})
@@ -555,13 +657,15 @@ class SalesApiTests(SalesFixture):
         session[SESSION_MUST_CHANGE_PASSWORD] = False
         session.save()
 
-    def test_create_order_and_check(self):
+    def test_import_allocates_and_order_ditolak_api(self):
         # Orders are created only from CSV.
         response = self.client.post(reverse('sales-orders'), {'type': 'SO'}, format='json')
         self.assertEqual(response.status_code, 405)
         text = (
-            'grup,tanggal,customer_lokasi,jenis_alamat,min_qty_ditunggu,barang,qty,min_qty,msrp,diskon\n'
+            'grup,tanggal,customer_lokasi,jenis_alamat,min_qty_ditunggu,barang,qty_diminta,min_qty_diminta,msrp,diskon\n'
             f'1,2026-12-08,{self.lokasi_customer.pk},ALAMAT_KIRIM,0,0001234,10,4,,\n'
+            f'1,2026-12-08,{self.lokasi_customer.pk},ALAMAT_KIRIM,0,0001235,3,0,,\n'
+            f'2,2026-12-08,{self.lokasi_customer.pk},ALAMAT_KIRIM,1,0001235,3,3,,\n'
         )
         response = self.client.post(
             reverse('sales-orders-import') + '?type=SO',
@@ -570,27 +674,41 @@ class SalesApiTests(SalesFixture):
         )
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(response.json()['can_confirm'], response.content)
+        self.assertEqual([o['result'] for o in response.json()['allocation']], ['ALLOCATE', 'PENDING'])
         response = self.client.post(reverse('sales-orders-import-confirm') + '?type=SO', {}, format='json')
         self.assertEqual(response.status_code, 201, response.content)
-        order_id = response.json()['created'][0]
-        response = self.client.get(reverse('sales-order-detail', args=[order_id]))
-        self.assertEqual(response.json()['state'], 'ENTERED')
-        self.assertEqual(response.json()['lines'][0]['computer_stock'], 6)
+        body = response.json()
+        order_id, pending_id = body['created']
+        self.assertEqual(body['pending'], [pending_id])
 
-        response = self.client.post(reverse('sales-stock-check-preview', args=[order_id]), {}, format='json')
-        self.assertEqual(response.status_code, 200)
-        response = self.client.post(
-            reverse('sales-stock-check', args=[order_id]),
-            {'expected_stock': {'0001234': 6}},
-            format='json',
+        data = self.client.get(reverse('sales-order-detail', args=[order_id])).json()
+        self.assertEqual(data['state'], 'PROSES_GUDANG')
+        self.assertEqual(data['order_ditolak'], body['order_ditolak'][0])
+        self.assertEqual(
+            [(l['qty_diminta'], l['qty_komputer'], l['qty_alokasi']) for l in data['lines']], [(10, 6, 6), (3, 0, 0)],
         )
-        self.assertEqual(response.status_code, 201, response.content)
-        wo = response.json()['work_order']
-        response = self.client.get(reverse('sales-work-order', args=[wo]))
-        self.assertEqual(response.json()['state'], 'PICKING')
+        self.assertEqual(self.client.get(reverse('sales-work-order', args=[data['work_order']])).json()['state'], 'PROSES_GUDANG')
+        self.assertEqual(self.client.get(reverse('sales-orders'), {'state': 'PROSES_GUDANG'}).json()['count'], 1)
 
-        response = self.client.get(reverse('sales-orders'), {'state': 'PICKING'})
-        self.assertEqual(response.json()['count'], 1)
+        od = self.client.get(reverse('sales-order-ditolak-detail', args=[data['order_ditolak']])).json()
+        self.assertEqual(od['order'], order_id)
+        self.assertEqual([(l['barang'], l['qty_ditolak'], l['alasan']) for l in od['lines']], [
+            ('0001234', 4, 'STOCK_KURANG'), ('0001235', 3, 'STOCK_KOSONG'),
+        ])
+        listing = self.client.get(reverse('sales-order-ditolak'), {'type': 'SO', 'customer': 'CUST01'}).json()
+        self.assertEqual(listing['count'], 1)
+        self.assertEqual(self.client.get(reverse('sales-order-ditolak'), {'type': 'OO'}).json()['count'], 0)
+
+        pending = self.client.get(reverse('sales-order-detail', args=[pending_id])).json()
+        self.assertEqual((pending['state'], pending['can_cancel']), ('PENDING', True))
+        self.assertEqual(pending['lines'][0]['computer_stock'], 0)
+        self.assertEqual(self.client.put(reverse('sales-order-detail', args=[pending_id]), {}, format='json').status_code, 405)
+        self.assertEqual(self.client.delete(reverse('sales-order-detail', args=[pending_id])).status_code, 405)
+        response = self.client.patch(reverse('sales-order-alamat', args=[pending_id]), {'jenis_alamat': 'ALAMAT_PT'}, format='json')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.client.post(reverse('sales-order-cancel', args=[order_id])).status_code, 409)
+        response = self.client.post(reverse('sales-order-cancel', args=[pending_id]))
+        self.assertEqual(response.json()['state'], 'BATAL')
 
     def test_requires_changed_password(self):
         session = self.client.session

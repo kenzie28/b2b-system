@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:77
 description: A customer store + ship-to address; SO/KO/TO point here
 ---
@@ -19,9 +19,9 @@ An order needs a delivery address and a person to hand over to, which belong to 
 ## Shape
 
 - FK customer PROTECT `related_name='lokasi'`; alamat_toko, alamat_kirim, nama_pic, no_hp, email. `backend/core/models/masters.py:77`
-- Order header FK. `backend/core/models/documents.py:162`
-- Order CSV parse: positive integer id, customer must be aktif. `backend/core/sales/orders.py:166`
-- KO destination: exactly one active KonsinyasiLokasi for this lokasi customer. `backend/core/sales/stock.py:190`
+- Order header FK. `backend/core/models/documents.py:163`
+- Order CSV parse: positive integer id, customer must be aktif. `backend/core/sales/orders.py:169`
+- KO destination: exactly one active KonsinyasiLokasi for this lokasi customer. `backend/core/sales/stock.py:191`
 
 ## Connected to
 
@@ -32,7 +32,7 @@ An order needs a delivery address and a person to hand over to, which belong to 
 
 ## If you change this
 
-- **Hits:** `parse_header` and order CSV columns (`backend/core/sales/orders.py:166`); `resolve_address` (`backend/core/sales/orders.py:435`); KO agreement destination (`backend/core/sales/fulfillment.py:451`); print / faktur pages
+- **Hits:** `parse_header` and order CSV columns (`backend/core/sales/orders.py:169`); `resolve_address` (`backend/core/sales/orders.py:417`); KO agreement destination (`backend/core/sales/fulfillment.py:451`); print / faktur pages
 - **Does not hit:** OnlineOrder
 
 ## Surfaces

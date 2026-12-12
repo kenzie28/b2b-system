@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 93ddb18
+verified: 2026-12-12 PENDING
 entity: backend/core/models/masters.py:121
 description: Barang (7-digit item) and per-supplier price history written by receipts
 ---
@@ -35,7 +35,7 @@ Every document line and stock row points at Barang with PROTECT, so a barang tha
 
 ## If you change this
 
-- **Hits:** `SPECS['barang']`; every detail table FK; price rules in purchasing service; `hrg_retail` as the default msrp / hrg_jual in order CSV (`backend/core/sales/orders.py:228`); barcode rules in gudang service; seed ids 0001001–0001003
+- **Hits:** `SPECS['barang']`; every detail table FK; price rules in purchasing service; `hrg_retail` as the default msrp / hrg_jual in order CSV (`backend/core/sales/orders.py:231`); barcode rules in gudang service; seed ids 0001001–0001003
 - **Does not hit:** Stock rows. Registering a barang creates no stock
 
 ## Surfaces

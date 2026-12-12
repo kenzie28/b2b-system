@@ -62,7 +62,7 @@ ALLOWED = {
     RAK_NONAKTIF: {RAK, LANTAI},
     PACKING: {RAK, LANTAI},
 }
-# Roles whose stock counts as computer stock. A move from outside into these runs the waiting retry.
+# Roles whose stock counts as computer stock. A move from outside into these releases PENDING orders.
 SELLABLE_ROLES = {LANTAI, RAK}
 
 
@@ -183,7 +183,7 @@ def pindah(raw_lines, user):
     })
     with transaction.atomic():
         lock_barang(barang_ids)
-        candidates = reserve.waiting_candidates(increasing) if increasing else []
+        candidates = reserve.pending_candidates(increasing) if increasing else []
         available = available_on(barang_ids, {line['dari'] for line in lines})
         packing = {line['dari'] for line in lines if line['dari_role'] == PACKING}
         if packing:
@@ -216,7 +216,7 @@ def pindah(raw_lines, user):
         if candidates:
             try:
                 with transaction.atomic():
-                    work_orders = reserve.run_waiting_retry(candidates, user)
+                    work_orders = reserve.release_pending(candidates, user)
             except PostError:
                 work_orders = []  # The moves stand; the order waits for the next increase.
     return moves, work_orders

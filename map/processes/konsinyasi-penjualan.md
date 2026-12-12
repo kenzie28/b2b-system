@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 93ddb18
+verified: 2026-12-12 PENDING
 universe: live
 description: Monthly sales per KonsinyasiLokasi, from form or CSV -> one KP per (periode, lokasi) -> KonsinyasiStock down
 consumes: [../objects/masters/konsinyasi-lokasi.md, ../objects/masters/barang.md, ../objects/platform/pending-master-file.md]
@@ -22,12 +22,12 @@ Consigned stock stays ours until reported sold, so the KP is the moment it leave
 
 ## Steps
 
-1. List / form post: `kp_collection` → `create_from_form`. `backend/core/sales/views.py:321`, `backend/core/sales/konsinyasi.py:231`
-2. Form preview: `kp_preview`. `backend/core/sales/views.py:339`
-3. CSV: `kp_import` → `inspect_konsinyasi`; `kp_import_confirm` → `confirm_konsinyasi`. `backend/core/sales/views.py:371`, `backend/core/sales/views.py:385`, `backend/core/sales/csv_import.py:183`
+1. List / form post: `kp_collection` → `create_from_form`. `backend/core/sales/views.py:326`, `backend/core/sales/konsinyasi.py:231`
+2. Form preview: `kp_preview`. `backend/core/sales/views.py:344`
+3. CSV: `kp_import` → `inspect_konsinyasi`; `kp_import_confirm` → `confirm_konsinyasi`. `backend/core/sales/views.py:376`, `backend/core/sales/views.py:390`, `backend/core/sales/csv_import.py:245`
 4. Checks: `_check_group`. `backend/core/sales/konsinyasi.py:103`
 5. Post: `post_groups`. `backend/core/sales/konsinyasi.py:194`
-6. Download: `kp_download`. `backend/core/sales/views.py:358`
+6. Download: `kp_download`. `backend/core/sales/views.py:363`
 
 ## If you change this
 

@@ -166,15 +166,22 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
             render: (value: string) => <Tag color={STATE_COLORS[value]}>{STATE_LABELS[value] ?? value}</Tag>,
           },
           {
-            title: 'Lines (Qty / Computer Stock)',
+            title: 'Lines (Diminta / Alokasi)',
             render: (_: unknown, row: Order) => (
               <div>
-                {row.lines.map((line) => (
-                  <div key={line.barang} className={!row.work_order && line.computer_stock < (line.min_qty ?? 0) ? 'text-danger' : undefined}>
-                    {line.barang} · {line.qty} / {line.computer_stock}
-                    {line.qty_work_order != null && line.selisih ? ` · WO ${line.qty_work_order} (${line.selisih})` : ''}
-                  </div>
-                ))}
+                {row.lines.map((line) =>
+                  line.qty_alokasi == null ? (
+                    // PENDING: what it is waiting for, against live computer stock.
+                    <div key={line.barang} className={(line.computer_stock ?? 0) < (line.min_qty_diminta ?? 0) ? 'text-danger' : undefined}>
+                      {line.barang} · {line.qty_diminta} / stock {line.computer_stock ?? '—'}
+                    </div>
+                  ) : (
+                    <div key={line.barang} className={line.qty_alokasi < line.qty_diminta ? 'text-danger' : undefined}>
+                      {line.barang} · {line.qty_diminta} / {line.qty_alokasi}
+                      {line.qty_work_order != null && line.selisih ? ` · WO ${line.qty_work_order} (${line.selisih})` : ''}
+                    </div>
+                  ),
+                )}
               </div>
             ),
           },
@@ -196,7 +203,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
           example={ORDER_EXAMPLES[csvType]}
           onClose={() => setCsvType(null)}
           onDone={(created) => {
-            message.success(`${created.length} order${created.length === 1 ? '' : 's'} saved.`)
+            message.success(`${created.length} order${created.length === 1 ? '' : 's'} saved and allocated.`)
             setCsvType(null)
             setTick((value) => value + 1)
           }}
