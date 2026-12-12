@@ -10,7 +10,7 @@ Owner request (2026-12-12):
 
 - The admin goes through the PENDING orders and, per order, can **reserve all the stock that is available right now**. New orders can no longer take that stock.
 - On the work order, the qty that was asked for initially is called **`qty_order`**, and it must equal the order line's `qty_alokasi`.
-- The physical qty found at checkout stays as it is (`qty_ketemu`, and `qty_fisik` on StockOpname).
+- The physical qty found at checkout stays as it is: `qty_ketemu` is unchanged (owner, 2026-12-12), and so is `qty_fisik` on StockOpname.
 
 ## Check: is WO `qty_diminta` equal to `qty_alokasi` today?
 
@@ -43,9 +43,11 @@ Changes:
 
 ### The action
 
-On the PENDING list (Penjualan, filter PENDING) and on a PENDING order's page, a **Reserve stock** button. It shows a preview per line (qty diminta, already reserved, computer stock now, will reserve) and then posts.
+On the PENDING list (Penjualan, filter PENDING) the admin ticks one or more orders and presses **Reserve selected** (owner, 2026-12-12). A PENDING order's own page has the same button for that one order. It shows a preview per order and line (qty diminta, already reserved, computer stock now, will reserve) and then posts.
 
-Post, in one transaction under the barang locks of the order:
+With several orders selected, they are reserved **oldest first** (`tanggal`, then id), in one transaction, and computer stock is read again before each order, so an older selected order takes the stock before a newer one.
+
+Post, in one transaction under the barang locks of every selected order, for each order:
 
 1. For each line: `reserve = min(qty_diminta − already reserved, computer_stock)`. The minimum is **not** applied, because this is a hold, not an allocation.
 2. Claim `reserve` with `take_slices` (same lokasi order as allocation: rak first, then the floor), writing SR rows on the order's **holding work order** (below).
@@ -90,7 +92,7 @@ These change to "PENDING = lines not allocated":
 
 ## UI
 
-- Order list, PENDING filter: a "Reserved" column (sum held / sum diminta).
+- Order list, PENDING filter: a checkbox per row, a **Reserve selected** button, and a "Reserved" column (sum held / sum diminta).
 - PENDING order page: per line computer stock now (as today), reserved, still short; buttons **Reserve stock** and **Cancel**.
 - Work order page: DITAHAN banner, picking actions disabled, cancel allowed. Columns `qty_order`, `batal`, `sisa`, `ketemu`.
 
@@ -98,8 +100,6 @@ These change to "PENDING = lines not allocated":
 
 1. **qty_order vs cancels.** This doc keeps `qty_order` fixed and derives what is left after cancels. The alternative is to rename only, and let cancel keep lowering it; then `qty_order` stops equalling `qty_alokasi` after a cancel. Recommended: fixed.
 2. **Release with what is held.** Should the admin also be able to say "stop waiting, allocate now with what is reserved" (the rest becomes an OD)? Not in this design.
-3. **"Qty_fisik remains the same".** Read here as: the found qty on the WO (`qty_ketemu`) and `StockOpname.qty_fisik` are unchanged. If you meant renaming `qty_ketemu` to `qty_fisik`, say so.
-4. **Bulk reserve.** Reserve per order only, or also "reserve for all selected PENDING orders, oldest first"?
 
 ## Critical files
 
