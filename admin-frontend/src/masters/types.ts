@@ -19,6 +19,8 @@ export interface ChildSpec {
   parent_field: string
   form_key: string
   columns: Column[]
+  /** False for the PIC child: its columns are pic_<name> in the master's own CSV. */
+  own_csv: boolean
 }
 
 export interface MasterSpec {
@@ -27,6 +29,8 @@ export interface MasterSpec {
   path: string
   business_id: boolean
   columns: Column[]
+  /** The CSV file's columns: the master's own plus pic_<name> (one PIC per row) for Supplier and Customer. */
+  csv_columns: Column[]
   list_columns: string[]
   filters: string[]
   read_only: string[]

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, App as AntApp, Button, Card, Form, Input, Spin, Typography } from 'antd'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.tsx'
+import PasswordWarning from '../auth/PasswordWarning.tsx'
 
 interface ChangePasswordForm {
   new_password: string
@@ -57,9 +58,7 @@ export default function ChangePasswordPage() {
         {formError ? (
           <Alert type="error" showIcon title={formError} style={{ marginBottom: 16 }} />
         ) : null}
-        <Typography.Paragraph type="secondary">
-          This changes your HRD password, which is also used for the HRD portal.
-        </Typography.Paragraph>
+        <PasswordWarning />
         <Form<ChangePasswordForm> layout="vertical" onFinish={onFinish} requiredMark={false}>
           <Form.Item
             name="new_password"

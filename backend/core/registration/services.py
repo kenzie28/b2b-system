@@ -26,9 +26,9 @@ from .parsing import (
     parse_column,
     parse_csv,
     row_is_blank,
-    template_csv,
+    template_csv as _template_csv,
 )
-from .registry import MASTER_KEYS, SPECS
+from .registry import MASTER_KEYS, PIC_PREFIX, SPECS, csv_spec
 
 MISSING = object()
 
@@ -224,7 +224,76 @@ def _usable(parsed):
     return cleaned
 
 
+def _split_pic(spec, raw_rows):
+    """Each combined row -> (master row, PIC row with pic_ taken off)."""
+    masters, pics = [], []
+    for raw in raw_rows:
+        if not isinstance(raw, dict):
+            masters.append(raw)
+            pics.append({})
+            continue
+        masters.append({key: value for key, value in raw.items() if not key.startswith(PIC_PREFIX)})
+        pics.append({key[len(PIC_PREFIX):]: value for key, value in raw.items() if key.startswith(PIC_PREFIX)})
+    return masters, pics
+
+
+def validate_rows(spec, raw_rows, *, row_meta=None):
+    """Validate CSV / Add Many rows. For a master with a PIC child each row also carries exactly one
+    PIC (pic_nama required), so no supplier or customer is ever saved without one (owner, 2026-12-13).
+    Returns (parsed masters, parsed PICs or None, errors)."""
+    if not spec.pic_child:
+        parsed, errors = validate_batch(spec, raw_rows, row_meta=row_meta)
+        return parsed, None, errors
+    child = SPECS[spec.pic_child]
+    master_rows, pic_rows = _split_pic(spec, raw_rows)
+    parsed, errors = validate_batch(spec, master_rows, row_meta=row_meta)
+    ids = [values.get('id', MISSING) for values in parsed]
+    for row, ident in zip(pic_rows, ids):
+        row[child.parent_field] = '' if ident in (MISSING, None) else ident
+    trusted = {ident for ident in ids if ident not in (MISSING, None, '')}
+    pic_parsed, pic_errors = validate_batch(child, pic_rows, row_meta=row_meta, trusted_parents=trusted)
+    for item in pic_errors:
+        if item['field'] == child.parent_field:
+            continue  # the row's id is already reported
+        if item['field']:
+            item['field'] = PIC_PREFIX + item['field']
+        errors.append(item)
+    errors.sort(key=lambda item: item['row'] or 0)
+    return parsed, pic_parsed, errors
+
+
+def _save_with_pic(spec, raw_rows, **kwargs):
+    child = SPECS[spec.pic_child]
+    parsed, pic_parsed, errors = validate_rows(spec, raw_rows, row_meta=kwargs.get('row_meta'))
+    if errors:
+        raise Abort(errors)
+    masters = _insert(spec, _usable(parsed))
+    _insert(child, _usable(pic_parsed))
+    # Each new master's default PIC is the one from its row. bulk_create may not return PIC pks
+    # (MySQL), so read them back.
+    parent_attr = f'{child.parent_field}_id'
+    first = {}
+    for parent_id, pic_id in (
+        child.model.objects.filter(**{f'{parent_attr}__in': [item.pk for item in masters]})
+        .order_by('pk').values_list(parent_attr, 'pk')
+    ):
+        first.setdefault(parent_id, pic_id)
+    for item in masters:
+        item.default_pic_id = first[item.pk]
+    spec.model.objects.bulk_update(masters, ['default_pic'], batch_size=500)
+    return len(parsed)
+
+
 def save_rows(spec, raw_rows, **kwargs):
+    if spec.pic_child:
+        try:
+            with transaction.atomic():
+                return _save_with_pic(spec, raw_rows, **kwargs), None
+        except Abort as exc:
+            return None, exc.errors
+        except (IntegrityError, ValidationError):
+            _, _, errors = validate_rows(spec, raw_rows, row_meta=kwargs.get('row_meta'))
+            return None, errors or [field_error(CONFLICT)]
     try:
         with transaction.atomic():
             parsed, errors = validate_batch(spec, raw_rows, **kwargs)
@@ -374,7 +443,7 @@ def prepare_bulk(spec, rows, *, inject=None):
     for item in rows:
         if not isinstance(item, dict):
             return None, [field_error(ROW_INVALID)]
-        if row_is_blank(spec, item):
+        if row_is_blank(csv_spec(spec), item):
             continue
         if inject:
             item = {**item, **inject}
@@ -417,6 +486,11 @@ def update_record(spec, instance, raw):
     for key in raw:
         if key not in names:
             errors.append(field_error(f'Kolom tidak dikenal: {key}.', field=key))
+    for column in spec.columns:
+        if column.locked_after_create and column.name in raw:
+            current = getattr(instance, column.field_name)
+            if as_text(raw.get(column.name)).upper() != str(current).upper():
+                errors.append(field_error(f'{column.name} tidak dapat diubah.', field=column.name))
     if 'id' in raw and 'id' in names:
         text = as_text(raw.get('id'))
         column = next(item for item in spec.columns if item.name == 'id')
@@ -502,18 +576,22 @@ def update_record(spec, instance, raw):
         return None, found
 
 
+def template_csv(spec):
+    return _template_csv(csv_spec(spec))
+
+
 def _preview_rows(spec, raw_rows):
     rows = []
     for raw in raw_rows[:PREVIEW_LIMIT]:
         rows.append({
             column.name: as_text(raw.get(column.name, ''))
-            for column in spec.columns
+            for column in csv_spec(spec).columns
         })
     return rows
 
 
 def inspect_csv(spec, text):
-    parsed = parse_csv(spec, text)
+    parsed = parse_csv(csv_spec(spec), text)
     if parsed.file_errors:
         data_rows = parsed.data_rows if parsed.file_errors[0]['message'] == TOO_MANY_ROWS else 0
         return {
@@ -522,7 +600,7 @@ def inspect_csv(spec, text):
             'errors': parsed.file_errors,
             'can_confirm': False,
         }
-    _, errors = validate_batch(spec, parsed.raw_rows)
+    _, _, errors = validate_rows(spec, parsed.raw_rows)
     errors = list(parsed.row_errors) + errors
     return {
         'data_rows': parsed.data_rows,
@@ -533,7 +611,7 @@ def inspect_csv(spec, text):
 
 
 def confirm_csv(spec, text):
-    parsed = parse_csv(spec, text)
+    parsed = parse_csv(csv_spec(spec), text)
     preview = inspect_csv(spec, text)
     if not preview['can_confirm']:
         if preview['data_rows'] == 0 and not preview['errors']:
@@ -552,10 +630,10 @@ def confirm_csv(spec, text):
 
 
 def errors_csv(spec, text):
-    parsed = parse_csv(spec, text)
+    parsed = parse_csv(csv_spec(spec), text)
     if parsed.file_errors or not parsed.raw_rows:
         return None
-    _, errors = validate_batch(spec, parsed.raw_rows)
+    _, _, errors = validate_rows(spec, parsed.raw_rows)
     grouped = defaultdict(list)
     for item in list(parsed.row_errors) + errors:
         if item['row']:
@@ -652,6 +730,8 @@ def schema_payload():
             'path': spec.path,
             'business_id': spec.business_id,
             'columns': [column_json(column) for column in spec.columns],
+            # The CSV file's columns: the master's own plus pic_<name> when it has a PIC child.
+            'csv_columns': [column_json(column) for column in csv_spec(spec).columns],
             'list_columns': list(spec.list_columns),
             'filters': list(spec.filters),
             'read_only': list(spec.read_only),
@@ -663,6 +743,8 @@ def schema_payload():
                     'parent_field': SPECS[child_key].parent_field,
                     'form_key': SPECS[child_key].form_key,
                     'columns': [column_json(column) for column in SPECS[child_key].columns],
+                    # The PIC child has no CSV of its own: its columns are in the master's file.
+                    'own_csv': child_key != spec.pic_child,
                 }
                 for child_key in spec.children
             ],

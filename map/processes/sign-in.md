@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-13 PENDING
 universe: live
 description: Karyawan id + password -> HRD -> allowlist -> mirror user + session -> forced password change
 consumes: [../objects/platform/hrd-session.md]
@@ -39,7 +39,8 @@ A password check here would split the source of truth with HRD. Without the 403 
 | Surface | Role |
 |---|---|
 | LoginPage, ChangePasswordPage | start it |
-| Sidebar → Account → Settings: Change Password, Log Out | change password later; end the session |
+| Sidebar → Account → Settings (a page since 2026-12-13, owner): account, Change Password, Log Out (only here, not in the sidebar) | change password later; end the session |
+| Settings and the first-login Change Password page | warn in Indonesian that the new password is the HRD password, so it changes the login for every platform that uses HRD (owner, 2026-12-13; `admin-frontend/src/auth/PasswordWarning.tsx`) |
 | HRD | verifies |
 
 ## See

@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-13 PENDING
 entity: backend/core/models/masters.py:10
 description: Supplier (4-char id) and SupplierPIC; default_pic must belong to the supplier
 ---
@@ -21,7 +21,8 @@ A vendor that purchase orders go to. Code: `Supplier`, `SupplierPIC`.
 - id `UpperCaseCharField` 4, `alnum_id(4)`; Partner fields (nama, npwp, alamat, termin_hari, aktif …). `backend/core/models/masters.py:10`, `backend/core/models/base.py:47`
 - default_pic FK nullable + ownership check in `save()`. `backend/core/models/masters.py:12`, `backend/core/models/masters.py:25`
 - `SupplierPIC` FK supplier PROTECT, `related_name='pics'`. `backend/core/models/masters.py:34`
-- Registry specs `supplier`, `supplier_pic`. `backend/core/registration/registry.py:100`
+- Registry specs `supplier`, `supplier_pic`. `backend/core/registration/registry.py:104`
+- At least one PIC (owner, 2026-12-13): the form, Add Many and CSV each create one with the supplier (CSV `pic_*` columns), it becomes `default_pic`; a PIC cannot move to another supplier. Enforced in registration, not in the model. `backend/core/registration/services.py:240`, `backend/core/registration/services.py:265`, [master-registration](../../processes/master-registration.md)
 
 ## Connected to
 

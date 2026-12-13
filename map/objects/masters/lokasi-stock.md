@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-13 PENDING
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---
@@ -37,7 +37,7 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 ## Shape
 
 - id, nama, tipe (default RAK), aktif. `backend/core/models/masters.py:175`
-- Registration: LANTAI only for `settings.GUDANG_ID`; refuses to deactivate a RAK that still holds stock. `backend/core/registration/services.py:159`, `backend/core/registration/services.py:477`
+- Registration: LANTAI only for `settings.GUDANG_ID`; refuses to deactivate a RAK that still holds stock. `backend/core/registration/services.py:159`, `backend/core/registration/services.py:551`
 - Warehouse roles for Pindah barang and Rusak / Hilang: LANTAI, RAK, RAK_NONAKTIF, PACKING. `backend/core/gudang/service.py:81`
 
 ## Connected to

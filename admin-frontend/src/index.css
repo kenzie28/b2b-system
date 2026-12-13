@@ -267,6 +267,8 @@ body {
 
 .child-section {
   margin-top: 28px;
+  /* Keeps the Add PIC / Add Lokasi button clear of the next section and of Save. */
+  margin-bottom: 28px;
 }
 
 .child-block {
@@ -394,19 +396,6 @@ body {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.app-nav-action {
-  width: 100%;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.app-nav-action:disabled {
-  cursor: wait;
-  opacity: 0.6;
 }
 
 .app-nav-children {

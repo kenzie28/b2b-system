@@ -67,7 +67,8 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
     return <Alert type="error" showIcon title="Unknown master." />
   }
 
-  const csvTarget = [master, ...master.children].find((item) => item.path === csvPath)
+  const csvChildren = master.children.filter((child) => child.own_csv)
+  const csvTarget = [{ ...master, columns: master.csv_columns }, ...csvChildren].find((item) => item.path === csvPath)
   const tipeColumn = master.columns.find((column) => column.name === 'tipe')
 
   return (
@@ -75,23 +76,22 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
       <div className="page-heading">
         <Typography.Title level={3}>{master.label}</Typography.Title>
         <div className="toolbar">
-          <Button type="primary" onClick={() => navigate(`/${master.path}/new`)}>
-            Create
-          </Button>
+          {/* No button is highlighted: they are equal choices (owner, 2026-12-13). */}
+          <Button onClick={() => navigate(`/${master.path}/new`)}>Create</Button>
           <Button onClick={() => void downloadCsv(`/api/masters/${master.path}/template/`, `${master.path}.csv`)}>
-            Template
+            Download Template
           </Button>
-          <Button onClick={() => setCsvPath(master.path)}>Upload</Button>
-          {master.children.map((child) => (
+          <Button onClick={() => setCsvPath(master.path)}>Upload CSV</Button>
+          {csvChildren.map((child) => (
             <span key={child.key} className="toolbar">
               <Button
                 onClick={() =>
                   void downloadCsv(`/api/masters/${child.path}/template/`, `${child.path}.csv`)
                 }
               >
-                {child.label} Template
+                Download {child.label} Template
               </Button>
-              <Button onClick={() => setCsvPath(child.path)}>{child.label} Upload</Button>
+              <Button onClick={() => setCsvPath(child.path)}>Upload {child.label} CSV</Button>
             </span>
           ))}
           {(master.path === 'customers' || master.path === 'konsinyasi-lokasi') && (
@@ -100,7 +100,7 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
                 void downloadCsv('/api/masters/customer-lokasi/reference/', 'customer-lokasi-reference.csv')
               }
             >
-              Lokasi Reference
+              Download Lokasi Reference
             </Button>
           )}
         </div>
@@ -110,22 +110,13 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
           className="search-input"
           placeholder="Search id or name"
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              setPage(1)
-              setQuery(draft.trim())
-            }
+          // Searches on every keystroke; the list effect drops answers to older keystrokes.
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setPage(1)
+            setQuery(event.target.value.trim())
           }}
         />
-        <Button
-          onClick={() => {
-            setPage(1)
-            setQuery(draft.trim())
-          }}
-        >
-          Search
-        </Button>
         {master.filters.includes('aktif') && (
           <Select
             allowClear

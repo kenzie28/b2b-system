@@ -133,7 +133,7 @@ class RegistrationApiTests(TestCase):
     def test_bulk_is_all_or_nothing_and_capped(self):
         response = self._post(
             '/api/masters/suppliers/bulk/',
-            {'rows': [{'id': 'SUP1', 'nama': 'A'}, {'id': 'NO', 'nama': 'B'}]},
+            {'rows': [{'id': 'SUP1', 'nama': 'A', 'pic_nama': 'Ana'}, {'id': 'NO', 'nama': 'B', 'pic_nama': 'Ani'}]},
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Supplier.objects.exists())
@@ -144,6 +144,39 @@ class RegistrationApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('100', response.json()['errors'][0]['message'])
         self.assertFalse(Supplier.objects.exists())
+
+    def test_supplier_and_customer_always_get_a_pic(self):
+        """Owner 2026-12-13: at least one PIC per supplier/customer; the CSV and Add Many carry one per row."""
+        missing_column = self._upload('/api/masters/suppliers/import/', 'id,nama\nSUP1,Satu\n')
+        self.assertIn('pic_nama', missing_column.json()['errors'][0]['message'])
+        blank = self._upload('/api/masters/suppliers/import/', 'id,nama,pic_nama,pic_email\nSUP1,Satu,,x\n')
+        self.assertFalse(blank.json()['can_confirm'])
+        self.assertEqual({item['field'] for item in blank.json()['errors']}, {'pic_nama', 'pic_email'})
+        self.assertEqual(self._post('/api/masters/suppliers/bulk/', {'rows': [{'id': 'SUP1', 'nama': 'A'}]}).status_code, 400)
+        self.assertFalse(Supplier.objects.exists())
+
+        response = self._post('/api/masters/suppliers/bulk/', {'rows': [
+            {'id': 'SUP1', 'nama': 'A', 'pic_nama': 'Ana', 'pic_no_hp': '0812'}, {'id': 'SUP2', 'nama': 'B', 'pic_nama': 'Budi'},
+        ]})
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            sorted(Supplier.objects.values_list('pk', 'default_pic__nama', 'default_pic__no_hp')),
+            [('SUP1', 'Ana', '0812'), ('SUP2', 'Budi', '')],
+        )
+        customers = self._upload('/api/masters/customers/import/', 'id,nama,pic_nama\nCUST01,Toko,Sari\n')
+        self.assertTrue(customers.json()['can_confirm'], customers.json())
+        self.assertEqual(self._post('/api/masters/customers/import/confirm/', {}).status_code, 201)
+        self.assertEqual(Customer.objects.get(pk='CUST01').default_pic.nama, 'Sari')
+
+        # A PIC cannot be moved to another supplier: that could leave the first with none.
+        pic = Supplier.objects.get(pk='SUP1').default_pic
+        moved = self._patch(f'/api/masters/supplier-pics/{pic.pk}/', {'supplier': 'SUP2'})
+        self.assertEqual(moved.status_code, 400)
+        self.assertEqual(self._patch(f'/api/masters/supplier-pics/{pic.pk}/', {'supplier': 'sup1', 'jabatan': 'Sales'}).status_code, 200)
+
+        schema = {item['key']: item for item in self.client.get('/api/masters/schema/').json()['masters']}
+        self.assertEqual([c['own_csv'] for c in schema['customer']['children']], [False, True])
+        self.assertIn('pic_nama', [c['name'] for c in schema['supplier']['csv_columns']])
 
     def test_edit_rejects_id_change_and_unknown_history_columns(self):
         self._post('/api/masters/suppliers/', {'id': 'SUP1', 'nama': 'Sumber', 'pics': [{'nama': 'Budi'}]})
@@ -230,7 +263,11 @@ class RegistrationApiTests(TestCase):
 
     def test_csv_rules_preview_and_confirm(self):
         template = self.client.get('/api/masters/suppliers/template/')
-        self.assertEqual(template.content.decode(), 'id,nama,npwp,alamat,kota,no_telp,email,tanggal_daftar,aktif,keterangan,termin_hari\n')
+        self.assertEqual(
+            template.content.decode(),
+            'id,nama,npwp,alamat,kota,no_telp,email,tanggal_daftar,aktif,keterangan,termin_hari,'
+            'pic_nama,pic_jabatan,pic_no_hp,pic_email,pic_aktif\n',
+        )
 
         semicolon = self._upload('/api/masters/suppliers/import/', 'id;nama\nSUP1,Nama\n')
         self.assertEqual(semicolon.status_code, 200)
@@ -238,7 +275,7 @@ class RegistrationApiTests(TestCase):
         self.assertTrue(all(item['row'] is None for item in semicolon.json()['errors']))
         self.assertIn('koma', semicolon.json()['errors'][0]['message'])
 
-        reordered = self._upload('/api/masters/suppliers/import/', 'nama,id\nSumber,SUP1\n')
+        reordered = self._upload('/api/masters/suppliers/import/', 'nama,id,pic_nama\nSumber,SUP1,Budi\n')
         self.assertIn('Urutan', reordered.json()['errors'][0]['message'])
         self.assertTrue(all(item['row'] is None for item in reordered.json()['errors']))
 
@@ -248,23 +285,25 @@ class RegistrationApiTests(TestCase):
         )
         self.assertIn('supplier_terakhir', unknown.json()['errors'][0]['message'])
 
-        bom = self._upload('/api/masters/suppliers/import/', '\ufeffid,nama\r\nsup1,Sumber\r\n\r\n')
+        bom = self._upload('/api/masters/suppliers/import/', '\ufeffid,nama,pic_nama\r\nsup1,Sumber,Budi\r\n\r\n')
         self.assertTrue(bom.json()['can_confirm'], bom.json())
         self.assertEqual(bom.json()['data_rows'], 1)
         confirmed = self._post('/api/masters/suppliers/import/confirm/', {})
         self.assertEqual(confirmed.status_code, 201, confirmed.content)
-        self.assertEqual(Supplier.objects.get().pk, 'SUP1')
+        supplier = Supplier.objects.get()
+        self.assertEqual(supplier.pk, 'SUP1')
+        self.assertEqual(supplier.default_pic.nama, 'Budi')
         self.assertFalse(PendingMasterFile.objects.filter(model_key='supplier').exists())
 
         quoted = self._upload(
             '/api/masters/suppliers/import/',
-            'id,nama,alamat,kesalahan\nSUP2,Lain,"Jl. A, B",abaikan\n',
+            'id,nama,alamat,pic_nama,kesalahan\nSUP2,Lain,"Jl. A, B",Sari,abaikan\n',
         )
         self.assertTrue(quoted.json()['can_confirm'], quoted.json())
         self._post('/api/masters/suppliers/import/confirm/', {})
         self.assertEqual(Supplier.objects.get(pk='SUP2').alamat, 'Jl. A, B')
 
-        empty = self._upload('/api/masters/suppliers/import/', 'id,nama\n')
+        empty = self._upload('/api/masters/suppliers/import/', 'id,nama,pic_nama\n')
         self.assertEqual(empty.json()['data_rows'], 0)
         self.assertEqual(empty.json()['errors'], [])
         self.assertFalse(empty.json()['can_confirm'])
@@ -272,7 +311,7 @@ class RegistrationApiTests(TestCase):
         self.assertEqual(refused.status_code, 400)
         self.assertIn('Tidak ada baris', refused.json()['detail'])
 
-        mixed = self._upload('/api/masters/suppliers/import/', 'id,nama\nSUP3,Baru\nNO,Rusak\n')
+        mixed = self._upload('/api/masters/suppliers/import/', 'id,nama,pic_nama\nSUP3,Baru,Ana\nNO,Rusak,Ani\n')
         self.assertFalse(mixed.json()['can_confirm'])
         self.assertEqual(self._post('/api/masters/suppliers/import/confirm/', {}).status_code, 400)
         self.assertFalse(Supplier.objects.filter(pk='SUP3').exists())
@@ -280,10 +319,10 @@ class RegistrationApiTests(TestCase):
         self.assertEqual(errors.status_code, 200)
         text = errors.content.decode()
         self.assertIn('kesalahan', text.splitlines()[0])
-        self.assertIn('SUP3,Baru,', text)
+        self.assertIn('SUP3,Baru,Ana,', text)
         self.assertTrue(text.strip().splitlines()[1].endswith(','))
 
-        self._upload('/api/masters/suppliers/import/', 'id,nama\nSUP8,Baru\n')
+        self._upload('/api/masters/suppliers/import/', 'id,nama,pic_nama\nSUP8,Baru,Ana\n')
         cancelled = self.client.delete(
             '/api/masters/suppliers/import/',
             HTTP_X_CSRFTOKEN=self._csrf(),
@@ -292,7 +331,7 @@ class RegistrationApiTests(TestCase):
         self.assertFalse(PendingMasterFile.objects.filter(model_key='supplier').exists())
 
     def test_confirm_sees_id_taken_after_preview(self):
-        uploaded = self._upload('/api/masters/suppliers/import/', 'id,nama\nSUP1,Satu\nSUP2,Dua\n')
+        uploaded = self._upload('/api/masters/suppliers/import/', 'id,nama,pic_nama\nSUP1,Satu,A\nSUP2,Dua,B\n')
         self.assertTrue(uploaded.json()['can_confirm'])
         self._post('/api/masters/suppliers/', {'id': 'SUP1', 'nama': 'Lebih dulu', 'pics': [{'nama': 'Budi'}]})
         confirmed = self._post('/api/masters/suppliers/import/confirm/', {})
@@ -332,8 +371,8 @@ class RegistrationApiTests(TestCase):
         self.assertEqual(LokasiStock.objects.get(pk='PCK01').tipe, 'PACKING')
 
     def test_file_over_row_limit_is_rejected_before_insert(self):
-        lines = ''.join(f'S{index:03d},Nama\n' for index in range(50_001))
-        response = self._upload('/api/masters/suppliers/import/', f'id,nama\n{lines}')
+        lines = ''.join(f'S{index:03d},Nama,Pic\n' for index in range(50_001))
+        response = self._upload('/api/masters/suppliers/import/', f'id,nama,pic_nama\n{lines}')
         self.assertFalse(response.json()['can_confirm'])
         self.assertEqual(response.json()['errors'][0]['message'], TOO_MANY_ROWS)
         self.assertFalse(Supplier.objects.exists())

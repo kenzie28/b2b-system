@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from core.models import (
     Barang,
@@ -49,6 +49,9 @@ class Spec:
     read_only: tuple[str, ...] = ()
     business_id: bool = True
     children: tuple[str, ...] = ()
+    # The required PIC child (owner, 2026-12-13: a supplier or customer always has at least one PIC).
+    # Its columns ride along in the parent's CSV and Add Many rows as pic_<name>, one PIC per row.
+    pic_child: str | None = None
     select_related: tuple[str, ...] = ()
     prefetch: tuple[str, ...] = ()
 
@@ -88,6 +91,7 @@ def _pic_columns(parent_name, parent_kind, parent_length):
             length=parent_length,
             max_length=parent_length,
             model_field=f'{parent_name}_id',
+            locked_after_create=True,  # moving a PIC could leave its old parent with none
         ),
         _col('nama', 'text', required=True, max_length=150),
         _col('jabatan', 'text', max_length=100),
@@ -108,6 +112,7 @@ SPECS = {
         filters=('aktif',),
         list_columns=('id', 'nama', 'kota', 'aktif'),
         children=('supplier_pic',),
+        pic_child='supplier_pic',
         prefetch=('pics',),
     ),
     'supplier_pic': Spec(
@@ -134,6 +139,7 @@ SPECS = {
         filters=('aktif',),
         list_columns=('id', 'nama', 'kota', 'aktif'),
         children=('customer_pic', 'customer_lokasi'),
+        pic_child='customer_pic',
         prefetch=('pics', 'lokasi'),
     ),
     'customer_pic': Spec(
@@ -251,6 +257,38 @@ SPECS = {
 }
 
 MASTER_KEYS = ('supplier', 'customer', 'barang', 'lokasi_stock', 'konsinyasi_lokasi', 'online_store')
+
+
+PIC_PREFIX = 'pic_'
+
+
+@dataclass(frozen=True)
+class CsvSpec:
+    """The columns of one CSV file / Add Many row: a master's own, plus pic_<name> for its PIC child."""
+
+    columns: tuple[Column, ...]
+
+    def column_names(self):
+        return tuple(column.name for column in self.columns)
+
+    def required_names(self):
+        return tuple(column.name for column in self.columns if column.required)
+
+
+def pic_columns(spec):
+    """The PIC child's columns as pic_<name>, without the parent link (it is the row's id)."""
+    if not spec.pic_child:
+        return ()
+    child = SPECS[spec.pic_child]
+    return tuple(
+        replace(column, name=PIC_PREFIX + column.name, model_field=column.field_name)
+        for column in child.columns
+        if column.name != child.parent_field
+    )
+
+
+def csv_spec(spec):
+    return CsvSpec(spec.columns + pic_columns(spec)) if spec.pic_child else spec
 
 
 def get_spec(key):

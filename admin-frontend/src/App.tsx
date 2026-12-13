@@ -5,6 +5,7 @@ import MasterDetailPage from './masters/MasterDetailPage.tsx'
 import MasterFormPage from './masters/MasterFormPage.tsx'
 import MasterListPage from './masters/MasterListPage.tsx'
 import ChangePasswordPage from './pages/ChangePasswordPage.tsx'
+import SettingsPage from './pages/SettingsPage.tsx'
 import HomePage from './pages/HomePage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import PurchaseDetailPage from './purchasing/PurchaseDetailPage.tsx'
@@ -58,6 +59,7 @@ export default function App() {
         }
       >
         <Route path="/" element={<HomePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/orders" element={<OrderListPage />} />
         <Route path="/sales-orders" element={<OrderListPage key="SO" fixedType="SO" />} />
         <Route path="/konsinyasi-orders" element={<OrderListPage key="KO" fixedType="KO" />} />

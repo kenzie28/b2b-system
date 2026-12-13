@@ -122,7 +122,7 @@ export default function CsvImportModal({
           }}
         />
         <Button onClick={() => void downloadCsv(`/api/masters/${path}/template/`, `${path}.csv`)}>
-          Template
+          Download Template
         </Button>
       </div>
       {shownErrors.length > 0 && (

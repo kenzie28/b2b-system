@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { App as AntApp } from 'antd'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ringkasan } from '../gudang/api.ts'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { SchemaProvider } from '../masters/schema.tsx'
@@ -15,8 +14,6 @@ type NavItem = {
   heading?: string
   children?: NavItem[]
   systemAdmin?: boolean
-  /** A menu entry that runs an action instead of opening a page. */
-  action?: 'logout'
 }
 
 const NAV: NavItem[] = [
@@ -72,15 +69,8 @@ const NAV: NavItem[] = [
     ],
   },
   { label: 'Tugas Opname 🔒', to: '/opname/tugas', heading: 'Opname' },
-  {
-    label: 'Settings',
-    to: '/settings',
-    heading: 'Account',
-    children: [
-      { label: 'Change Password', to: '/change-password' },
-      { label: 'Log Out', to: '#logout', action: 'logout' },
-    ],
-  },
+  // Settings is a page (owner, 2026-12-13): account, Change Password and Log Out (only there).
+  { label: 'Settings', to: '/settings', heading: 'Account' },
   { label: 'System Controls', to: '/system-controls', heading: 'System', systemAdmin: true },
 ]
 
@@ -99,10 +89,7 @@ function readSidebarOpen() {
 }
 
 export default function AdminLayout() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-  const { message } = AntApp.useApp()
-  const [loggingOut, setLoggingOut] = useState(false)
+  const { user } = useAuth()
   const [isSidebarOpen, setIsSidebarOpen] = useState(readSidebarOpen)
   const [badges, setBadges] = useState<Record<Badge, number>>({ belum_di_rak_merah: 0, barcode_ganda: 0 })
   const location = useLocation()
@@ -139,13 +126,6 @@ export default function AdminLayout() {
         </div>
       )
     }
-    if (item.action === 'logout') {
-      return (
-        <button key={item.to} type="button" className={`${base} app-nav-action`} disabled={loggingOut} onClick={() => void onLogout()}>
-          {loggingOut ? 'Logging Out…' : item.label}
-        </button>
-      )
-    }
     return (
       <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `${base}${isActive ? ' active' : ''}`}>
         {item.label}
@@ -167,19 +147,6 @@ export default function AdminLayout() {
       // Ignore storage failures (private mode, quota, etc.).
     }
   }, [isSidebarOpen])
-
-  const onLogout = async () => {
-    setLoggingOut(true)
-    try {
-      await logout()
-      navigate('/login', { replace: true })
-    } catch (error: unknown) {
-      const detail = error instanceof Error ? error.message : 'Log out failed.'
-      message.error(detail)
-    } finally {
-      setLoggingOut(false)
-    }
-  }
 
   const shellClass = ['app-shell', isSidebarOpen ? '' : 'app-shell--sidebar-collapsed']
     .filter(Boolean)
