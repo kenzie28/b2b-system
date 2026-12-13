@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-13 e30efdb
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---

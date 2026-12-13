@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-13 e30efdb
 entity: backend/core/models/masters.py:203
 description: A consignment store (not a LokasiStock), with its own KonsinyasiStock and KonsinyasiStockLog; KO fills it, KP and DE empty it
 ---

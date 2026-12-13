@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-13 e30efdb
 entity: backend/core/models/masters.py:43
 description: Customer (6-char id, limit_kredit) and CustomerPIC
 ---

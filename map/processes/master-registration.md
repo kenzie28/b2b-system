@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-13 e30efdb
 universe: live
 description: Create/update masters: one record with children, several rows, or CSV upload -> preview -> confirm; all-or-nothing
 consumes: [../objects/platform/master-registry.md, ../objects/platform/pending-master-file.md]

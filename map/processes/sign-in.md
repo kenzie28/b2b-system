@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-13 e30efdb
 universe: live
 description: Karyawan id + password -> HRD -> allowlist -> mirror user + session -> forced password change
 consumes: [../objects/platform/hrd-session.md]
