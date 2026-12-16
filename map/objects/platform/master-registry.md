@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/registration/registry.py:104
 description: One Spec per master; drives routes, validation, CSV templates and the generated admin master screens
 ---
@@ -19,9 +19,9 @@ One table drives URL routes, parsing, validation, duplicate checks, CSV template
 ## Shape
 
 - `Column`, `Spec`. `backend/core/registration/registry.py:17`, `backend/core/registration/registry.py:37`
-- `SPECS` (supplier, supplier_pic, customer, customer_pic, customer_lokasi, barang, lokasi_stock, online_store). `backend/core/registration/registry.py:104`
-- `MASTER_KEYS`. `backend/core/registration/registry.py:259`
-- `pic_child`, `CsvSpec`, `pic_columns`, `csv_spec`: the Supplier / Customer CSV adds `pic_<name>` columns for one required PIC per row. `backend/core/registration/registry.py:266`, `backend/core/registration/registry.py:278`, `backend/core/registration/registry.py:290`
+- `SPECS` (supplier, supplier_pic, customer, customer_pic, customer_lokasi, barang, lokasi_stock, online_store). `backend/core/registration/registry.py:106`
+- `MASTER_KEYS`. `backend/core/registration/registry.py:264`
+- `pic_child`, `CsvSpec`, `pic_columns`, `csv_spec`: the Supplier / Customer CSV adds `pic_<name>` columns for one required PIC per row. `backend/core/registration/registry.py:271`, `backend/core/registration/registry.py:283`, `backend/core/registration/registry.py:295`
 - `parse_column`. `backend/core/registration/parsing.py:106`
 - Schema payload (with `csv_columns`, and `tab_label` per child). `backend/core/registration/services.py:742`
 
@@ -30,7 +30,7 @@ One table drives URL routes, parsing, validation, duplicate checks, CSV template
 - **owns:** nothing stored
 - **owned-by:** none
 - **joins:** every [masters](../masters/_index.md) card; [pending-master-file](pending-master-file.md)
-- **looks-like-but-is-not:** DRF serializers or the sales `FileSpec` (`backend/core/sales/csv_import.py:29`)
+- **looks-like-but-is-not:** DRF serializers or the sales `FileSpec` (`backend/core/sales/csv_import.py:30`)
 
 ## If you change this
 

@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 universe: live
 description: After any post that raises computer stock (receipt, cancelling a PENDING order that holds stock, agreement or delivery-edit returns, Pindah barang, Rusak / Hilang kembali; Opname when built), allocate PENDING orders that are now covered, counting their own held stock, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]
@@ -14,7 +14,7 @@ Allocates PENDING orders automatically when stock goes up. Not a screen: it runs
 
 ## Input → Movement → Output
 
-Before a post raises computer stock, it collects the PENDING orders (lines not allocated, not batal; holding stock by Reserve stock is allowed) with a line on those barang. After the increase, in the same transaction and under barang locks, each candidate, oldest `tanggal` (then id) first, reads its computer stock again: the free computer stock plus **its own** open held claims (`own_stock`); if every line now meets `min_qty_diminta` and the customer, barang and (for KO) [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) are active, it is allocated exactly as at CSV confirm (`allocate`): snapshot on every line, an [OrderDitolak](../objects/outbound/order-ditolak.md) for any short line, a WO with claims. An order that holds stock keeps its DITAHAN WO: `allocate` claims only `qty_alokasi − held` and sets `qty_order = qty_alokasi`. Otherwise it stays PENDING. The post's response lists `work_orders_created` (the WOs allocated, new or DITAHAN).
+Before a post raises computer stock, it collects the PENDING orders (lines not allocated, not batal; holding stock by Reserve stock is allowed) with a line on those barang. After the increase, in the same transaction and under barang locks, each candidate, oldest `tanggal` (then id) first, reads its computer stock again: the free computer stock plus **its own** open held claims (`own_stock`); if every line now meets `min_qty_diminta` and the customer, barang and (for KO) [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) are active, it is allocated exactly as at CSV confirm (`allocate`): snapshot on every line, an [OrderDitolak](../objects/outbound/order-ditolak.md) for any short line, a new WO with claims. An order that holds stock gets its first WO here too: `create_work_order` claims only `qty_alokasi − held` and moves the held claims onto the WO lines, so `qty_order = qty_alokasi` (a PENDING order never has a WO, owner, 2026-12-13). Otherwise it stays PENDING. The post's response lists `work_orders_created` (the new WOs).
 
 ## Why this shape
 

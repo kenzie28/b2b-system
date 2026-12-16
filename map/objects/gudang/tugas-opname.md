@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-11 dc30430 + HRD names
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/gudang.py:52
 description: Who counts one lokasi in one month; past months are read only
 ---
@@ -19,8 +19,8 @@ One row per (periode, lokasi); periode is the 1st of the month. Only the lantai 
 ## Shape
 
 - periode, lokasi FK, karyawan_id, diubah_oleh, diubah; unique (periode, lokasi). `backend/core/models/gudang.py:52`
-- `eligible`, `is_editable`. `backend/core/opname/service.py:126`, `backend/core/opname/service.py:121`
-- Save / copy / CSV. `backend/core/opname/service.py:235`, `backend/core/opname/service.py:245`, `backend/core/opname/service.py:308`
+- `eligible`, `is_editable`. `backend/core/opname/service.py:127`, `backend/core/opname/service.py:122`
+- Save / copy / CSV. `backend/core/opname/service.py:236`, `backend/core/opname/service.py:246`, `backend/core/opname/service.py:309`
 
 ## Connected to
 

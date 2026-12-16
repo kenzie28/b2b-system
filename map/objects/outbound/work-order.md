@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/documents.py:705
 description: Picking list for one order, written only by its allocation (CSV confirm or pending release), never earlier; qty_order = qty_alokasi; state derived from SR/RB/RP and logs
 ---
@@ -43,7 +43,7 @@ State is derived (`work_order_state`): PROSES_GUDANG ("Proses Gudang") until che
 
 ## If you change this
 
-- **Hits:** `state.py` (every order's state on every list); `WorkOrderPage.tsx`, `PrintPage.tsx`; reports that use the WO's number or date (employee performance); order summary in `backend/core/sales/views.py:32` (`qty_order`, `qty_reserved`); packed-waiting logic in Pindah barang (`backend/core/gudang/service.py:296`); `seed-test.py`
+- **Hits:** `state.py` (every order's state on every list); `WorkOrderPage.tsx`, `PrintPage.tsx`; reports that use the WO's number or date (employee performance); order summary in `backend/core/sales/views.py:32` (`qty_order`, `qty_reserved`); packed-waiting logic in Pindah barang (`backend/core/gudang/service.py:293`); `seed-test.py`
 - **Does not hit:** the order's own lines
 
 ## Surfaces

@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/documents.py:916
 description: A stock move between two lokasi inside the warehouse (Pindah barang)
 ---

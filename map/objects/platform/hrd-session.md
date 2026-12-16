@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-16 6c318ac
 entity: backend/core/views.py:91
 description: Sign-in through HRD: session keys, local mirror User, allowlist, HasChangedPassword on every API
 ---
@@ -20,13 +20,13 @@ Passwords never live here: the mirror user gets an unusable password. The local 
 
 ## Shape
 
-- HRD client `login`, `me`, `change_password` with `HRD_API_KEY`. `backend/core/hrd.py:78`
+- HRD client `login`, `me`, `change_password` with `HRD_API_KEY`. `backend/core/hrd.py:87`
 - Employee names: `hrd.karyawan`, `karyawan.lookup` / `options`. `backend/core/hrd.py`, `backend/core/karyawan.py`
 - Allowlist `B2B_LOGIN_ALLOWLIST`. `backend/core/views.py:32`, `backend/b2b_system/settings.py:193`
 - `_mirror_user`. `backend/core/views.py:64`
 - Session keys. `backend/core/permissions.py:3`
 - `HasChangedPassword`. `backend/core/permissions.py:8`
-- `master_api` decorator applies it; reused by purchasing, sales and gudang views. Opname uses its own `opname_api`, which adds the same check plus the unlock. `backend/core/registration/views.py:41`, `backend/core/opname/views.py:32`
+- `master_api` decorator applies it; reused by purchasing, sales and gudang views. Opname uses its own `opname_api`, which adds the same check plus the unlock. `backend/core/registration/views.py:40`, `backend/core/opname/views.py:32`
 
 ## Connected to
 

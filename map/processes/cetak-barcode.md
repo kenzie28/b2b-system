@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 fd1504c
+verified: 2026-12-16 6c318ac
 universe: live
 description: Give a barang a barcode no other barang has (typed or generated EAN-13), record it, print labels; Barcode ganda lists clashes
 consumes: [../objects/masters/barang.md]
@@ -23,10 +23,10 @@ The input is a barang and either a typed code or a request to generate one. Unde
 ## Steps
 
 1. Lookup and suggestion: `barcode_barang`, `barcode_saran`, `barcode_cek`. `backend/core/gudang/views.py:90`, `backend/core/gudang/views.py:110`, `backend/core/gudang/views.py:98`
-2. Post: `cetak_barcode`. `backend/core/gudang/views.py:120`, `backend/core/gudang/service.py:401`
-3. Generated code: `generate_barcode`. `backend/core/gudang/service.py:391`
-4. Default label qty: `warehouse_qty`. `backend/core/gudang/service.py:436`
-5. Duplicates: `barcode_ganda`. `backend/core/gudang/service.py:485`
+2. Post: `cetak_barcode`. `backend/core/gudang/views.py:120`, `backend/core/gudang/service.py:398`
+3. Generated code: `generate_barcode`. `backend/core/gudang/service.py:388`
+4. Default label qty: `warehouse_qty`. `backend/core/gudang/service.py:433`
+5. Duplicates: `barcode_ganda`. `backend/core/gudang/service.py:482`
 
 ## If you change this
 

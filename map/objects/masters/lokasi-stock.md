@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---
@@ -30,7 +30,7 @@ Code relies on these ids and tipes:
 | tipe RAK | shelves of the one gudang; on `lokasi_available_stock()` when active | `backend/core/sales/stock.py:113` |
 | tipe PACKING (e.g. `PCK01`) | packing areas; checkout moves picks here | `backend/core/sales/fulfillment.py:179` |
 | `DLV01`, tipe DELIVERY | on the truck (load) | `backend/core/sales/stock.py:36` |
-| `OUT01`, tipe DELIVERY | handed to the customer | `backend/core/sales/stock.py:36` |
+| `OUT01`, tipe DELIVERY | handed to the customer | `backend/core/sales/stock.py:37` |
 
 Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. No migration creates the LANTAI row: only the seed registers `GDG01`.
 

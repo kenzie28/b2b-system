@@ -3,7 +3,7 @@ type: object
 cluster: documents
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/documents.py:35
 description: Every document id (A80 + type + yymmdd + user + serial), dibuat, update_terakhir
 ---
@@ -20,8 +20,8 @@ One table of ids lets [stock-log](../stock/stock-log.md), [work-order](../outbou
 
 - id CharField 23; document_type choices (17 codes; `OD` added 2026-12-12 for [order-ditolak](../outbound/order-ditolak.md)); user FK PROTECT; dibuat; update_terakhir. `backend/core/models/documents.py:35`
 - Check: type equals id chars 4–5. `backend/core/models/documents.py:70`
-- `_validate_identity` on save; `dibuat` never changes. `backend/core/models/documents.py:82`, `backend/core/models/documents.py:95`
-- `buat(type, user)`: next serial for today + user, retries on clash. `backend/core/models/documents.py:116`
+- `_validate_identity` on save; `dibuat` never changes. `backend/core/models/documents.py:97`, `backend/core/models/documents.py:84`
+- `buat(type, user)`: next serial for today + user, retries on clash. `backend/core/models/documents.py:119`
 - Order and edit type sets. `backend/core/models/documents.py:22`
 
 ## Connected to

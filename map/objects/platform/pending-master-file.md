@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/imports.py:6
 description: One uploaded CSV per (user, key) held between preview and confirm; used by masters, orders, KP and Tugas Opname
 ---
@@ -19,7 +19,7 @@ Confirm re-reads the stored body instead of trusting a second upload, so what wa
 ## Shape
 
 - user FK CASCADE, model_key, body, created_at; unique (user, model_key). `backend/core/models/imports.py:6`
-- Masters: `import_view`, `confirm_view`; 32 MiB cap. `backend/core/registration/views.py:167`, `backend/core/registration/views.py:201`, `backend/core/registration/views.py:32`
+- Masters: `import_view`, `confirm_view`; 32 MiB cap. `backend/core/registration/views.py:187`, `backend/core/registration/views.py:223`, `backend/core/registration/views.py:31`
 - Sales: `_store`, `_pending`. `backend/core/sales/views.py:240`, `backend/core/sales/views.py:246`
 - Opname: `tugas_import`. `backend/core/opname/views.py:119`
 

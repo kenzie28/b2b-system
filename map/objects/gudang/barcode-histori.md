@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-12 fd1504c
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/gudang.py:29
 description: One barcode change made by Cetak Barcode, manual or generated
 ---
@@ -19,7 +19,7 @@ History of barcode changes. Code: `BarcodeHistori`. Screens: Gudang → Barcode 
 ## Shape
 
 - barang, barcode_lama, barcode_baru, sumber, user, waktu. `backend/core/models/gudang.py:29`
-- `cetak_barcode`, `generate_barcode`, `barcode_problem`. `backend/core/gudang/service.py:401`, `backend/core/gudang/service.py:391`, `backend/core/gudang/service.py:373`
+- `cetak_barcode`, `generate_barcode`, `barcode_problem`. `backend/core/gudang/service.py:398`, `backend/core/gudang/service.py:388`, `backend/core/gudang/service.py:370`
 
 ## Connected to
 

@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/documents.py:830
 description: SR / RB / RP: claim stock at a lokasi for a WO line (also held for a PENDING order); RB only from checkout or an order cancel; pack it to a packing area
 ---

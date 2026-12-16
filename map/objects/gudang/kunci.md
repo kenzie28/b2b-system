@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/gudang.py:10
 description: Named lock rows; a post selects one FOR UPDATE to run one at a time (Cetak Barcode)
 ---
@@ -19,8 +19,8 @@ Stock posts lock on Barang rows, but a post that must be unique across all baran
 ## Shape
 
 - nama PK. `backend/core/models/gudang.py:10`
-- `ambil`. `backend/core/models/gudang.py:22`
-- Used by Cetak Barcode with `'barcode'`. `backend/core/gudang/service.py:407`
+- `ambil`. `backend/core/models/gudang.py:23`
+- Used by Cetak Barcode with `'barcode'`. `backend/core/gudang/service.py:404`
 
 ## Connected to
 

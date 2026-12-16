@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 6c318ac
 entity: backend/core/models/documents.py:651
 description: Monthly consignment sales report per KonsinyasiLokasi; takes sold qty off its KonsinyasiStock
 ---

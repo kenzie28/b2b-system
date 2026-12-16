@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-16 6c318ac
 universe: live
 description: System admin only: set the Opname password, the list of karyawan allowed to sign in, and the list allowed to dismiss a Saran Purchase Order
 consumes: [../objects/platform/hrd-session.md]
@@ -26,7 +26,7 @@ One fixed admin id keeps it simple while there are no roles. The admin is always
 2. Permission: `IsSystemAdmin` on `system_api`. `backend/core/system/views.py:24`, `backend/core/system/views.py:31`
 3. Allowed list: `akses`, with names from HRD (`karyawan_lookup` for ids typed before saving); shared save `_replace_rows`. `backend/core/system/views.py:91`, `backend/core/system/views.py:69`, `backend/core/system/views.py:113`
 4. Saran dismiss list: `saran_dismiss_akses`. `backend/core/system/views.py:100`
-5. Opname password: `opname_password` → `set_password`. `backend/core/system/views.py:153`, `backend/core/opname/service.py:36`
+5. Opname password: `opname_password` → `set_password`. `backend/core/system/views.py:153`, `backend/core/opname/service.py:37`
 
 ## If you change this
 
