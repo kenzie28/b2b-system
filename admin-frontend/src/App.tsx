@@ -21,6 +21,7 @@ import WorkOrderPage from './sales/WorkOrderPage.tsx'
 import BarcodeGandaPage from './gudang/BarcodeGandaPage.tsx'
 import BelumDiRakPage from './gudang/BelumDiRakPage.tsx'
 import CetakBarcodePage from './gudang/CetakBarcodePage.tsx'
+import DenahPage from './gudang/denah/DenahPage.tsx'
 import LabelPrintPage from './gudang/LabelPrintPage.tsx'
 import PindahPage from './gudang/PindahPage.tsx'
 import StockLokasiPage from './gudang/StockLokasiPage.tsx'
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="/pindah-barang" element={<PindahPage />} />
         <Route path="/belum-di-rak" element={<BelumDiRakPage />} />
         <Route path="/stock-per-lokasi" element={<StockLokasiPage />} />
+        <Route path="/denah-gudang" element={<DenahPage />} />
         <Route path="/cetak-barcode" element={<CetakBarcodePage />} />
         <Route path="/cetak-barcode/:id" element={<CetakBarcodePage />} />
         <Route path="/barcode-ganda" element={<BarcodeGandaPage />} />

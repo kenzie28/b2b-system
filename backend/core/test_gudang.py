@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.gudang import service, writeoff
+from core.gudang import denah, service, writeoff
 from core.models import (
     Barang,
     BarangLost,
@@ -16,6 +16,8 @@ from core.models import (
     BarangRusak,
     BarcodeHistori,
     Customer,
+    DenahGudang,
+    DenahRak,
     LokasiCustomer,
     LokasiStock,
     Stock,
@@ -304,6 +306,106 @@ class RakDeactivationTests(GudangFixture):
         self.assertIsNone(errors)
 
 
+RUANG = [[0, 0], [3000, 0], [3000, 2000], [0, 2000]]
+
+
+def rak(lokasi=None, x=500, y=500, **extra):
+    return {'label': '', 'x': x, 'y': y, 'panjang': 200, 'lebar': 60, 'rotasi': 0, 'lokasi': lokasi, **extra}
+
+
+class DenahTests(GudangFixture):
+    def save(self, rak_rows, versi=None, outline=RUANG):
+        if versi is None:
+            versi = denah.payload()['versi']
+        return denah.simpan({'versi': versi, 'outline': outline, 'rak': rak_rows}, self.user)
+
+    def errors_of(self, rak_rows, outline=RUANG):
+        with self.assertRaises(PostError) as caught:
+            self.save(rak_rows, outline=outline)
+        return caught.exception
+
+    def test_new_plan_is_empty_and_lists_every_rak_lokasi(self):
+        put('0001234', 'RAK01', 4)
+        put('0001235', 'RAK01', 2)
+        data = denah.payload()
+        self.assertEqual((data['versi'], data['outline'], data['rak']), (0, [], []))
+        lokasi = {row['id']: row for row in data['lokasi']}
+        self.assertEqual(sorted(lokasi), ['RAK01', 'RAK02', 'RAK03', 'RAK09'])
+        self.assertEqual((lokasi['RAK01']['qty'], lokasi['RAK01']['barang']), (6, 2))
+        self.assertFalse(lokasi['RAK09']['aktif'])
+
+    def test_save_replaces_the_whole_plan_and_counts_versi(self):
+        data = self.save([
+            rak('RAK01', x=250.4, rotasi=450, label=' A1 '),
+            rak(None, x=900),
+            rak('rak09'),
+        ])
+        self.assertEqual(data['versi'], 1)
+        self.assertEqual(data['diubah_oleh'], {'id': '1000001', 'nama': 'Admin'})
+        self.assertEqual(data['outline'], RUANG)
+        self.assertEqual(
+            [(row['lokasi'], row['x'], row['rotasi'], row['label']) for row in data['rak']],
+            [('RAK01', 250, 90, 'A1'), (None, 900, 0, ''), ('RAK09', 500, 0, '')],
+        )
+        data = self.save([rak('RAK02')])
+        self.assertEqual(data['versi'], 2)
+        self.assertEqual(list(DenahRak.objects.values_list('lokasi_id', flat=True)), ['RAK02'])
+        self.assertEqual(DenahGudang.objects.count(), 1)
+
+    def test_a_save_from_an_older_versi_is_refused(self):
+        self.save([rak('RAK01')], versi=0)
+        with self.assertRaises(PostError) as caught:
+            self.save([], versi=0)
+        self.assertEqual(caught.exception.status, 409)
+        self.assertEqual(caught.exception.body()['versi'], 1)
+        self.assertEqual(DenahRak.objects.count(), 1)
+
+    def test_bad_outline(self):
+        cases = {
+            'paling sedikit 3': [[0, 0], [100, 0]],
+            'berpotongan': [[0, 0], [2000, 2000], [2000, 0], [0, 2000]],
+            'titik ganda': [[0, 0], [3000, 0], [3000, 0], [0, 2000]],
+            'terlalu kecil': [[0, 0], [50, 0], [50, 50], [0, 50]],
+            'tidak valid': [[0, 0], [3000, 'x'], [0, 2000]],
+        }
+        for text, outline in cases.items():
+            with self.subTest(text):
+                exc = self.errors_of([], outline=outline)
+                self.assertEqual(exc.errors[0]['field'], 'outline')
+                self.assertIn(text, exc.errors[0]['message'])
+        concave = [[0, 0], [3000, 0], [3000, 1000], [1500, 1000], [1500, 2000], [0, 2000]]
+        self.assertEqual(self.save([], outline=concave)['outline'], concave)
+
+    def test_bad_rak_are_named_by_index_and_nothing_is_saved(self):
+        exc = self.errors_of([
+            rak('GDG01'),
+            rak('NOPE1'),
+            rak('RAK01'),
+            rak('RAK01'),
+            rak(None, panjang=5, x='kiri', rotasi=None),
+        ], outline=[[0, 0], [1, 0]])
+        found = {(error['index'], error['field']) for error in exc.errors}
+        self.assertEqual(found, {
+            (None, 'outline'), (0, 'lokasi'), (1, 'lokasi'), (3, 'lokasi'),
+            (4, 'panjang'), (4, 'x'), (4, 'rotasi'),
+        })
+        self.assertIn('bukan tipe RAK', exc.errors[1]['message'])
+        self.assertFalse(DenahGudang.objects.exists())
+
+    def test_a_placed_rak_keeps_its_tipe(self):
+        from core.registration.registry import SPECS
+        from core.registration.services import update_record
+
+        self.save([rak('RAK01')])
+        _, errors = update_record(SPECS['lokasi_stock'], LokasiStock.objects.get(pk='RAK01'), {'tipe': 'PACKING'})
+        self.assertEqual(errors[0]['field'], 'tipe')
+        _, errors = update_record(SPECS['lokasi_stock'], LokasiStock.objects.get(pk='RAK01'), {'nama': 'Rak A'})
+        self.assertIsNone(errors)
+        self.save([])
+        _, errors = update_record(SPECS['lokasi_stock'], LokasiStock.objects.get(pk='RAK01'), {'tipe': 'PACKING'})
+        self.assertIsNone(errors)
+
+
 class TugasOpnameTests(GudangFixture):
     def setUp(self):
         super().setUp()
@@ -424,6 +526,21 @@ class ApiTests(GudangFixture):
         self.assertEqual(response.json()['histori'][0]['barcode_baru'], saran['barcode'])
         clash = self.client.post(reverse('gudang-barcode-cetak', args=['0001235']), {'barcode': '899001'}, format='json')
         self.assertEqual(clash.status_code, 400)
+
+    def test_denah_endpoint(self):
+        url = reverse('gudang-denah')
+        self.assertEqual(self.client.get(url).json()['versi'], 0)
+        body = {'versi': 0, 'outline': RUANG, 'rak': [rak('RAK01')]}
+        response = self.client.put(url, body, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['rak'][0]['lokasi'], 'RAK01')
+        stale = self.client.put(url, body, format='json')
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()['diubah_oleh']['id'], '1000001')
+        bad = self.client.put(url, {**body, 'versi': 1, 'rak': [rak('PCK01')]}, format='json')
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(bad.json()['errors'][0]['index'], 0)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 405)
 
     def test_opname_needs_password(self):
         url = reverse('opname-tugas')

@@ -9,6 +9,7 @@ urlpatterns = [
     path('available/', views.available, name='gudang-available'),
     path('belum-di-rak/', views.belum_di_rak, name='gudang-belum-di-rak'),
     path('stock/', views.stock_per_lokasi, name='gudang-stock'),
+    path('denah/', views.denah_gudang, name='gudang-denah'),
     re_path(r'^(?P<jenis>rusak|lost)/$', views.write_off, name='gudang-write-off'),
     re_path(r'^(?P<jenis>rusak|lost)/kembali/$', views.write_off_kembali, name='gudang-write-off-kembali'),
     path('barcode/cek/', views.barcode_cek, name='gudang-barcode-cek'),

@@ -58,6 +58,7 @@ const NAV: NavItem[] = [
       { label: 'Pindah Barang', to: '/pindah-barang' },
       { label: 'Belum Di Rak', to: '/belum-di-rak', badge: 'belum_di_rak_merah' },
       { label: 'Stock Per Lokasi', to: '/stock-per-lokasi' },
+      { label: 'Denah Gudang', to: '/denah-gudang' },
       {
         label: 'Barcode',
         to: '/barcode',

@@ -14,6 +14,8 @@ What you get (ids are printed at the end):
 - Pembelian: a received PO, a received PO with a Penerimaan Edit, an open PO, a cancelled PO.
 - Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and on the lantai (GDG01),
   Barang Rusak marked and partly back on the rak, and Barang Hilang from a short checkout.
+- Denah Gudang: an L-shaped 30 x 20 m gudang with RAK01-RAK04 placed, four rak drawn but not linked
+  yet, and RAK05 not on the plan.
 - Allocation cases for SO, KO and TO, each with an Order Ditolak: a line below min_qty_diminta
   (DI_BAWAH_MIN_QTY), stock short of qty_diminta (STOCK_KURANG), no stock at all so every line is
   rejected and the order is Closed with no work order (STOCK_KOSONG), min_qty_ditunggu met, and
@@ -208,6 +210,33 @@ class Seeder:
             {'barang': '0001001', 'lokasi': 'RAK01', 'qty': '1', 'keterangan': 'Sudah diperbaiki'},
         ], self.user)
         self.note('Barang Rusak', f'{rusak[0].pk}: 0001001 x3 from RAK01, 1 back on RAK01 (2 open)')
+        self.denah()
+
+    def denah(self):
+        from core.gudang import denah
+        from core.registration.registry import SPECS
+        from core.registration.services import create_record
+
+        for pk, nama in (('RAK03', 'Rak A3'), ('RAK04', 'Rak B1'), ('RAK05', 'Rak C1')):
+            _, errors = create_record(SPECS['lokasi_stock'], {'id': pk, 'nama': nama, 'tipe': 'RAK'})
+            if errors:
+                raise SystemExit(f'lokasi {pk}: {errors}')
+
+        def rak(x, y, lokasi=None, label='', panjang=200, lebar=60, rotasi=0):
+            return {'x': x, 'y': y, 'lokasi': lokasi, 'label': label, 'panjang': panjang, 'lebar': lebar, 'rotasi': rotasi}
+
+        # Centimetres, seen from above. Row A faces down onto the aisle, row B (turned 180) faces up.
+        denah.simpan({
+            'versi': 0,
+            'outline': [[0, 0], [3000, 0], [3000, 1200], [2000, 1200], [2000, 2000], [0, 2000]],
+            'rak': [
+                rak(300, 130, 'RAK01'), rak(500, 130, 'RAK02'), rak(700, 130, 'RAK03'), rak(900, 130, label='A4'),
+                rak(300, 470, 'RAK04', rotasi=180), rak(500, 470, label='B2', rotasi=180),
+                rak(700, 470, label='B3', rotasi=180),
+                rak(2860, 600, label='C1', panjang=400, lebar=80, rotasi=90),
+            ],
+        }, self.user)
+        self.note('Denah Gudang', 'L-shaped 30 x 20 m: RAK01-RAK04 placed, 4 rak not linked, RAK05 not on the plan')
 
     # Penjualan -----------------------------------------------------------------------
 

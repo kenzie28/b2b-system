@@ -105,6 +105,39 @@ export interface GandaGroup {
   barang: { id: string; nama: string; aktif: boolean; stock: number; tanggal_terakhir_datang: string | null }[]
 }
 
+/** One rak on the Denah Gudang. Lengths in cm; (x, y) is its centre; rotasi in degrees clockwise. */
+export interface DenahRakRow {
+  label: string
+  x: number
+  y: number
+  panjang: number
+  lebar: number
+  rotasi: number
+  lokasi: string | null
+}
+
+/** A LokasiStock of tipe RAK, with what sits on it now. */
+export interface RakLokasi {
+  id: string
+  nama: string
+  aktif: boolean
+  qty: number
+  barang: number
+}
+
+export interface DenahData {
+  versi: number
+  diubah: string | null
+  diubah_oleh: { id: string; nama: string } | null
+  /** [[x, y], ...] in cm. Empty until the first save. */
+  outline: [number, number][]
+  rak: DenahRakRow[]
+  lokasi: RakLokasi[]
+}
+
+export const getDenah = () => json<DenahData>(`${BASE}/denah/`)
+export const saveDenah = (body: { versi: number; outline: [number, number][]; rak: DenahRakRow[] }) =>
+  send<DenahData>(`${BASE}/denah/`, 'PUT', body)
 export const ringkasan = () => json<{ belum_di_rak_merah: number; barcode_ganda: number }>(`${BASE}/ringkasan/`)
 export const listLokasi = () => json<Lokasi[]>(`${BASE}/lokasi/`)
 export const listMoves = (params: { page?: number; barang?: string; lokasi?: string; user?: string; dari_tanggal?: string; sampai_tanggal?: string }) =>

@@ -44,7 +44,7 @@ from .documents import (
     WorkOrder,
     WorkOrderDetail,
 )
-from .gudang import BarcodeHistori, Kunci, OpnameAkses, TugasOpname
+from .gudang import BarcodeHistori, DenahGudang, DenahRak, Kunci, OpnameAkses, TugasOpname
 from .imports import PendingMasterFile
 from .masters import (
     Barang,
@@ -70,6 +70,8 @@ __all__ = [
     'Customer',
     'CustomerPIC',
     'DeliveryEdit',
+    'DenahGudang',
+    'DenahRak',
     'DeliveryEditDetail',
     'JenisAlamat',
     'Kunci',

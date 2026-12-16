@@ -3,9 +3,9 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-16 PENDING
 entity: backend/core/models/gudang.py:10
-description: Named lock rows; a post selects one FOR UPDATE to run one at a time (Cetak Barcode)
+description: Named lock rows; a post selects one FOR UPDATE to run one at a time (Cetak Barcode, Denah Gudang save)
 ---
 
 # Kunci
@@ -21,17 +21,18 @@ Stock posts lock on Barang rows, but a post that must be unique across all baran
 - nama PK. `backend/core/models/gudang.py:10`
 - `ambil`. `backend/core/models/gudang.py:22`
 - Used by Cetak Barcode with `'barcode'`. `backend/core/gudang/service.py:407`
+- Used by the Denah Gudang save with `'DENAH_GUDANG'`, so two saves check `versi` one after the other. `backend/core/gudang/denah.py:248`
 
 ## Connected to
 
 - **owns:** none
 - **owned-by:** none
-- **joins:** [barcode-histori](barcode-histori.md)
+- **joins:** [barcode-histori](barcode-histori.md), [denah-gudang](denah-gudang.md)
 - **looks-like-but-is-not:** `lock_barang`, which locks per barang
 
 ## If you change this
 
-- **Hits:** `cetak_barcode`
+- **Hits:** `cetak_barcode`, `denah.simpan`
 - **Does not hit:** stock posts
 
 ## Surfaces

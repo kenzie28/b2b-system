@@ -40,6 +40,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | SR / RB / RP | claim stock / close a claim's rest (checkout selisih or PENDING-order cancel; never by hand) / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |
 | BP / Pindah barang | move stock between lokasi | `BarangPindah` |
 | Belum di rak | stock on the lantai, not yet put on a rak | `Stock` rows at the lantai |
+| Denah gudang | the gudang floor plan (sidebar Gudang → Denah Gudang): its outline and the rak drawn on it, each tied to at most one RAK lokasi; saved whole with a versi check | `DenahGudang`, `DenahRak` |
 | DE | delivery correction | `DeliveryEdit` |
 | Opname | stock count; Tugas Opname assigns who counts what | `StockOpname`, `TugasOpname` |
 | Surat jalan | delivery note (spec only; no model) | none |
@@ -47,4 +48,4 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 
 ## Status at a glance
 
-Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only and allocated at confirm, PENDING and its release, Order Ditolak, WO, claims, DE, KP), Gudang (Pindah barang, barcodes) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/hilang as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).
+Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only and allocated at confirm, PENDING and its release, Order Ditolak, WO, claims, DE, KP), Gudang (Pindah barang, barcodes, Denah Gudang) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/hilang as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).

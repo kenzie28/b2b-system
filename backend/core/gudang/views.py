@@ -5,7 +5,7 @@ from core.models import Barang, BarangPindah
 from core.registration.views import MasterPagination, master_api
 from core.sales.stock import PostError
 
-from . import service, writeoff
+from . import denah, service, writeoff
 
 
 def _error(exc):
@@ -162,3 +162,14 @@ def write_off_kembali(request, jenis):
         {'rows': [writeoff.serialize(row) for row in rows], 'work_orders': work_orders},
         status=status.HTTP_201_CREATED,
     )
+
+
+@master_api(['GET', 'PUT'])
+def denah_gudang(request):
+    """The gudang floor plan. PUT replaces the whole plan; send the versi you loaded."""
+    if request.method == 'PUT':
+        try:
+            return Response(denah.simpan(_data(request), request.user))
+        except PostError as exc:
+            return _error(exc)
+    return Response(denah.payload())

@@ -83,3 +83,64 @@ class OpnameAkses(models.Model):
     class Meta:
         verbose_name = 'opname akses'
         verbose_name_plural = 'opname akses'
+
+
+class DenahGudang(models.Model):
+    """The floor plan of the one gudang: its outline. Map: map/objects/gudang/denah-gudang.md.
+
+    One row (pk 1), made by the first save. Its rak are DenahRak rows. Lengths are whole centimetres;
+    x grows to the right and y grows down, as seen from above. A save replaces the whole plan and adds
+    one to ``versi``; a save made from an older versi is refused (core/gudang/denah.py).
+    """
+
+    outline = models.JSONField(default=list)  # [[x, y], ...] cm, in drawing order, at least 3 points
+    versi = models.PositiveIntegerField(default=0)
+    diubah_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='denah_gudang_diubah',
+    )
+    diubah = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'denah gudang'
+        verbose_name_plural = 'denah gudang'
+
+    def __str__(self):
+        return f'Denah gudang v{self.versi}'
+
+
+class DenahRak(models.Model):
+    """One rak drawn on the DenahGudang, linked to at most one LokasiStock of tipe RAK.
+
+    (x, y) is the centre; ``panjang`` runs along the rak's own x axis and ``lebar`` along its y axis
+    before it is turned ``rotasi`` degrees clockwise. Its front is the +y side. A rak may be drawn
+    before its lokasi exists, so ``lokasi`` is optional; a lokasi is on the plan at most once.
+    """
+
+    denah = models.ForeignKey(DenahGudang, on_delete=models.CASCADE, related_name='rak')
+    urutan = models.PositiveIntegerField(default=0)
+    label = models.CharField(max_length=40, blank=True)
+    x = models.IntegerField()
+    y = models.IntegerField()
+    panjang = models.PositiveIntegerField()
+    lebar = models.PositiveIntegerField()
+    rotasi = models.PositiveSmallIntegerField(default=0)
+    lokasi = models.OneToOneField(
+        LokasiStock,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        limit_choices_to={'tipe': 'RAK'},
+        related_name='denah_rak',
+    )
+
+    class Meta:
+        ordering = ['denah_id', 'urutan', 'id']
+        verbose_name = 'denah rak'
+        verbose_name_plural = 'denah rak'
+
+    def __str__(self):
+        return f'{self.lokasi_id or self.label or "rak"} @ ({self.x}, {self.y})'

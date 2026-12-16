@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-16 PENDING
 entity: backend/core/models/masters.py:175
 description: Stock places: the gudang's LANTAI (settings.GUDANG_ID), RAK, PACKING, and DELIVERY (DLV01, OUT01)
 ---
@@ -37,19 +37,20 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 ## Shape
 
 - id, nama, tipe (default RAK), aktif. `backend/core/models/masters.py:175`
-- Registration: LANTAI only for `settings.GUDANG_ID`; refuses to deactivate a RAK that still holds stock. `backend/core/registration/services.py:159`, `backend/core/registration/services.py:551`
+- Registration: LANTAI only for `settings.GUDANG_ID`; refuses to deactivate a RAK that still holds stock, and to change the tipe of a RAK that stands on the [Denah Gudang](../gudang/denah-gudang.md). `backend/core/registration/services.py:159`, `backend/core/registration/services.py:551`, `backend/core/registration/services.py:566`
+- A RAK may be tied to one rak drawn on the Denah Gudang (`DenahRak.lokasi`, OneToOne). The plan is a picture: nothing in stock, claims or allocation reads it. `backend/core/models/gudang.py:131`
 - Warehouse roles for Pindah barang and Rusak / Hilang: LANTAI, RAK, RAK_NONAKTIF, PACKING. `backend/core/gudang/service.py:81`
 
 ## Connected to
 
 - **owns:** none
 - **owned-by:** none
-- **joins:** [stock](../stock/stock.md), [stock-log](../stock/stock-log.md), [barang-pindah](../stock/barang-pindah.md), [barang-rusak-lost](../stock/barang-rusak-lost.md), [reservasi](../stock/reservasi.md), [tugas-opname](../gudang/tugas-opname.md)
+- **joins:** [stock](../stock/stock.md), [stock-log](../stock/stock-log.md), [barang-pindah](../stock/barang-pindah.md), [barang-rusak-lost](../stock/barang-rusak-lost.md), [reservasi](../stock/reservasi.md), [tugas-opname](../gudang/tugas-opname.md), [denah-gudang](../gudang/denah-gudang.md) (RAK only)
 - **looks-like-but-is-not:** [lokasi-customer](lokasi-customer.md), [konsinyasi-lokasi](konsinyasi-lokasi.md)
 
 ## If you change this
 
-- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `lokasi_available_stock` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:512`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `TugasOpnamePage.tsx` LANTAI)
+- **Hits:** `SPECS['lokasi_stock']` and the LANTAI rule in `validate_batch`; `DLV01` / `OUT01` in `core/sales/stock.py`; `lokasi_available_stock` and computer stock; `role_of` / `ALLOWED` in gudang service; `the_gudang()` in purchasing (`backend/core/purchasing/service.py:512`); opname eligibility (`backend/core/opname/service.py:127`); `_packing_lokasi` in fulfillment; seed lokasi list and `test.sh --reset` ids; admin pickers that filter by tipe (`WorkOrderPage.tsx` PACKING, `TugasOpnamePage.tsx` LANTAI); the Denah Gudang, which ties only tipe RAK (`core/gudang/denah.py` `parse_rak`, `rak_lokasi`) and locks the tipe of a placed rak
 - **Does not hit:** [lokasi-customer](lokasi-customer.md), [konsinyasi-lokasi](konsinyasi-lokasi.md)
 
 ## Surfaces
@@ -58,6 +59,7 @@ Sellable (computer stock) is the active RAK rows in id order, then the LANTAI. N
 |---|---|
 | admin UI Master → Stock lokasi | read / write |
 | Gudang screens, order allocation, receipts | read |
+| Gudang → Denah Gudang | read (RAK lokasi and their stock); ties a RAK to a drawn rak |
 
 ## See
 

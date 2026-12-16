@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from core.models import Customer, LokasiCustomer, LokasiStock, Stock, Supplier
+from core.models import Customer, DenahRak, LokasiCustomer, LokasiStock, Stock, Supplier
 
 from .parsing import (
     ADD_MANY_LIMIT,
@@ -558,6 +558,17 @@ def update_record(spec, instance, raw):
                 raise Abort([field_error(
                     'Rak masih berisi stock. Kosongkan dengan Pindah barang sebelum dinonaktifkan.',
                     field='aktif',
+                )])
+            if (
+                spec.key == 'lokasi_stock'
+                and instance.tipe == LokasiStock.Tipe.RAK
+                and values.get('tipe') != LokasiStock.Tipe.RAK
+                and DenahRak.objects.filter(lokasi_id=instance.pk).exists()
+            ):
+                # Map: denah-gudang. The plan links only RAK lokasi.
+                raise Abort([field_error(
+                    'Rak ini ada di Denah Gudang. Lepas dari denahnya sebelum mengganti tipe.',
+                    field='tipe',
                 )])
             for column in spec.columns:
                 if column.immutable or column.locked_after_create:

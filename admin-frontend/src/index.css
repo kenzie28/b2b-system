@@ -435,3 +435,350 @@ body {
 .clickable-row {
   cursor: pointer;
 }
+
+/* Denah Gudang (gudang/denah/): the floor-plan editor. */
+.denah-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.denah-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.denah-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.denah-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.denah-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-left: 6px;
+  border: 1.5px solid;
+  border-radius: 2px;
+}
+
+.denah-legend i.tertaut {
+  background: #dce8ff;
+  border-color: #2f5fd0;
+}
+
+.denah-legend i.belum {
+  background: #fff4d6;
+  border-color: #c27c0e;
+  border-style: dashed;
+}
+
+.denah-legend i.nonaktif {
+  background: #eceff3;
+  border-color: #8a94a6;
+  border-style: dashed;
+}
+
+.denah-legend i.masalah {
+  background: #fde8e8;
+  border-color: #dc2626;
+}
+
+.denah-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 12px;
+  height: var(--denah-h, calc(100vh - 260px));
+  min-height: 480px;
+}
+
+.denah-canvas {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  background: #eef2f7;
+  touch-action: none;
+  user-select: none;
+}
+
+.denah-canvas svg {
+  display: block;
+}
+
+.denah-scale,
+.denah-readout {
+  position: absolute;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #334155;
+  font-size: 12px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.denah-scale {
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.denah-scale span {
+  display: inline-block;
+  height: 6px;
+  border: 1.5px solid #334155;
+  border-top: none;
+}
+
+.denah-readout {
+  right: 8px;
+}
+
+.denah-readout:empty {
+  display: none;
+}
+
+.denah-tip {
+  position: absolute;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.denah-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 32px);
+  padding: 20px 24px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+  text-align: center;
+}
+
+.denah-empty .denah-row {
+  justify-content: center;
+}
+
+.denah-side {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 4px 12px 0;
+}
+
+.denah-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.denah-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.denah-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.denah-field > span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.denah-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.denah-align {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+
+.denah-small {
+  font-size: 12px;
+}
+
+.denah-hint,
+.denah-lokasi-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.denah-new-lokasi .denah-row {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.denah-isi,
+.denah-check-list,
+.denah-lokasi-list,
+.denah-tips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.denah-isi li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+.denah-isi li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.denah-tips li {
+  position: relative;
+  padding: 2px 0 2px 12px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.denah-tips li::before {
+  content: '•';
+  position: absolute;
+  left: 0;
+}
+
+.denah-muted {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.denah-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  font-size: 13px;
+}
+
+.denah-stats span {
+  color: #64748b;
+}
+
+.denah-check-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.denah-check-list .ant-btn-link {
+  padding: 0;
+  height: auto;
+}
+
+.denah-lokasi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.denah-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #d7dee8;
+  border-radius: 6px;
+  background: #fff;
+  cursor: grab;
+}
+
+.denah-chip:hover {
+  border-color: #2f5fd0;
+}
+
+.denah-chip.on-plan {
+  background: #f6f9ff;
+}
+
+.denah-chip-new {
+  border-style: dashed;
+  border-color: #c27c0e;
+  background: #fff4d6;
+  font-size: 13px;
+}
+
+.denah-grip {
+  color: #94a3b8;
+}
+
+.denah-chip-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.denah-chip-text small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+@media (max-width: 1100px) {
+  .denah-body {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .denah-canvas {
+    height: 62vh;
+    min-height: 420px;
+  }
+
+  .denah-side {
+    overflow: visible;
+  }
+}
+
+.denah-refused li span {
+  color: #b42318;
+}

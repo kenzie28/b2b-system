@@ -109,6 +109,13 @@ class SeedTestScriptTests(TestCase):
         self.assertEqual(KonsinyasiPenjualan.objects.count(), 1)
         self.assertEqual(TugasOpname.objects.count(), 2)
         self.assertEqual(AksesB2B.objects.count(), 3)
+        # Denah Gudang: some rak linked, some only drawn, and a RAK lokasi left off the plan.
+        from core.gudang import denah
+
+        plan = denah.payload()
+        self.assertEqual(plan['versi'], 1)
+        self.assertEqual({row['lokasi'] for row in plan['rak']}, {'RAK01', 'RAK02', 'RAK03', 'RAK04', None})
+        self.assertIn('RAK05', {row['id'] for row in plan['lokasi']})
         # Rusak: 2 still open from Gudang, plus the Delivery Edit Barang Rusak. Hilang: the short checkout.
         from core.models import BarangLost, BarangRusak
         from core.sales.stock import write_off_balance
