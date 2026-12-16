@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 e30efdb
+verified: 2026-12-13 PENDING
 entity: backend/core/models/masters.py:10
 description: Supplier (4-char id) and SupplierPIC; default_pic must belong to the supplier
 ---
@@ -40,7 +40,7 @@ A vendor that purchase orders go to. Code: `Supplier`, `SupplierPIC`.
 
 | Surface | Role |
 |---|---|
-| admin UI Master → Supplier | read / write |
+| admin UI Master → Supplier (detail tabs Detail, PIC; PIC tab: Add, Upload CSV, Default / Make Default) | read / write |
 | Pembelian PO form | reads (lookup) |
 
 ## See

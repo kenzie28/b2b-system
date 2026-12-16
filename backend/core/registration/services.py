@@ -28,7 +28,7 @@ from .parsing import (
     row_is_blank,
     template_csv as _template_csv,
 )
-from .registry import MASTER_KEYS, PIC_PREFIX, SPECS, csv_spec
+from .registry import MASTER_KEYS, PIC_PREFIX, SPECS, CsvSpec, csv_spec
 
 MISSING = object()
 
@@ -237,12 +237,12 @@ def _split_pic(spec, raw_rows):
     return masters, pics
 
 
-def validate_rows(spec, raw_rows, *, row_meta=None):
+def validate_rows(spec, raw_rows, *, row_meta=None, trusted_parents=()):
     """Validate CSV / Add Many rows. For a master with a PIC child each row also carries exactly one
     PIC (pic_nama required), so no supplier or customer is ever saved without one (owner, 2026-12-13).
     Returns (parsed masters, parsed PICs or None, errors)."""
     if not spec.pic_child:
-        parsed, errors = validate_batch(spec, raw_rows, row_meta=row_meta)
+        parsed, errors = validate_batch(spec, raw_rows, row_meta=row_meta, trusted_parents=trusted_parents)
         return parsed, None, errors
     child = SPECS[spec.pic_child]
     master_rows, pic_rows = _split_pic(spec, raw_rows)
@@ -576,22 +576,38 @@ def update_record(spec, instance, raw):
         return None, found
 
 
-def template_csv(spec):
-    return _template_csv(csv_spec(spec))
+# A child CSV can be scoped to one parent (``parent`` = its pk), e.g. Lokasi Customer uploaded from one
+# customer's page: the file has no parent column and every row gets that parent (owner, 2026-12-13).
+
+def _file_spec(spec, parent=None):
+    if parent is None:
+        return csv_spec(spec)
+    return CsvSpec(tuple(column for column in spec.columns if column.name != spec.parent_field))
 
 
-def _preview_rows(spec, raw_rows):
+def _scoped(spec, raw_rows, parent=None):
+    """(rows to validate, extra validate kwargs): the parent filled in when the file is scoped."""
+    if parent is None:
+        return raw_rows, {}
+    return [{**raw, spec.parent_field: parent} for raw in raw_rows], {'trusted_parents': {parent}}
+
+
+def template_csv(spec, parent=None):
+    return _template_csv(_file_spec(spec, parent))
+
+
+def _preview_rows(spec, raw_rows, parent=None):
     rows = []
     for raw in raw_rows[:PREVIEW_LIMIT]:
         rows.append({
             column.name: as_text(raw.get(column.name, ''))
-            for column in csv_spec(spec).columns
+            for column in _file_spec(spec, parent).columns
         })
     return rows
 
 
-def inspect_csv(spec, text):
-    parsed = parse_csv(csv_spec(spec), text)
+def inspect_csv(spec, text, parent=None):
+    parsed = parse_csv(_file_spec(spec, parent), text)
     if parsed.file_errors:
         data_rows = parsed.data_rows if parsed.file_errors[0]['message'] == TOO_MANY_ROWS else 0
         return {
@@ -600,28 +616,30 @@ def inspect_csv(spec, text):
             'errors': parsed.file_errors,
             'can_confirm': False,
         }
-    _, _, errors = validate_rows(spec, parsed.raw_rows)
+    rows, extra = _scoped(spec, parsed.raw_rows, parent)
+    _, _, errors = validate_rows(spec, rows, **extra)
     errors = list(parsed.row_errors) + errors
     return {
         'data_rows': parsed.data_rows,
-        'preview_rows': _preview_rows(spec, parsed.raw_rows),
+        'preview_rows': _preview_rows(spec, parsed.raw_rows, parent),
         'errors': errors,
         'can_confirm': parsed.data_rows >= 1 and not errors,
     }
 
 
-def confirm_csv(spec, text):
-    parsed = parse_csv(csv_spec(spec), text)
-    preview = inspect_csv(spec, text)
+def confirm_csv(spec, text, parent=None):
+    parsed = parse_csv(_file_spec(spec, parent), text)
+    preview = inspect_csv(spec, text, parent)
     if not preview['can_confirm']:
         if preview['data_rows'] == 0 and not preview['errors']:
             preview['detail'] = NOTHING_TO_INSERT
         else:
             preview['detail'] = NOT_SAVED
         return None, preview
-    created, errors = save_rows(spec, parsed.raw_rows)
+    rows, extra = _scoped(spec, parsed.raw_rows, parent)
+    created, errors = save_rows(spec, rows, **extra)
     if errors:
-        preview = inspect_csv(spec, text)
+        preview = inspect_csv(spec, text, parent)
         preview['detail'] = NOT_SAVED
         preview['errors'] = errors
         preview['can_confirm'] = False
@@ -629,11 +647,12 @@ def confirm_csv(spec, text):
     return created, None
 
 
-def errors_csv(spec, text):
-    parsed = parse_csv(csv_spec(spec), text)
+def errors_csv(spec, text, parent=None):
+    parsed = parse_csv(_file_spec(spec, parent), text)
     if parsed.file_errors or not parsed.raw_rows:
         return None
-    _, _, errors = validate_rows(spec, parsed.raw_rows)
+    rows, extra = _scoped(spec, parsed.raw_rows, parent)
+    _, _, errors = validate_rows(spec, rows, **extra)
     grouped = defaultdict(list)
     for item in list(parsed.row_errors) + errors:
         if item['row']:
@@ -743,41 +762,13 @@ def schema_payload():
                     'parent_field': SPECS[child_key].parent_field,
                     'form_key': SPECS[child_key].form_key,
                     'columns': [column_json(column) for column in SPECS[child_key].columns],
-                    # The PIC child has no CSV of its own: its columns are in the master's file.
-                    'own_csv': child_key != spec.pic_child,
+                    'tab_label': SPECS[child_key].tab_label or SPECS[child_key].label,
                 }
                 for child_key in spec.children
             ],
         })
     return {'today': timezone.localdate().isoformat(), 'masters': masters}
 
-
-def reference_csv():
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator='\n')
-    writer.writerow([
-        'id',
-        'customer',
-        'alamat_toko',
-        'alamat_kirim',
-        'nama_pic',
-        'jabatan_pic',
-        'no_hp',
-        'email',
-    ])
-    rows = LokasiCustomer.objects.order_by('id').values_list(
-        'id',
-        'customer_id',
-        'alamat_toko',
-        'alamat_kirim',
-        'nama_pic',
-        'jabatan_pic',
-        'no_hp',
-        'email',
-    )
-    for row in rows:
-        writer.writerow(row)
-    return buffer.getvalue()
 
 
 def failure_body(errors):
@@ -788,7 +779,10 @@ def load_for_detail(spec, pk):
     qs = spec.model.objects.all()
     if spec.select_related:
         qs = qs.select_related(*spec.select_related)
-    return qs.filter(pk=pk).first()
+    try:
+        return qs.filter(pk=pk).first()
+    except (ValueError, ValidationError):
+        return None  # e.g. a word where a numeric id is expected: not found, not a 500
 
 
 __all__ = [
@@ -800,7 +794,6 @@ __all__ = [
     'inspect_csv',
     'load_for_detail',
     'prepare_bulk',
-    'reference_csv',
     'save_rows',
     'schema_payload',
     'serialize',

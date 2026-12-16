@@ -138,6 +138,8 @@ class DomainConstraintTests(TestCase):
         )
         claim = StockReservasi.objects.create(
             dokumen=ReferenceDocument.buat('SR', self.user),
+            order=order,
+            barang=self.barang,
             work_order_detail=line,
             lokasi=self.gudang,
             qty=5,

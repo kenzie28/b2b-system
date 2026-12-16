@@ -175,7 +175,7 @@ class RegistrationApiTests(TestCase):
         self.assertEqual(self._patch(f'/api/masters/supplier-pics/{pic.pk}/', {'supplier': 'sup1', 'jabatan': 'Sales'}).status_code, 200)
 
         schema = {item['key']: item for item in self.client.get('/api/masters/schema/').json()['masters']}
-        self.assertEqual([c['own_csv'] for c in schema['customer']['children']], [False, True])
+        self.assertEqual([c['tab_label'] for c in schema['customer']['children']], ['PIC', 'Lokasi'])
         self.assertIn('pic_nama', [c['name'] for c in schema['supplier']['csv_columns']])
 
     def test_edit_rejects_id_change_and_unknown_history_columns(self):
@@ -209,7 +209,7 @@ class RegistrationApiTests(TestCase):
             Barang.objects.get(pk='0001234').tanggal_terakhir_datang
         )
 
-    def test_lokasi_rules_and_reference_download(self):
+    def test_lokasi_rules(self):
         customer = self._post('/api/masters/customers/', {'id': 'CUST01', 'nama': 'Toko', 'pics': [{'nama': 'Rina'}]})
         self.assertEqual(customer.status_code, 201, customer.content)
         lokasi = self._post(
@@ -257,9 +257,41 @@ class RegistrationApiTests(TestCase):
         self.assertEqual(renamed.status_code, 200)
         self.assertEqual(renamed.json()['nama'], 'Gudang utama')
 
-        download = self.client.get('/api/masters/customer-lokasi/reference/')
-        self.assertEqual(download.status_code, 200)
-        self.assertIn(f'{lokasi_id},CUST01,', download.content.decode())
+        # The Lokasi Reference download is gone (owner, 2026-12-13).
+        self.assertEqual(self.client.get('/api/masters/customer-lokasi/reference/').status_code, 404)
+
+    def test_lokasi_csv_from_one_customer(self):
+        """Owner 2026-12-13: a customer's page uploads Lokasi Customer CSV for that customer: preview,
+        errors file, confirm, cancel, as everywhere else; the file has no customer column."""
+        self._post('/api/masters/customers/', {'id': 'CUST01', 'nama': 'Toko', 'pics': [{'nama': 'Rina'}]})
+        self._post('/api/masters/customers/', {'id': 'CUST02', 'nama': 'Lain', 'pics': [{'nama': 'Sari'}]})
+        base = '/api/masters/customers/CUST01/lokasi'
+        template = self.client.get(f'{base}/template/')
+        self.assertEqual(template.content.decode(), 'alamat_toko,alamat_kirim,nama_pic,jabatan_pic,no_hp,email\n')
+        self.assertEqual(self.client.get('/api/masters/customers/NOPE00/lokasi/template/').status_code, 404)
+
+        bad = self._upload(f'{base}/import/', 'alamat_toko,alamat_kirim,nama_pic\nToko A,Kirim A,Ani\nToko B,,Budi\n')
+        self.assertFalse(bad.json()['can_confirm'])
+        self.assertEqual([(e['row'], e['field']) for e in bad.json()['errors']], [(2, 'alamat_kirim')])
+        errors = self.client.get(f'{base}/import/errors/')
+        self.assertEqual(errors.status_code, 200)
+        self.assertIn('kesalahan', errors.content.decode().splitlines()[0])
+        self.assertEqual(self._post(f'{base}/import/confirm/', {}).status_code, 400)
+        self.assertFalse(LokasiCustomer.objects.exists())
+
+        # A pending file for CUST01 does not touch CUST02's, nor the list page's.
+        self._upload('/api/masters/customers/CUST02/lokasi/import/', 'alamat_toko,alamat_kirim,nama_pic\nX,Y,Z\n')
+        good = self._upload(f'{base}/import/', 'alamat_toko,alamat_kirim,nama_pic\nToko A,Kirim A,Ani\nToko B,Kirim B,Budi\n')
+        self.assertTrue(good.json()['can_confirm'], good.json())
+        self.assertEqual(self._post(f'{base}/import/confirm/', {}).status_code, 201)
+        self.assertEqual(
+            sorted(LokasiCustomer.objects.values_list('customer_id', 'alamat_toko')), [('CUST01', 'Toko A'), ('CUST01', 'Toko B')],
+        )
+        self.assertEqual(self.client.delete('/api/masters/customers/CUST02/lokasi/import/', HTTP_X_CSRFTOKEN=self._csrf()).status_code, 200)
+        self.assertFalse(PendingMasterFile.objects.exists())
+        # The same rows again are duplicates.
+        again = self._upload(f'{base}/import/', 'alamat_toko,alamat_kirim,nama_pic\nToko A,Kirim A,Ani\n')
+        self.assertFalse(again.json()['can_confirm'])
 
     def test_csv_rules_preview_and_confirm(self):
         template = self.client.get('/api/masters/suppliers/template/')
@@ -341,20 +373,18 @@ class RegistrationApiTests(TestCase):
 
     def test_child_file_and_same_file_gudang(self):
         self._post('/api/masters/suppliers/', {'id': 'SUP1', 'nama': 'Sumber', 'pics': [{'nama': 'Budi'}]})
-        missing = self._upload(
-            '/api/masters/supplier-pics/import/',
-            'supplier,nama\nSUP9,Ana\n',
-        )
-        self.assertFalse(missing.json()['can_confirm'])
-        duplicate = self._upload(
-            '/api/masters/supplier-pics/import/',
-            'supplier,nama,no_hp\nSUP1,Ana,\nSUP1,Ana,\n',
-        )
+        # PIC CSV only from the supplier's page (owner, 2026-12-13); no supplier column.
+        self.assertEqual(self.client.get('/api/masters/supplier-pics/template/').status_code, 404)
+        self.assertEqual(self.client.get('/api/masters/suppliers/SUP1/pics/template/').content.decode(),
+                         'nama,jabatan,no_hp,email,aktif\n')
+        missing = self._upload('/api/masters/suppliers/SUP9/pics/import/', 'nama\nAna\n')
+        self.assertEqual(missing.status_code, 404)
+        duplicate = self._upload('/api/masters/suppliers/SUP1/pics/import/', 'nama,no_hp\nAna,\nAna,\n')
         self.assertFalse(duplicate.json()['can_confirm'])
-        self._upload('/api/masters/supplier-pics/import/', 'supplier,nama\nSUP1,Ana\n')
-        self.assertEqual(self._post('/api/masters/supplier-pics/import/confirm/', {}).status_code, 201)
+        self._upload('/api/masters/suppliers/SUP1/pics/import/', 'nama\nAna\n')
+        self.assertEqual(self._post('/api/masters/suppliers/SUP1/pics/import/confirm/', {}).status_code, 201)
         self.assertEqual(SupplierPIC.objects.count(), 2)
-        again = self._upload('/api/masters/supplier-pics/import/', 'supplier,nama,no_hp\nSUP1,Ana,\n')
+        again = self._upload('/api/masters/suppliers/SUP1/pics/import/', 'nama,no_hp\nAna,\n')
         self.assertFalse(again.json()['can_confirm'])
 
         second_lantai = self._upload(

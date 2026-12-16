@@ -117,14 +117,13 @@ class SeedTestScriptTests(TestCase):
         self.assertGreaterEqual(write_off_balance(BarangRusak).get('0001001', 0), 2)
         self.assertTrue(BarangLost.objects.filter(sumber__document_type='WO').exists())
 
-        # A PENDING SO that holds stock on a DITAHAN work order, and no manual Batal Reservasi:
-        # every RB is a checkout selisih (its claim has an RP).
+        # A PENDING SO that holds stock with no work order (made only at allocation), and no
+        # manual Batal Reservasi: every RB is a checkout selisih (its claim has an RP).
         from core.models import ReservasiBatal, StockReservasi, WorkOrder
-        from core.sales.state import work_order_state
 
-        ditahan = [wo for wo in WorkOrder.objects.all() if work_order_state(wo) == 'DITAHAN']
-        self.assertEqual(len(ditahan), 1)
-        self.assertTrue(StockReservasi.objects.filter(work_order_detail__work_order=ditahan[0]).exists())
+        held = StockReservasi.objects.filter(work_order_detail__isnull=True)
+        self.assertEqual(held.values('order').distinct().count(), 1)
+        self.assertFalse(WorkOrder.objects.filter(order_id=held.first().order_id).exists())
         self.assertFalse(ReservasiBatal.objects.filter(stock_reservasi__packing__isnull=True).exists())
 
         # One Saran Purchase Order per Order Ditolak line, in every status.
@@ -132,3 +131,15 @@ class SeedTestScriptTests(TestCase):
 
         self.assertEqual(SaranPurchaseOrder.objects.count(), OrderDitolakDetail.objects.count())
         self.assertEqual(set(SaranPurchaseOrder.objects.values_list('status', flat=True)), {'PENDING', 'DALAM_PROSES', 'FULFILLED', 'DISMISSED'})
+
+        # The sample order CSVs: the asked number of rows, and each one passes the upload preview
+        # (the writer stops the seed otherwise).
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as folder:
+            module.OrderCsvWriter(seeder, 23, 4, out_dir=folder).write()
+            for code in ('so', 'ko', 'to', 'oo'):
+                lines = (Path(folder) / f'sample-{code}.csv').read_text().strip().splitlines()
+                self.assertEqual(len(lines), 24, code)  # header + 23
+        notes = dict(seeder.summary)
+        self.assertIn('pending', notes['Sample SO CSV'])

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Alert, Button, Pagination, Select, Space, Table, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import CsvImportModal from './CsvImportModal.tsx'
+import { masterCsvExample } from './csvExamples.ts'
 import { downloadCsv, errorsOf, listMasters } from './api.ts'
 import { useMaster } from './schema.tsx'
 import type { MasterRecord, RowError } from './types.ts'
@@ -67,8 +68,8 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
     return <Alert type="error" showIcon title="Unknown master." />
   }
 
-  const csvChildren = master.children.filter((child) => child.own_csv)
-  const csvTarget = [{ ...master, columns: master.csv_columns }, ...csvChildren].find((item) => item.path === csvPath)
+  // PIC and Lokasi CSV are uploaded only from one supplier's / customer's page (owner, 2026-12-13).
+  const csvTarget = csvPath === master.path ? { ...master, columns: master.csv_columns } : undefined
   const tipeColumn = master.columns.find((column) => column.name === 'tipe')
 
   return (
@@ -82,27 +83,6 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
             Download Template
           </Button>
           <Button onClick={() => setCsvPath(master.path)}>Upload CSV</Button>
-          {csvChildren.map((child) => (
-            <span key={child.key} className="toolbar">
-              <Button
-                onClick={() =>
-                  void downloadCsv(`/api/masters/${child.path}/template/`, `${child.path}.csv`)
-                }
-              >
-                Download {child.label} Template
-              </Button>
-              <Button onClick={() => setCsvPath(child.path)}>Upload {child.label} CSV</Button>
-            </span>
-          ))}
-          {(master.path === 'customers' || master.path === 'konsinyasi-lokasi') && (
-            <Button
-              onClick={() =>
-                void downloadCsv('/api/masters/customer-lokasi/reference/', 'customer-lokasi-reference.csv')
-              }
-            >
-              Download Lokasi Reference
-            </Button>
-          )}
         </div>
       </div>
       <Space wrap style={{ marginBottom: 16 }}>
@@ -186,6 +166,8 @@ export default function MasterListPage({ masterPath }: { masterPath: string }) {
           title={csvTarget.label}
           path={csvTarget.path}
           columns={csvTarget.columns}
+          example={masterCsvExample(csvTarget.columns, master.path)}
+          templateName={`${master.path}.csv`}
           onClose={() => setCsvPath(null)}
           onDone={() => {
             setCsvPath(null)

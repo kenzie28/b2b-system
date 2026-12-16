@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Form, Modal, Select, Space, Table, Typography } from 'antd'
+import { Alert, App as AntApp, Button, Form, Modal, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { addChildren, errorsOf, getMaster, updateMaster } from './api.ts'
+import CsvImportModal from './CsvImportModal.tsx'
+import { masterCsvExample } from './csvExamples.ts'
 import { MasterField } from './fields.tsx'
 import { useMaster, useSchema } from './schema.tsx'
 import type { ChildSpec, MasterRecord, RowError } from './types.ts'
@@ -39,11 +41,7 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
     getMaster(master.path, id)
       .then((next) => {
         setRecord(next)
-        const formValues = recordToForm(master.columns, next)
-        if (master.key === 'supplier' || master.key === 'customer') {
-          formValues.default_pic = next.default_pic ?? undefined
-        }
-        form.setFieldsValue(formValues)
+        form.setFieldsValue(recordToForm(master.columns, next))
       })
       .catch((error: unknown) => {
         const parsed = errorsOf(error)
@@ -76,16 +74,9 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
         values,
         master.columns.filter((column) => column.immutable || column.locked_after_create).map((column) => column.name),
       )
-      if (master.key === 'supplier' || master.key === 'customer') {
-        payload.default_pic = values.default_pic ?? null
-      }
       const next = await updateMaster(master.path, id, payload)
       setRecord(next)
-      const formValues = recordToForm(master.columns, next)
-      if (master.key === 'supplier' || master.key === 'customer') {
-        formValues.default_pic = next.default_pic ?? undefined
-      }
-      form.setFieldsValue(formValues)
+      form.setFieldsValue(recordToForm(master.columns, next))
     } catch (error: unknown) {
       const next = errorsOf(error)
       setErrors(next)
@@ -98,6 +89,41 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
       setBusy(false)
     }
   }
+
+  const detail = (
+    <>
+      <Form form={form} layout="vertical" onFinish={(values) => void save(values as Record<string, unknown>)}>
+        {master.columns.map((column) => (
+          <MasterField
+            key={column.name}
+            column={column}
+            disabled={column.immutable || column.locked_after_create}
+          />
+        ))}
+        <Button type="primary" htmlType="submit" loading={busy}>
+          Save
+        </Button>
+      </Form>
+      {master.key === 'barang' && record && (
+        <div className="child-section">
+          <Typography.Title level={5}>Supplier Terakhir</Typography.Title>
+          <p>{show(record.supplier_terakhir)}</p>
+          <Typography.Title level={5}>Supplier History</Typography.Title>
+          <Table
+            size="small"
+            rowKey="supplier"
+            pagination={false}
+            dataSource={(record.supplier_history as Array<Record<string, unknown>> | undefined) ?? []}
+            columns={['supplier', 'tanggal_pertama', 'tanggal_terakhir', 'hrg_beli_terakhir'].map((name) => ({
+              title: titleCase(name),
+              dataIndex: name,
+              render: (value: unknown) => show(value),
+            }))}
+          />
+        </div>
+      )}
+    </>
+  )
 
   return (
     <div className="page-card">
@@ -122,59 +148,32 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
           }
         />
       )}
-      <Form form={form} layout="vertical" onFinish={(values) => void save(values as Record<string, unknown>)}>
-        {master.columns.map((column) => (
-          <MasterField
-            key={column.name}
-            column={column}
-            disabled={column.immutable || column.locked_after_create}
-          />
-        ))}
-        {(master.key === 'supplier' || master.key === 'customer') && (
-          <Form.Item name="default_pic" label="Default PIC">
-            <Select
-              allowClear={((record?.pics as MasterRecord[] | undefined) ?? []).length === 0}
-              placeholder="Select default PIC"
-              options={((record?.pics as MasterRecord[] | undefined) ?? []).map((pic) => ({
-                value: pic.id as number,
-                label: pic.no_hp ? `${String(pic.nama)} (${String(pic.no_hp)})` : String(pic.nama),
-              }))}
-            />
-          </Form.Item>
-        )}
-        <Button type="primary" htmlType="submit" loading={busy}>
-          Save
-        </Button>
-      </Form>
-      {master.key === 'barang' && record && (
-        <div className="child-section">
-          <Typography.Title level={5}>Supplier Terakhir</Typography.Title>
-          <p>{show(record.supplier_terakhir)}</p>
-          <Typography.Title level={5}>Supplier History</Typography.Title>
-          <Table
-            size="small"
-            rowKey="supplier"
-            pagination={false}
-            dataSource={(record.supplier_history as Array<Record<string, unknown>> | undefined) ?? []}
-            columns={['supplier', 'tanggal_pertama', 'tanggal_terakhir', 'hrg_beli_terakhir'].map((name) => ({
-              title: titleCase(name),
-              dataIndex: name,
-              render: (value: unknown) => show(value),
-            }))}
-          />
-        </div>
-      )}
-      {master.children.map((child) => (
-        <ChildTable
-          key={child.key}
-          child={child}
-          parentPath={master.path}
-          parentId={id}
-          today={schema.today}
-          rows={(record?.[child.form_key] as MasterRecord[] | undefined) ?? []}
-          onChanged={load}
+      {master.children.length ? (
+        // Supplier: Detail, PIC. Customer: Detail, PIC, Lokasi (owner, 2026-12-13).
+        <Tabs
+          items={[
+            { key: 'detail', label: 'Detail', children: detail },
+            ...master.children.map((child) => ({
+              key: child.key,
+              label: child.tab_label,
+              children: (
+                <ChildTable
+                  child={child}
+                  parentPath={master.path}
+                  parentLabel={master.label}
+                  parentId={id}
+                  defaultPic={child.form_key === 'pics' ? ((record?.default_pic as number | null | undefined) ?? null) : undefined}
+                  today={schema.today}
+                  rows={(record?.[child.form_key] as MasterRecord[] | undefined) ?? []}
+                  onChanged={load}
+                />
+              ),
+            })),
+          ]}
         />
-      ))}
+      ) : (
+        detail
+      )}
     </div>
   )
 }
@@ -182,14 +181,19 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
 function ChildTable({
   child,
   parentPath,
+  parentLabel,
   parentId,
+  defaultPic,
   today,
   rows,
   onChanged,
 }: {
   child: ChildSpec
   parentPath: string
+  parentLabel: string
   parentId: string
+  /** PIC tab only: the parent's default PIC id (shown and changed here, owner 2026-12-13). */
+  defaultPic?: number | null
   today: string
   rows: MasterRecord[]
   onChanged: () => void
@@ -199,6 +203,20 @@ function ChildTable({
   const [form] = Form.useForm()
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const { message } = AntApp.useApp()
+
+  const makeDefault = async (picId: number) => {
+    try {
+      await updateMaster(parentPath, parentId, { default_pic: picId })
+      message.success('Default PIC changed.')
+      onChanged()
+    } catch (error: unknown) {
+      message.error(errorsOf(error).map(formatError).join(' ') || 'Could not change the default PIC.')
+    }
+  }
+  // This child's CSV is for this parent only: the file has no parent column (Download Template is in the upload window).
+  const csvPath = `${parentPath}/${encodeURIComponent(parentId)}/${child.form_key}`
 
   useEffect(() => {
     if (!draft) {
@@ -232,13 +250,11 @@ function ChildTable({
   }
 
   return (
-    <div className="child-section">
-      <div className="page-heading">
-        <Typography.Title level={5}>{child.label}</Typography.Title>
-        <Space>
-          <Button onClick={() => setDraft({ mode: 'create' })}>Add</Button>
-        </Space>
-      </div>
+    <div>
+      <Space style={{ marginBottom: 12 }}>
+        <Button onClick={() => setDraft({ mode: 'create' })}>Add</Button>
+        <Button onClick={() => setUploading(true)}>Upload CSV</Button>
+      </Space>
       <Table
         size="small"
         rowKey="id"
@@ -247,6 +263,21 @@ function ChildTable({
         scroll={{ x: 'max-content' }}
         onRow={rowClick<MasterRecord>((row) => setDraft({ mode: 'edit', record: row }))}
         columns={[
+          ...(defaultPic !== undefined
+            ? [
+                {
+                  title: 'Default',
+                  render: (_: unknown, row: MasterRecord) =>
+                    row.id === defaultPic ? (
+                      <Tag color="blue">Default</Tag>
+                    ) : (
+                      <Button size="small" onClick={() => void makeDefault(row.id as number)}>
+                        Make Default
+                      </Button>
+                    ),
+                },
+              ]
+            : []),
           { title: 'Id', dataIndex: 'id', render: (value: unknown) => show(value) },
           ...columns.map((column) => ({
             title: titleCase(column.name),
@@ -277,6 +308,21 @@ function ChildTable({
           ))}
         </Form>
       </Modal>
+      {uploading && (
+        <CsvImportModal
+          open
+          title={`${child.label} for ${parentId}`}
+          path={csvPath}
+          columns={columns}
+          example={masterCsvExample(columns, child.path, `${parentLabel} ${parentId}`)}
+          templateName={`${child.path}-${parentId}.csv`}
+          onClose={() => setUploading(false)}
+          onDone={() => {
+            setUploading(false)
+            onChanged()
+          }}
+        />
+      )}
     </div>
   )
 }

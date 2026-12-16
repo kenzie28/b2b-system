@@ -1,15 +1,22 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Modal, Table } from 'antd'
+import { Alert, Button, Modal, Table, Upload } from 'antd'
+import ExampleSheet from '../components/ExampleSheet.tsx'
+import type { CsvExample } from '../components/ExampleSheet.tsx'
 import type { Column } from './types.ts'
 import { formatError } from './values.ts'
 import { cancelCsv, confirmCsv, downloadCsv, errorsOf, uploadCsv } from './api.ts'
 import type { Preview, RowError } from './types.ts'
 
+/** Master CSV upload, laid out like the order uploads (SalesCsvModal): an example sheet with the rules, a drop
+ *  box, Download Template, then errors and the preview. `path` is under /api/masters/, e.g. suppliers or
+ *  customers/CUST01/lokasi. Nothing is saved until Confirm, and only when every row is valid. */
 export default function CsvImportModal({
   open,
   title,
   path,
   columns,
+  example,
+  templateName,
   onClose,
   onDone,
 }: {
@@ -17,17 +24,21 @@ export default function CsvImportModal({
   title: string
   path: string
   columns: Column[]
+  example: CsvExample
+  templateName: string
   onClose: () => void
   onDone: () => void
 }) {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
+  const [fileName, setFileName] = useState<string | null>(null)
 
   const reset = () => {
     setPreview(null)
     setErrors([])
     setBusy(false)
+    setFileName(null)
   }
 
   const close = async () => {
@@ -46,6 +57,7 @@ export default function CsvImportModal({
   const onFile = async (file: File) => {
     setBusy(true)
     setErrors([])
+    setFileName(file.name)
     try {
       setPreview(await uploadCsv(path, file))
     } catch (error: unknown) {
@@ -65,9 +77,7 @@ export default function CsvImportModal({
     } catch (error: unknown) {
       const next = errorsOf(error)
       setErrors(next)
-      setPreview((current) =>
-        current ? { ...current, errors: next, can_confirm: false } : current,
-      )
+      setPreview((current) => (current ? { ...current, errors: next, can_confirm: false } : current))
     } finally {
       setBusy(false)
     }
@@ -83,10 +93,8 @@ export default function CsvImportModal({
     <Modal
       open={open}
       title={`${title} CSV`}
-      onCancel={() => {
-        void close()
-      }}
-      width={960}
+      onCancel={() => void close()}
+      width={1000}
       footer={[
         <Button key="cancel" onClick={() => void close()} disabled={busy}>
           Cancel
@@ -94,36 +102,36 @@ export default function CsvImportModal({
         <Button
           key="errors"
           disabled={!preview || preview.data_rows < 1 || shownErrors.length === 0}
-          onClick={() => void downloadCsv(`/api/masters/${path}/import/errors/`, `${path}-kesalahan.csv`)}
+          onClick={() => void downloadCsv(`/api/masters/${path}/import/errors/`, `${templateName.replace(/\.csv$/, '')}-kesalahan.csv`)}
         >
           Download Errors
         </Button>,
-        <Button
-          key="confirm"
-          type="primary"
-          loading={busy}
-          disabled={!preview?.can_confirm}
-          onClick={() => void confirm()}
-        >
+        <Button key="confirm" type="primary" loading={busy} disabled={!preview?.can_confirm} onClick={() => void confirm()}>
           Confirm
         </Button>,
       ]}
     >
-      <div className="toolbar">
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) {
-              void onFile(file)
-            }
-          }}
-        />
-        <Button onClick={() => void downloadCsv(`/api/masters/${path}/template/`, `${path}.csv`)}>
-          Download Template
-        </Button>
+      <ExampleSheet example={example} />
+      <Upload.Dragger
+        accept=".csv,text/csv"
+        multiple={false}
+        showUploadList={false}
+        disabled={busy}
+        beforeUpload={(file) => {
+          void onFile(file)
+          return false
+        }}
+      >
+        <p style={{ fontSize: 28, margin: '4px 0', color: '#1677ff' }} aria-hidden="true">
+          ⇪
+        </p>
+        <p className="ant-upload-text">{fileName ? fileName : 'Click or drag a CSV file here'}</p>
+        <p className="ant-upload-hint">
+          {fileName ? 'Click or drop another file to replace it.' : 'One file. It is checked and previewed before anything is saved.'}
+        </p>
+      </Upload.Dragger>
+      <div style={{ marginTop: 12 }}>
+        <Button onClick={() => void downloadCsv(`/api/masters/${path}/template/`, templateName)}>Download Template</Button>
       </div>
       {shownErrors.length > 0 && (
         <Alert
@@ -133,7 +141,7 @@ export default function CsvImportModal({
           title={preview?.detail || 'Fix The File Before Confirm'}
           description={
             <ul className="error-list">
-              {shownErrors.slice(0, 30).map((error, index) => (
+              {shownErrors.slice(0, 50).map((error, index) => (
                 <li key={index}>{formatError(error)}</li>
               ))}
             </ul>
@@ -144,9 +152,7 @@ export default function CsvImportModal({
         <>
           <p>
             {preview.data_rows} data row{preview.data_rows === 1 ? '' : 's'}
-            {preview.preview_rows.length < preview.data_rows
-              ? `. Showing the first ${preview.preview_rows.length}.`
-              : '.'}
+            {preview.preview_rows.length < preview.data_rows ? `. Showing the first ${preview.preview_rows.length}.` : '.'}
           </p>
           <Table
             size="small"

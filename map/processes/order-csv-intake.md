@@ -1,9 +1,9 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-13 PENDING
 universe: live
-description: New SO/KO/TO/OO only from CSV: upload -> stored -> preview grouped by grup with the allocation -> confirm inserts and allocates every order (or leaves it PENDING), or writes nothing
+description: New SO/KO/TO/OO only from CSV (SO/KO/TO pick customer lokasi and jenis alamat in the upload window): upload -> stored -> preview grouped by grup with the allocation -> confirm inserts and allocates every order (or leaves it PENDING), or writes nothing
 consumes: [../objects/platform/pending-master-file.md, ../objects/masters/lokasi-customer.md, ../objects/masters/online-store.md, ../objects/masters/barang.md]
 produces: [../objects/outbound/outbound-orders.md, ../objects/outbound/online-order.md, ../objects/documents/reference-document.md, ../objects/outbound/work-order.md, ../objects/stock/reservasi.md, ../objects/outbound/order-ditolak.md]
 ---
@@ -14,7 +14,7 @@ The only way to create an order: upload a CSV of one type, check the preview, co
 
 ## Input → Movement → Output
 
-The input is a CSV for one order type with the `KINDS` columns (`qty_diminta`, `min_qty_diminta`; renamed 2026-12-12). The upload is stored as a PendingMasterFile and parsed: rows are grouped into one order per `grup`, header columns must match within a grup. Inactive customer and a KO without one active konsinyasi lokasi stay file errors. The preview also runs the allocation rule read-only, per order in file order: PENDING or allocate, and per line `qty_komputer` / `qty_alokasi` / `qty_ditolak` / alasan, with a note that confirm recalculates. Confirm re-parses the stored body and, in one transaction, locks every barang in the file, then for each order in file order inserts it with every line and either leaves it PENDING (claims nothing) or allocates it: snapshot per line, an [OrderDitolak](../objects/outbound/order-ditolak.md) for any selisih, a WO with SR claims for lines with `qty_alokasi > 0`. Computer stock is read again for each order, so earlier orders in the file draw it down first. The output: `created`, `pending`, `order_ditolak`, `work_orders` ids.
+The input is a CSV for one order type with the `KINDS` columns (`qty_diminta`, `min_qty_diminta`; renamed 2026-12-12). **Owner, 2026-12-13:** for SO, KO and TO the customer lokasi and jenis alamat are not columns: they are picked once in the upload window and apply to every order of the file. The window lists active customers' lokasi (KO: only those with exactly one active konsinyasi lokasi) and shows the real address for each jenis alamat: Alamat Kirim = `alamat_kirim` and Alamat Toko = `alamat_toko` of the [lokasi customer](../objects/masters/lokasi-customer.md), Alamat PT = `alamat` of the [customer](../objects/masters/customer.md). The pick travels in the query string of upload and confirm (`customer_lokasi`, `jenis_alamat`); a missing or bad pick is two file errors (no row), checked once by `check_chosen`. The upload is stored as a PendingMasterFile and parsed: rows are grouped into one order per `grup`, header columns must match within a grup. Inactive customer and a KO without one active konsinyasi lokasi stay file errors. The preview also runs the allocation rule read-only, per order in file order: PENDING or allocate, and per line `qty_komputer` / `qty_alokasi` / `qty_ditolak` / alasan, with a note that confirm recalculates. Confirm re-parses the stored body and, in one transaction, locks every barang in the file, then for each order in file order inserts it with every line and either leaves it PENDING (claims nothing) or allocates it: snapshot per line, an [OrderDitolak](../objects/outbound/order-ditolak.md) for any selisih, a WO with SR claims for lines with `qty_alokasi > 0`. Computer stock is read again for each order, so earlier orders in the file draw it down first. The output: `created`, `pending`, `order_ditolak`, `work_orders` ids.
 
 ## Why this shape
 
@@ -22,11 +22,11 @@ Creating orders only in bulk from the source systems keeps one entry path (decid
 
 ## Steps
 
-1. "New SO/KO/TO/OO" opens the import window with an example sheet. `admin-frontend/src/sales/OrderListPage.tsx`, `admin-frontend/src/sales/SalesCsvModal.tsx`
-2. Template: `order_template`. `backend/core/sales/views.py:185`
-3. Upload: `order_import` → `_store` → `inspect_orders`. `backend/core/sales/views.py:216`, `backend/core/sales/csv_import.py:177`
-4. Grouping and checks; allocation preview `allocation_preview`. `backend/core/sales/csv_import.py:134`. Grouping: `_group_orders` → `parse_header` / `parse_line`. `backend/core/sales/csv_import.py:82`, `backend/core/sales/orders.py:169`, `backend/core/sales/orders.py:231`
-5. Confirm: `order_import_confirm` → `confirm_orders` → `insert_order` → `place_order` (`backend/core/sales/reserve.py:227`). `backend/core/sales/views.py:233`, `backend/core/sales/csv_import.py:192`, `backend/core/sales/orders.py:363`
+1. "New SO/KO/TO/OO" opens the import window with an example sheet; SO/KO/TO first pick Customer Lokasi and Jenis Alamat (`order_lokasi` gives the list and each address). `backend/core/sales/views.py:190`, `backend/core/sales/csv_import.py:84`, `backend/core/sales/orders.py:56`. `admin-frontend/src/sales/OrderListPage.tsx`, `admin-frontend/src/sales/SalesCsvModal.tsx`
+2. Template: `order_template`. `backend/core/sales/views.py:220`
+3. Upload: `order_import` → `_store` → `inspect_orders`. `backend/core/sales/views.py:251`, `backend/core/sales/csv_import.py:193`
+4. Grouping and checks; allocation preview `allocation_preview`. `backend/core/sales/csv_import.py:150`. Grouping: `_group_orders` → `parse_header` / `parse_line`. `backend/core/sales/csv_import.py:94`, `backend/core/sales/orders.py:177`, `backend/core/sales/orders.py:239`
+5. Confirm: `order_import_confirm` → `confirm_orders` → `insert_order` → `place_order` (`backend/core/sales/reserve.py:229`). `backend/core/sales/views.py:268`, `backend/core/sales/csv_import.py:214`, `backend/core/sales/orders.py:371`
 6. No edit or delete afterwards; a PENDING order can only be cancelled or have stock reserved for it ([pending-reserve](pending-reserve.md)). `backend/core/sales/views.py:112`, `backend/core/sales/views.py:130`
 
 ## If you change this

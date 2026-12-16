@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 e30efdb
+verified: 2026-12-13 PENDING
 entity: backend/core/models/masters.py:203
 description: A consignment store (not a LokasiStock), with its own KonsinyasiStock and KonsinyasiStockLog; KO fills it, KP and DE empty it
 ---
@@ -34,10 +34,10 @@ A KO needs exactly one active KonsinyasiLokasi for its [lokasi-customer](lokasi-
 ## Shape
 
 - KonsinyasiLokasi: id (5 alnum), nama, customer_lokasi FK (required), aktif. `backend/core/models/masters.py:203`
-- KonsinyasiStock: unique (barang, lokasi), qty ≥ 0. `backend/core/models/documents.py:1022`
-- KonsinyasiStockLog: tanggal, barang, lokasi, reference_doc, qty ≠ 0, user. `backend/core/models/documents.py:1046`
-- `konsinyasi_lokasi_for`, `konsinyasi_qty`, `post_konsinyasi`. `backend/core/sales/stock.py:191`, `backend/core/sales/stock.py:264`, `backend/core/sales/stock.py:271`
-- Agreement and DE moves carry a signed `konsinyasi` qty; `_post_moves` applies it. `backend/core/sales/fulfillment.py:405`, `backend/core/sales/fulfillment.py:416`, `backend/core/sales/fulfillment.py:600`
+- KonsinyasiStock: unique (barang, lokasi), qty ≥ 0. `backend/core/models/documents.py:1030`
+- KonsinyasiStockLog: tanggal, barang, lokasi, reference_doc, qty ≠ 0, user. `backend/core/models/documents.py:1054`
+- `konsinyasi_lokasi_for`, `konsinyasi_qty`, `post_konsinyasi`. `backend/core/sales/stock.py:190`, `backend/core/sales/stock.py:263`, `backend/core/sales/stock.py:270`
+- Agreement and DE moves carry a signed `konsinyasi` qty; `_post_moves` applies it. `backend/core/sales/fulfillment.py:402`, `backend/core/sales/fulfillment.py:413`, `backend/core/sales/fulfillment.py:597`
 - Registration: `SPECS['konsinyasi_lokasi']` (path `konsinyasi-lokasi`). `backend/core/registration/registry.py:228`
 - Seed: `KNS01` at Toko Maju Blok B (PIC Dedi). `backend/core/management/commands/seed_test_data.py:228`
 

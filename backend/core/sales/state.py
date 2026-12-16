@@ -13,14 +13,13 @@ from .stock import DLV01
 
 PENDING = 'PENDING'
 BATAL = 'BATAL'
-DITAHAN = 'DITAHAN'
 PROSES_GUDANG = 'PROSES_GUDANG'
 READY = 'READY'
 IN_DELIVERY = 'IN_DELIVERY'
 CLOSED = 'CLOSED'
-# Order states. DITAHAN is a work-order state only: the order of a DITAHAN work order is PENDING.
+# A work order exists only once its order is allocated (owner, 2026-12-13): no DITAHAN.
 STATES = (PENDING, PROSES_GUDANG, READY, IN_DELIVERY, CLOSED, BATAL)
-WORK_ORDER_STATES = (DITAHAN, PROSES_GUDANG, READY, IN_DELIVERY, CLOSED, BATAL)
+WORK_ORDER_STATES = (PROSES_GUDANG, READY, IN_DELIVERY, CLOSED, BATAL)
 
 
 def is_checked_out(work_order):
@@ -37,31 +36,7 @@ def is_handed_off(work_order):
     return StockLog.objects.filter(reference_doc_id=work_order.pk, dari_id=DLV01).exists()
 
 
-def order_not_allocated(work_order):
-    """BATAL, DITAHAN or None, from the work order's order.
-
-    A work order made by Reserve stock (map/processes/pending-reserve.md) exists before its
-    order is allocated: it is DITAHAN while the order is PENDING, BATAL when the order is
-    cancelled. Once the order is allocated this is None.
-    """
-    from .orders import kind_of
-
-    kind = kind_of(work_order.order_id)
-    if kind is None:
-        return None
-    if kind.customer and kind.header_model.objects.filter(pk=work_order.order_id, batal=True).exists():
-        return BATAL
-    if kind.detail_model.objects.filter(
-        **{f'{kind.detail_fk}_id': work_order.order_id, 'qty_alokasi__isnull': True}
-    ).exists():
-        return DITAHAN
-    return None
-
-
 def work_order_state(work_order):
-    held = order_not_allocated(work_order)
-    if held is not None:
-        return held
     if is_checked_out(work_order):
         if not work_order.details.filter(qty_ketemu__gt=0).exists():
             return CLOSED
@@ -76,8 +51,8 @@ def work_order_state(work_order):
 def pre_work_order_state(kind, order, lines):
     """BATAL, PENDING, or CLOSED for an order that is not allocated or has no work order.
 
-    Cancelled while PENDING: BATAL. Lines not allocated yet: PENDING, even with a DITAHAN
-    work order holding stock. Allocated with no work order (every line rejected): CLOSED.
+    Cancelled while PENDING: BATAL. Lines not allocated yet: PENDING, even when it holds
+    stock (Reserve stock). Allocated with no work order (every line rejected): CLOSED.
     """
     if kind.customer and order.batal:
         return BATAL

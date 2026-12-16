@@ -7,6 +7,7 @@ urlpatterns = [
     path('orders/template/', views.order_template, name='sales-orders-template'),
     path('orders/import/', views.order_import, name='sales-orders-import'),
     path('orders/import/confirm/', views.order_import_confirm, name='sales-orders-import-confirm'),
+    path('orders/lokasi/', views.order_lokasi, name='sales-orders-lokasi'),
     path('orders/reserve/preview/', views.order_reserve_preview, name='sales-orders-reserve-preview'),
     path('orders/reserve/', views.order_reserve, name='sales-orders-reserve'),
     path('orders/<str:pk>/', views.order_detail, name='sales-order-detail'),

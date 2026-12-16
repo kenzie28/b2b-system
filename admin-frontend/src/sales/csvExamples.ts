@@ -1,15 +1,12 @@
+import type { CsvExample } from '../components/ExampleSheet.tsx'
 import type { OrderType } from './api.ts'
 
-/** A sample file shown above the upload box: header row, then data rows. */
-export type CsvExample = {
-  columns: string[]
-  rows: string[][]
-  notes?: string[]
-}
+export type { CsvExample }
 
 const CUSTOMER_NOTES = [
-  'Rows with the same grup become one order; tanggal, customer_lokasi, jenis_alamat and min_qty_ditunggu must match inside a grup.',
-  'Required: grup, tanggal (YYYY-MM-DD), customer_lokasi (lokasi id), jenis_alamat (ALAMAT_KIRIM, ALAMAT_TOKO or ALAMAT_PT), barang, qty_diminta.',
+  'Pick the customer lokasi and jenis alamat above: they apply to every order of the file, so they are not columns.',
+  'Rows with the same grup become one order; tanggal and min_qty_ditunggu must match inside a grup.',
+  'Required: grup, tanggal (YYYY-MM-DD), barang, qty_diminta.',
   'min_qty_ditunggu is 1 or 0 (blank = 0). min_qty_diminta is blank or 0 to qty_diminta.',
   'Each order is allocated at confirm, in file order: a line with no stock, or stock below min_qty_diminta, is rejected; a short line gets what is in stock. Rejected qty goes to Order Ditolak.',
   'With min_qty_ditunggu = 1, an order with any line below its min_qty_diminta is Pending instead, and is allocated automatically when stock goes up.',
@@ -17,27 +14,27 @@ const CUSTOMER_NOTES = [
 
 export const ORDER_EXAMPLES: Record<OrderType, CsvExample> = {
   SO: {
-    columns: ['grup', 'tanggal', 'customer_lokasi', 'jenis_alamat', 'min_qty_ditunggu', 'barang', 'qty_diminta', 'min_qty_diminta', 'msrp', 'diskon'],
+    columns: ['grup', 'tanggal', 'min_qty_ditunggu', 'barang', 'qty_diminta', 'min_qty_diminta', 'msrp', 'diskon'],
     rows: [
-      ['A', '2026-12-11', '1', 'ALAMAT_KIRIM', '0', '0001001', '10', '5', '125000', '10'],
-      ['A', '2026-12-11', '1', 'ALAMAT_KIRIM', '0', '0001002', '4', '', '', ''],
-      ['B', '2026-12-11', '3', 'ALAMAT_TOKO', '1', '0001003', '6', '6', '98000', '0'],
+      ['A', '2026-12-11', '0', '0001001', '10', '5', '125000', '10'],
+      ['A', '2026-12-11', '0', '0001002', '4', '', '', ''],
+      ['B', '2026-12-11', '1', '0001003', '6', '6', '98000', '0'],
     ],
     notes: [...CUSTOMER_NOTES, 'msrp blank = barang retail price. diskon is a percent (blank = 0).'],
   },
   KO: {
-    columns: ['grup', 'tanggal', 'customer_lokasi', 'jenis_alamat', 'min_qty_ditunggu', 'barang', 'qty_diminta', 'min_qty_diminta'],
+    columns: ['grup', 'tanggal', 'min_qty_ditunggu', 'barang', 'qty_diminta', 'min_qty_diminta'],
     rows: [
-      ['A', '2026-12-11', '2', 'ALAMAT_TOKO', '0', '0001001', '12', ''],
-      ['A', '2026-12-11', '2', 'ALAMAT_TOKO', '0', '0001002', '8', '4'],
+      ['A', '2026-12-11', '0', '0001001', '12', ''],
+      ['A', '2026-12-11', '0', '0001002', '8', '4'],
     ],
-    notes: CUSTOMER_NOTES,
+    notes: [...CUSTOMER_NOTES, 'Only a lokasi customer with exactly one active konsinyasi lokasi can be picked.'],
   },
   TO: {
-    columns: ['grup', 'tanggal', 'customer_lokasi', 'jenis_alamat', 'min_qty_ditunggu', 'barang', 'qty_diminta', 'min_qty_diminta'],
+    columns: ['grup', 'tanggal', 'min_qty_ditunggu', 'barang', 'qty_diminta', 'min_qty_diminta'],
     rows: [
-      ['A', '2026-12-11', '4', 'ALAMAT_KIRIM', '0', '0001001', '20', ''],
-      ['B', '2026-12-12', '5', 'ALAMAT_PT', '1', '0001003', '3', '3'],
+      ['A', '2026-12-11', '0', '0001001', '20', ''],
+      ['B', '2026-12-12', '1', '0001003', '3', '3'],
     ],
     notes: CUSTOMER_NOTES,
   },

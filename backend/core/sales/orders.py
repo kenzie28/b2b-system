@@ -53,8 +53,16 @@ class OrderKind:
         return ('tanggal', 'online_store')
 
     @property
+    def file_fields(self):
+        """Header cells in the CSV. customer_lokasi and jenis_alamat are not in it: they are chosen once
+        in the upload window and apply to every order of the file (owner, 2026-12-13)."""
+        if self.customer:
+            return ('tanggal', 'min_qty_ditunggu')
+        return self.header_fields
+
+    @property
     def csv_columns(self):
-        return ('grup',) + self.header_fields + self.line_fields
+        return ('grup',) + self.file_fields + self.line_fields
 
 
 KINDS = {
@@ -77,7 +85,7 @@ KINDS = {
 }
 CUSTOMER_KINDS = ('SO', 'KO', 'TO')
 REQUIRED_HEADER = {
-    True: ('grup', 'tanggal', 'customer_lokasi', 'jenis_alamat', 'barang', 'qty_diminta'),
+    True: ('grup', 'tanggal', 'barang', 'qty_diminta'),
     False: ('grup', 'tanggal', 'online_store', 'barang', 'qty_diminta'),
 }
 
@@ -389,7 +397,7 @@ def create_order(kind, header_raw, lines_raw, user):
 
 
 def update_jenis_alamat(doc_id, value):
-    from .state import is_loaded, order_not_allocated
+    from .state import is_loaded
 
     with transaction.atomic():
         kind, order = load_order(doc_id, lock=True)
@@ -403,8 +411,8 @@ def update_jenis_alamat(doc_id, value):
                 errors=[field_error('Nilai harus ALAMAT_KIRIM, ALAMAT_TOKO, atau ALAMAT_PT.', field='jenis_alamat')],
             )
         work_order = work_order_for(doc_id)
-        # A DITAHAN work order (stock reserved on a PENDING order) is not in the gudang yet.
-        if work_order is None or order_not_allocated(work_order) is not None:
+        # No work order: PENDING (even holding stock), BATAL, or every line rejected.
+        if work_order is None:
             raise PostError('Jenis alamat hanya dapat diubah pada order yang sudah di Proses Gudang.', status=409)
         if is_loaded(work_order):
             raise PostError('Jenis alamat tidak dapat diubah setelah load.', status=409)

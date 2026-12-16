@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Fill the local dev database with test data for every part of the system.
 
-    ./seed-test.py    delete backend/db.sqlite3, migrate, then seed. It always starts over.
-    ./dev.sh          then start the servers and sign in as 0000003
+    ./seed-test.py                   delete backend/db.sqlite3, migrate, then seed. It always starts over.
+    ./seed-test.py --csv-rows 50     ... and make each sample order CSV 50 rows (default 20; 0 = none)
+    ./seed-test.py --lines-per-order 4   ... with up to 4 barang lines per order (default 3)
+    ./dev.sh                         then start the servers and sign in as 0000003
 
 Everything goes through the same service functions the API uses, so stock logs,
 work orders and states are real. Only the local SQLite database is touched.
@@ -19,7 +21,7 @@ What you get (ids are printed at the end):
 - Penjualan, one order per state: Pending, Batal, Proses Gudang, Ready To Send, In Delivery,
   and Closed (exact, with an agreement Delivery Edit, with Delivery Edits after close, with a
   short checkout, nothing found at checkout), and a Pending order that holds stock (Reserve
-  stock: its work order is Ditahan).
+  stock: no work order until it is allocated).
 - Konsinyasi and Transfer Orders in every state; Online Orders in every state they can reach
   (Proses Gudang, Ready To Send, In Delivery, Closed: online orders never wait for stock).
 - An open PO for 0001005: receive it to release the PENDING orders.
@@ -28,6 +30,12 @@ What you get (ids are printed at the end):
 - A Konsinyasi Penjualan from the KO delivered to KNS01.
 - Tugas Opname for this month (Opname password: opname123).
 - System Controls: three allowed employees.
+- Sample upload files in the repo root, made against this data and checked with the upload preview:
+  sample-so.csv, sample-ko.csv, sample-to.csv, sample-oo.csv (Penjualan → New … → Upload CSV). The
+  summary says which customer lokasi and jenis alamat to pick in the upload window for each.
+  Each mixes orders that allocate in full, orders with a rejected line (Order Ditolak), and, except
+  OO, Pending orders. Their stock is budgeted together, so they also work uploaded one after another
+  in that order.
 """
 
 import argparse
@@ -56,7 +64,13 @@ def setup_django():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.parse_args()
+    parser.add_argument('--csv-rows', type=int, default=20, metavar='N',
+                        help='data rows in each sample order CSV (default 20; 0 = do not write them)')
+    parser.add_argument('--lines-per-order', type=int, default=3, metavar='N',
+                        help='barang lines per order in the sample CSVs, at most (default 3)')
+    args = parser.parse_args()
+    if args.csv_rows < 0 or args.lines_per_order < 1:
+        parser.error('--csv-rows must be 0 or more and --lines-per-order 1 or more.')
 
     setup_django()
     from django.conf import settings
@@ -76,7 +90,11 @@ def main():
 
     print('==> Masters')
     call_command('seed_test_data', stdout=io.StringIO())
-    Seeder().run()
+    seeder = Seeder()
+    seeder.run()
+    if args.csv_rows:
+        OrderCsvWriter(seeder, args.csv_rows, args.lines_per_order).write()
+    seeder.report()
 
 
 class Seeder:
@@ -100,7 +118,6 @@ class Seeder:
         self.konsinyasi_penjualan()
         self.opname()
         self.system_controls()
-        self.report()
 
     # Masters -------------------------------------------------------------------------
 
@@ -197,12 +214,23 @@ class Seeder:
     def import_orders(self, code, rows):
         from core.sales.csv_import import confirm_orders, order_file_spec
 
+        # customer_lokasi and jenis_alamat are picked once per upload, not in the file: one upload per run
+        # of rows that share them, in order.
         columns = list(order_file_spec(code).columns)
-        lines = [','.join(columns)] + [','.join(str(row.get(name, '')) for name in columns) for row in rows]
-        result, failure = confirm_orders(code, '\n'.join(lines) + '\n', self.user)
-        if failure:
-            raise SystemExit(f'{code} CSV: {failure}')
-        return result['created']
+        created, runs = [], []
+        for row in rows:
+            pick = {name: str(row.get(name, '')) for name in ('customer_lokasi', 'jenis_alamat')}
+            if runs and runs[-1][0] == pick:
+                runs[-1][1].append(row)
+            else:
+                runs.append((pick, [row]))
+        for pick, members in runs:
+            lines = [','.join(columns)] + [','.join(str(row.get(name, '')) for name in columns) for row in members]
+            result, failure = confirm_orders(code, '\n'.join(lines) + '\n', self.user, pick)
+            if failure:
+                raise SystemExit(f'{code} CSV: {failure}')
+            created += result['created']
+        return created
 
     def customer_rows(self, grup, lokasi, items, ditunggu=0):
         return [
@@ -310,7 +338,7 @@ class Seeder:
 
         # Last, so it holds only what nothing else needs: 0001001 left on the gudang. 0001005 has none.
         held = reserve.post_reserve([so['HELD']], self.user)['orders'][0]
-        self.note('SO Pending, holds stock (WO Ditahan)', f'{so["HELD"]} (WO {held["work_order"]}, {held["reserved"]} held)')
+        self.note('SO Pending, holds stock', f'{so["HELD"]} ({held["reserved"]} held, no work order yet)')
 
     # Every state for KO, TO and OO. OO has no Pending or Batal: only customer orders wait for stock.
     STATE_ITEMS = {
@@ -482,6 +510,144 @@ class Seeder:
         for label, value in self.summary:
             print(f'  {label.ljust(width)}  {value}')
         print('Start the servers with ./dev.sh and sign in as 0000003 (any password with the local stand-in).')
+
+
+class OrderCsvWriter:
+    """Sample SO, KO, TO and OO upload files in the repo root, made from the seeded data.
+
+    Orders cycle through four kinds: two that allocate in full, one with a line of a barang that has
+    no stock (rejected: Order Ditolak, Saran Purchase Order), and one Pending (min_qty_ditunggu = 1 and
+    a line whose min is above its stock). Online orders never wait, so OO uses a rejected line instead.
+    One stock budget covers all four files in upload order, so they also work one after another.
+    Each file is then run through the upload preview; a file that would not confirm stops the seed.
+    """
+
+    ORDER = ('SO', 'KO', 'TO', 'OO')
+
+    def __init__(self, seeder, rows, lines_per_order, out_dir=ROOT):
+        self.seeder = seeder
+        self.out_dir = Path(out_dir)
+        self.rows = rows
+        self.lines_per_order = lines_per_order
+
+    def write(self):
+        from core.models import Barang, OnlineStore
+        from core.sales.stock import computer_stock
+
+        barang = list(Barang.objects.filter(aktif=True).order_by('pk').values_list('pk', flat=True))
+        stock = computer_stock(barang)
+        self.budget = dict(stock)
+        self.in_stock = [pk for pk in barang if stock[pk] > 0]
+        self.empty = [pk for pk in barang if stock[pk] <= 0]
+        if not self.in_stock or not self.empty:
+            raise SystemExit('Sample CSVs need barang with stock and barang without; the seed changed.')
+        self.lines = min(self.lines_per_order, len(barang))
+        self.stores = list(OnlineStore.objects.order_by('pk').values_list('pk', flat=True))
+        self.turn = 0
+        for code in self.ORDER:
+            path = self.out_dir / f'sample-{code.lower()}.csv'
+            path.write_text(self.csv(code), encoding='utf-8')
+            self.check(code, path)
+
+    def _pick(self, pool, count, skip=()):
+        """``count`` different barang from ``pool``, rotating so every barang gets used."""
+        picked = []
+        for step in range(len(pool)):
+            pk = pool[(self.turn + step) % len(pool)]
+            if pk not in skip and pk not in picked:
+                picked.append(pk)
+            if len(picked) == count:
+                break
+        self.turn += 1
+        return picked
+
+    def _take(self, pk, qty):
+        """Qty to ask for: from what is left of the budget, so the line allocates."""
+        qty = max(1, min(qty, self.budget[pk]))
+        self.budget[pk] -= qty
+        return qty
+
+    def orders(self, code):
+        """[(kind, [(barang, qty_diminta, min_qty_diminta)])] adding up to self.rows lines."""
+        result, left, number = [], self.rows, 0
+        while left > 0:
+            size = min(self.lines, left)
+            kind = ('FULL', 'FULL', 'DITOLAK', 'PENDING')[number % 4]
+            if kind == 'PENDING' and code == 'OO':
+                kind = 'DITOLAK'
+            if size == 1 and kind == 'DITOLAK':
+                kind = 'FULL'  # one line: keep it simple, allocate it
+            lines = []
+            if kind == 'PENDING':
+                # Waits for barang it cannot get yet; holds nothing, so the budget is untouched.
+                waiting = self._pick(self.empty, 1)
+                lines.append((waiting[0], 3, 3))
+                for pk in self._pick(self.in_stock, size - 1, waiting):
+                    lines.append((pk, 1, ''))
+            else:
+                rejected = self._pick(self.empty, 1) if kind == 'DITOLAK' else []
+                available = [pk for pk in self.in_stock if self.budget[pk] > 0] or self.in_stock
+                for pk in self._pick(available, size - len(rejected), rejected):
+                    lines.append((pk, self._take(pk, 1 + number % 3), ''))
+                lines += [(pk, 2, '') for pk in rejected]
+            result.append((kind, lines))
+            left -= len(lines)
+            number += 1
+        return result
+
+    def csv(self, code):
+        import csv as csv_module
+
+        seeder = self.seeder
+        day = seeder.today.isoformat()
+        buffer = io.StringIO()
+        writer = csv_module.writer(buffer, lineterminator='\n')
+        if code == 'OO':
+            writer.writerow(['grup', 'tanggal', 'online_store', 'barang', 'qty_diminta', 'hrg_jual', 'diskon_nominal'])
+        else:
+            header = ['grup', 'tanggal', 'min_qty_ditunggu', 'barang', 'qty_diminta', 'min_qty_diminta']
+            writer.writerow(header + (['msrp', 'diskon'] if code == 'SO' else []))
+        for number, (kind, lines) in enumerate(self.orders(code), start=1):
+            grup = f'INV-{code}-{number:04d}' if code == 'OO' else f'{code}{number:03d}'
+            for index, (pk, qty, minimum) in enumerate(lines):
+                if code == 'OO':
+                    store = self.stores[number % len(self.stores)]
+                    priced = index == 0 and number % 2 == 0
+                    writer.writerow([grup, day, store, pk, qty, '15000' if priced else '', '1000' if priced else ''])
+                    continue
+                ditunggu = '1' if kind == 'PENDING' else '0'
+                row = [grup, day, ditunggu, pk, qty, minimum]
+                if code == 'SO':
+                    row += ['25000', '10'] if index == 0 and number % 3 == 0 else ['', '']
+                writer.writerow(row)
+        return buffer.getvalue()
+
+    def pick(self, code):
+        """What to choose in the upload window: KO needs the lokasi with konsinyasi lokasi KNS01 (Blok B)."""
+        if code == 'OO':
+            return None
+        lokasi = self.seeder.lokasi_b if code == 'KO' else self.seeder.lokasi_a
+        jenis = {'SO': 'ALAMAT_KIRIM', 'KO': 'ALAMAT_TOKO', 'TO': 'ALAMAT_PT'}[code]
+        return {'customer_lokasi': str(lokasi), 'jenis_alamat': jenis}
+
+    def check(self, code, path):
+        from core.sales.csv_import import inspect_orders
+
+        pick = self.pick(code)
+        result = inspect_orders(code, path.read_text(encoding='utf-8'), pick)
+        result = result[0] if isinstance(result, tuple) else result
+        if not result['can_confirm']:
+            raise SystemExit(f'{path.name} would not upload: {result["errors"][:5]}')
+        kinds = [order['result'] for order in result.get('allocation') or []]
+        rejected = sum(
+            1 for order in result.get('allocation') or [] if any(line['qty_ditolak'] for line in order['lines'])
+        )
+        self.seeder.note(
+            f'Sample {code} CSV',
+            f'{path.name}: {result["data_rows"]} rows, {len(kinds)} orders '
+            f'({kinds.count("ALLOCATE")} allocate, {rejected} with a rejected line, {kinds.count("PENDING")} pending)'
+            + (f'; pick lokasi {pick["customer_lokasi"]}, {pick["jenis_alamat"]}' if pick else ''),
+        )
 
 
 if __name__ == '__main__':

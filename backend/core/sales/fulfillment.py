@@ -32,7 +32,6 @@ from .orders import details_of, load_order, resolve_address, touch
 from .reserve import pending_candidates, release_pending
 from .state import (
     CLOSED,
-    DITAHAN,
     IN_DELIVERY,
     PROSES_GUDANG,
     READY,
@@ -207,8 +206,6 @@ def _checkout_plan(work_order, lokasi_id, raw_entries):
     state = work_order_state(work_order)
     if is_checked_out(work_order):
         raise PostError('Checkout sudah diposting.', status=409)
-    if state == DITAHAN:
-        raise PostError('Work order ditahan: order masih PENDING.', status=409)
     if state != PROSES_GUDANG:
         raise PostError('Work order sudah ditutup.', status=409)
     errors = []

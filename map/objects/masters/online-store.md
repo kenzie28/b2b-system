@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-13 PENDING
 entity: backend/core/models/masters.py:228
 description: OnlineStore (2-digit id) on TIKTOK or SHOPEE; OO orders point here
 ---
@@ -30,7 +30,7 @@ Online orders have no customer company or ship-to on file; the store is the coun
 
 ## If you change this
 
-- **Hits:** `SPECS['online_store']`; OO CSV column `online_store` (`backend/core/sales/orders.py:169`); order list search on store name; seed ids 01, 02
+- **Hits:** `SPECS['online_store']`; OO CSV column `online_store` (`backend/core/sales/orders.py:177`); order list search on store name; seed ids 01, 02
 - **Does not hit:** SO / KO / TO
 
 ## Surfaces

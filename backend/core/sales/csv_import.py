@@ -73,14 +73,30 @@ def grid_rows(grid, text):
 
 # Orders --------------------------------------------------------------------------
 
-HEADER_CELLS = {
-    True: ('tanggal', 'customer_lokasi', 'jenis_alamat', 'min_qty_ditunggu'),
-    False: ('tanggal', 'online_store'),
-}
+CHOSEN = ('customer_lokasi', 'jenis_alamat')
 
 
-def _group_orders(code, raw_rows):
+def _chosen(chosen):
+    chosen = chosen or {}
+    return {name: as_text(chosen.get(name)) for name in CHOSEN}
+
+
+def check_chosen(code, chosen):
+    """Errors (no row) for the customer lokasi and jenis alamat picked in the upload window."""
     kind = KINDS[code]
+    if not kind.customer:
+        return []
+    errors = _Errors()
+    parse_header(kind, {**_chosen(chosen), 'tanggal': '', 'min_qty_ditunggu': ''}, errors)
+    return [item for item in errors.items if item['field'] in CHOSEN]
+
+
+def _group_orders(code, raw_rows, chosen=None):
+    kind = KINDS[code]
+    if kind.customer:
+        # Every order of the file goes to the chosen lokasi and alamat.
+        picked = _chosen(chosen)
+        raw_rows = [{**raw, **picked} for raw in raw_rows]
     errors = _Errors()
     groups = OrderedDict()
     cache = {}
@@ -97,7 +113,7 @@ def _group_orders(code, raw_rows):
     orders = []
     for grup, members in groups.items():
         first_number, first = members[0]
-        header_text = {name: as_text(first.get(name)) for name in HEADER_CELLS[kind.customer]}
+        header_text = {name: as_text(first.get(name)) for name in kind.file_fields}
         header = parse_header(kind, first, errors, row=first_number)
         lines = []
         seen = set()
@@ -174,12 +190,18 @@ def allocation_preview(code, orders, stock=None):
     return result
 
 
-def inspect_orders(code, text):
+def inspect_orders(code, text, chosen=None):
+    """``chosen``: {customer_lokasi, jenis_alamat} from the upload window (SO, KO, TO)."""
     spec = order_file_spec(code)
     parsed = parse_csv(spec, text)
     if parsed.file_errors:
         return _file_failure(parsed), None
-    orders, errors = _group_orders(code, parsed.raw_rows)
+    chosen_errors = check_chosen(code, chosen)
+    if chosen_errors:
+        preview = _preview(spec, parsed, chosen_errors)
+        preview['orders'] = 0
+        return preview, []
+    orders, errors = _group_orders(code, parsed.raw_rows, chosen)
     errors = list(parsed.row_errors) + errors
     preview = _preview(spec, parsed, errors)
     preview['orders'] = len(orders)
@@ -189,7 +211,7 @@ def inspect_orders(code, text):
     return preview, orders
 
 
-def confirm_orders(code, text, user):
+def confirm_orders(code, text, user, chosen=None):
     """Insert every order in the file, then allocate it or leave it PENDING, in file order.
 
     Returns (result, None) or (None, preview with errors). ``result`` is
@@ -197,7 +219,7 @@ def confirm_orders(code, text, user):
     """
     from .reserve import place_order
 
-    preview, orders = inspect_orders(code, text)
+    preview, orders = inspect_orders(code, text, chosen)
     if not preview['can_confirm']:
         preview['detail'] = NOTHING_TO_INSERT if preview['data_rows'] == 0 and not preview['errors'] else NOT_SAVED
         return None, preview
@@ -218,7 +240,7 @@ def confirm_orders(code, text, user):
                 if placed['work_order']:
                     result['work_orders'].append(placed['work_order'])
     except (IntegrityError, PostError) as exc:
-        preview, _ = inspect_orders(code, text)
+        preview, _ = inspect_orders(code, text, chosen)
         preview['detail'] = NOT_SAVED
         preview['can_confirm'] = False
         message = exc.message if isinstance(exc, PostError) else 'Data bentrok dengan penyimpanan lain.'

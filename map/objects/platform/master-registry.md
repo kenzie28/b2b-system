@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-13 e30efdb
+verified: 2026-12-13 PENDING
 entity: backend/core/registration/registry.py:104
 description: One Spec per master; drives routes, validation, CSV templates and the generated admin master screens
 ---
@@ -23,7 +23,7 @@ One table drives URL routes, parsing, validation, duplicate checks, CSV template
 - `MASTER_KEYS`. `backend/core/registration/registry.py:259`
 - `pic_child`, `CsvSpec`, `pic_columns`, `csv_spec`: the Supplier / Customer CSV adds `pic_<name>` columns for one required PIC per row. `backend/core/registration/registry.py:266`, `backend/core/registration/registry.py:278`, `backend/core/registration/registry.py:290`
 - `parse_column`. `backend/core/registration/parsing.py:106`
-- Schema payload (with `csv_columns`, and `own_csv` per child). `backend/core/registration/services.py:723`
+- Schema payload (with `csv_columns`, and `tab_label` per child). `backend/core/registration/services.py:742`
 
 ## Connected to
 

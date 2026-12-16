@@ -19,8 +19,8 @@ export interface ChildSpec {
   parent_field: string
   form_key: string
   columns: Column[]
-  /** False for the PIC child: its columns are pic_<name> in the master's own CSV. */
-  own_csv: boolean
+  /** Its tab on the parent's detail page: PIC, Lokasi. */
+  tab_label: string
 }
 
 export interface MasterSpec {

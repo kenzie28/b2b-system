@@ -56,7 +56,7 @@ export default function OrderDetailPage() {
   const pending = order.state === 'PENDING'
   const holding = pending && order.qty_reserved > 0
   // Jenis alamat changes only once the order is in the gudang, and not after load.
-  // A Pending order's work order (when it holds stock) is Ditahan, not in the gudang.
+  // A work order exists only once the order is allocated.
   const alamatEditable = !!order.work_order && (order.state === 'PROSES_GUDANG' || order.state === 'READY')
 
   return (
@@ -108,11 +108,11 @@ export default function OrderDetailPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          title={holding ? 'Pending · sebagian direservasi' : 'Waiting for stock'}
+          title={holding ? 'Pending · sebagian direservasi' : 'Menunggu stock'}
           description={
             holding
-              ? 'This order holds reserved stock on its Ditahan work order. It is allocated automatically when stock goes up and every line is covered, counting what it holds.'
-              : "Some line's computer stock is below its min qty. The order is allocated automatically when stock goes up and every line is covered."
+              ? 'Order ini menahan stock yang sudah direservasi. Work order baru dibuat saat order dialokasikan. Order akan dialokasikan otomatis saat stock bertambah dan semua baris terpenuhi, termasuk stock yang sudah ditahan.'
+              : 'Stock komputer pada beberapa baris masih di bawah min qty. Order akan dialokasikan otomatis saat stock bertambah dan semua baris terpenuhi.'
           }
         />
       )}

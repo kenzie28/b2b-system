@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
-entity: backend/core/models/documents.py:908
+verified: 2026-12-13 PENDING
+entity: backend/core/models/documents.py:916
 description: A stock move between two lokasi inside the warehouse (Pindah barang)
 ---
 
@@ -18,7 +18,7 @@ Every BP is paired with one StockLog (same qty, BP as reference), so the log sta
 
 ## Shape
 
-- dokumen PK, barang, dari, ke, qty > 0, dari ≠ ke. `backend/core/models/documents.py:908`
+- dokumen PK, barang, dari, ke, qty > 0, dari ≠ ke. `backend/core/models/documents.py:916`
 - `pindah` (all lines or none). `backend/core/gudang/service.py:172`
 - Roles and allowed pairs. `backend/core/gudang/service.py:81`, `backend/core/gudang/service.py:59`
 - Leftover writer: `putaway`. `backend/core/purchasing/service.py:726`

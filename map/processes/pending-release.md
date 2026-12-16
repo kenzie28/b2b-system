@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-13 PENDING
 universe: live
 description: After any post that raises computer stock (receipt, cancelling a PENDING order that holds stock, agreement or delivery-edit returns, Pindah barang, Rusak / Hilang kembali; Opname when built), allocate PENDING orders that are now covered, counting their own held stock, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]
@@ -14,7 +14,7 @@ Allocates PENDING orders automatically when stock goes up. Not a screen: it runs
 
 ## Input → Movement → Output
 
-Before a post raises computer stock, it collects the PENDING orders (lines not allocated, not batal; a DITAHAN WO holding stock is allowed) with a line on those barang. After the increase, in the same transaction and under barang locks, each candidate, oldest `tanggal` (then id) first, reads its computer stock again: the free computer stock plus **its own** open held claims (`own_stock`); if every line now meets `min_qty_diminta` and the customer, barang and (for KO) [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) are active, it is allocated exactly as at CSV confirm (`allocate`): snapshot on every line, an [OrderDitolak](../objects/outbound/order-ditolak.md) for any short line, a WO with claims. An order that holds stock keeps its DITAHAN WO: `allocate` claims only `qty_alokasi − held` and sets `qty_order = qty_alokasi`. Otherwise it stays PENDING. The post's response lists `work_orders_created` (the WOs allocated, new or DITAHAN).
+Before a post raises computer stock, it collects the PENDING orders (lines not allocated, not batal; holding stock by Reserve stock is allowed) with a line on those barang. After the increase, in the same transaction and under barang locks, each candidate, oldest `tanggal` (then id) first, reads its computer stock again: the free computer stock plus **its own** open held claims (`own_stock`); if every line now meets `min_qty_diminta` and the customer, barang and (for KO) [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) are active, it is allocated exactly as at CSV confirm (`allocate`): snapshot on every line, an [OrderDitolak](../objects/outbound/order-ditolak.md) for any short line, a WO with claims. An order that holds stock keeps its DITAHAN WO: `allocate` claims only `qty_alokasi − held` and sets `qty_order = qty_alokasi`. Otherwise it stays PENDING. The post's response lists `work_orders_created` (the WOs allocated, new or DITAHAN).
 
 ## Why this shape
 
@@ -24,9 +24,9 @@ Before a post raises computer stock, it collects the PENDING orders (lines not a
 
 ## Steps
 
-1. `pending_candidates`. `backend/core/sales/reserve.py:257`
-2. `release_pending` → `own_stock` → `allocate` → `create_work_order` (or the DITAHAN WO). `backend/core/sales/reserve.py:273`, `backend/core/sales/reserve.py:239`, `backend/core/sales/reserve.py:160`
-3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:492`); cancelling a PENDING order that holds stock (`backend/core/sales/reserve.py:331`); agreement Salah Kirim returns (`backend/core/sales/fulfillment.py:653`); Salah Kirim returns on a delivery edit after close (`backend/core/sales/fulfillment.py:896`); Pindah barang into the lantai or an active rak (`backend/core/gudang/service.py:186`); Rusak / Hilang kembali (`backend/core/gudang/writeoff.py:121`; no admin screen since 2026-12-12)
+1. `pending_candidates`. `backend/core/sales/reserve.py:259`
+2. `release_pending` → `own_stock` → `allocate` → `create_work_order` (always a new WO, held claims moved onto it). `backend/core/sales/reserve.py:275`, `backend/core/sales/reserve.py:241`, `backend/core/sales/reserve.py:173`
+3. Triggers: PB receive and PE increase (`backend/core/purchasing/service.py:492`); cancelling a PENDING order that holds stock (`backend/core/sales/reserve.py:326`); agreement Salah Kirim returns (`backend/core/sales/fulfillment.py:650`); Salah Kirim returns on a delivery edit after close (`backend/core/sales/fulfillment.py:893`); Pindah barang into the lantai or an active rak (`backend/core/gudang/service.py:186`); Rusak / Hilang kembali (`backend/core/gudang/writeoff.py:121`; no admin screen since 2026-12-12)
 4. **Not wired yet:** an Opname count that finds stock (`qty_fisik > qty_komputer`). No opname count post exists; when it is built it must call `pending_candidates` before and `release_pending` after (owner, 2026-12-12). See [stock-opname](../objects/stock/stock-opname.md).
 
 ## If you change this

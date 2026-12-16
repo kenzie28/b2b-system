@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-13 PENDING
 universe: live
 description: manage.py seed_test_data [--reset] for sample masters; ./seed-test.py for documents in every flow and state
 consumes: [../objects/platform/master-registry.md]
@@ -30,6 +30,7 @@ Seeding masters through the services keeps sample data valid when rules change: 
 4. `ensure_stock` → `Stock.objects.get_or_create`. `backend/core/management/commands/seed_test_data.py:243`
 5. `--reset` deletes in dependency order. `backend/core/management/commands/seed_test_data.py:278`
 6. `./seed-test.py` → `Seeder.run`. Kept working by `SeedTestScriptTests`, which also checks every type × state, every OD alasan, a Closed-without-WO order per customer type, every PO status, one Ditahan WO, no manual RB, and a saran per OD line in every status are present. `backend/core/test_seed.py`
+7. Sample upload files (owner, 2026-12-13): after seeding, `OrderCsvWriter` writes `sample-so.csv`, `sample-ko.csv`, `sample-to.csv` and `sample-oo.csv` in the repo root (git-ignored). `--csv-rows N` sets the rows per file (default 20, 0 = none) and `--lines-per-order N` the barang lines per order (default 3). Orders cycle through allocate-in-full, a rejected line, and Pending (not OO). One stock budget covers all four in that upload order. SO/KO/TO have no customer_lokasi or jenis_alamat column; the summary says what to pick in the upload window. Each file is run through `inspect_orders`, and one that would not confirm stops the seed. `test_seed.py` checks the row count. `seed-test.py`
 
 ## If you change this
 

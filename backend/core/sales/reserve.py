@@ -12,8 +12,10 @@ is an OrderDitolakDetail, and the allocated qty is claimed on the order's work o
 same transaction. Once allocated, every work-order line has qty_order == qty_alokasi.
 
 Reserve stock (map/processes/pending-reserve.md): the admin can hold the stock that is free
-now for a PENDING order. The claims sit on the order's work order, which is DITAHAN until the
-order is allocated. The order's own held claims count as its computer stock at allocation.
+now for a PENDING order. The claims are held on the order and barang, with no work order: the
+work order is created only at allocation, so its number and date mark when the work started
+(owner, 2026-12-13). Allocation moves the held claims onto the new work order's lines. The
+order's own held claims count as its computer stock at allocation.
 """
 
 from collections import defaultdict
@@ -81,42 +83,47 @@ def is_pending_now(kind, order, lines, stock):
     )
 
 
-# Claims on a work order ---------------------------------------------------------------
+# Claims ---------------------------------------------------------------------------
 
-def held_by_barang(work_order):
-    """{barang_id: open qty_sisa} of the claims on a work order. {} for None."""
-    if work_order is None:
-        return {}
+def held_claims(order_id):
+    """Open claims Reserve stock holds for a PENDING order: no work-order line yet."""
+    return claims_with_sisa().filter(order_id=order_id, work_order_detail__isnull=True, sisa_db__gt=0)
+
+
+def held_by_barang(order_id):
+    """{barang_id: open qty_sisa} the order holds before allocation."""
     result = defaultdict(int)
-    rows = claims_with_sisa().filter(work_order_detail__work_order=work_order, sisa_db__gt=0).values_list(
-        'work_order_detail__barang_id', 'sisa_db'
-    )
-    for barang_id, sisa in rows:
+    for barang_id, sisa in held_claims(order_id).values_list('barang_id', 'sisa_db'):
         result[barang_id] += sisa
     return dict(result)
 
 
-def _claim(detail, lokasi_id, qty, user):
-    """Claim ``qty`` on ``lokasi_id`` for a work-order line.
+def _claim(order_id, barang_id, lokasi_id, qty, user):
+    """Claim ``qty`` of a barang on ``lokasi_id`` for an order, with no work-order line yet.
 
-    A line has at most one SR per lokasi. A top-up on a lokasi it already claims raises that
-    SR's qty; this happens only before the work order is allocated or right at allocation,
-    so the SR has no RP yet.
+    An order has at most one SR per barang and lokasi. A top-up on a lokasi it already claims
+    raises that SR's qty; this happens only before the order is allocated or right at
+    allocation, so the SR has no RP yet.
     """
-    existing = StockReservasi.objects.select_for_update().filter(work_order_detail=detail, lokasi_id=lokasi_id).first()
+    existing = (
+        StockReservasi.objects.select_for_update()
+        .filter(order_id=order_id, barang_id=barang_id, lokasi_id=lokasi_id)
+        .first()
+    )
     if existing is None:
         StockReservasi.objects.create(
-            dokumen=ReferenceDocument.buat('SR', user), work_order_detail=detail, lokasi_id=lokasi_id, qty=qty,
+            dokumen=ReferenceDocument.buat('SR', user), order_id=order_id, barang_id=barang_id,
+            lokasi_id=lokasi_id, qty=qty,
         )
         return
-    if existing.packing.exists() or existing.batal.exists():
+    if existing.work_order_detail_id is not None or existing.packing.exists() or existing.batal.exists():
         raise PostError(f'Reservasi {existing.pk} sudah ditutup.', status=409)
     existing.qty += qty
     existing.save(update_fields=['qty'])
 
 
-def _claim_into(work_order, qty_by_barang, user, walk):
-    """Claim each {barang_id: qty} on ``work_order`` and add it to the line's qty_order."""
+def _claim_for(order_id, qty_by_barang, user, walk):
+    """Claim each {barang_id: qty} for an order, from the lokasi in ``walk`` order."""
     for barang_id in sorted(qty_by_barang):
         qty = qty_by_barang[barang_id]
         if qty <= 0:
@@ -124,26 +131,32 @@ def _claim_into(work_order, qty_by_barang, user, walk):
         slices = take_slices(barang_id, qty, walk)
         if slices is None:
             raise PostError(f'Stock {barang_id} tidak cukup untuk reservasi.', status=409)
-        detail, _ = WorkOrderDetail.objects.get_or_create(
-            work_order=work_order, barang_id=barang_id, defaults={'qty_order': 0, 'qty_ketemu': 0},
-        )
         for lokasi_id, take in slices:
-            _claim(detail, lokasi_id, take, user)
-        detail.qty_order += qty
-        detail.save(update_fields=['qty_order'])
-
-
-def _new_work_order(order_doc, user):
-    return WorkOrder.objects.create(
-        dokumen=ReferenceDocument.buat('WO', user), order=order_doc, tanggal=timezone.localdate(),
-    )
+            _claim(order_id, barang_id, lokasi_id, take, user)
 
 
 def create_work_order(order_doc, promised_by_barang, user, walk=None):
-    """One work order, its details, and the claims. Caller holds the barang locks."""
+    """The order's work order at allocation: one line per promised barang with qty_order = the
+    promised qty. Claims what the order does not hold yet, then moves every held claim onto
+    the lines. Caller holds the barang locks."""
     walk = lokasi_available_stock() if walk is None else walk
-    work_order = _new_work_order(order_doc, user)
-    _claim_into(work_order, promised_by_barang, user, walk)
+    held = held_by_barang(order_doc.pk)
+    for barang_id, qty_held in held.items():
+        if promised_by_barang.get(barang_id, 0) < qty_held:
+            raise PostError(f'Alokasi {barang_id} lebih kecil dari stock yang ditahan.', status=409)
+    _claim_for(
+        order_doc.pk, {b: qty - held.get(b, 0) for b, qty in promised_by_barang.items()}, user, walk,
+    )
+    work_order = WorkOrder.objects.create(
+        dokumen=ReferenceDocument.buat('WO', user), order=order_doc, tanggal=timezone.localdate(),
+    )
+    for barang_id in sorted(promised_by_barang):
+        detail = WorkOrderDetail.objects.create(
+            work_order=work_order, barang_id=barang_id, qty_order=promised_by_barang[barang_id], qty_ketemu=0,
+        )
+        StockReservasi.objects.filter(
+            order_id=order_doc.pk, barang_id=barang_id, work_order_detail__isnull=True,
+        ).update(work_order_detail=detail)
     return work_order
 
 
@@ -162,7 +175,7 @@ def allocate(kind, order, lines, stock, user, walk):
 
     The caller holds the barang locks and read ``stock`` under them; for an order that holds
     stock, ``stock`` already counts its own held claims (own_stock). An order that holds stock
-    keeps its DITAHAN work order: it claims only the difference to qty_alokasi. Returns
+    gets its work order now, with the held claims on it, and claims only the rest. Returns
     {'work_order': id or None, 'order_ditolak': id or None}.
     """
     ditolak = []
@@ -203,20 +216,9 @@ def allocate(kind, order, lines, stock, user, walk):
 
         saran.create_for(order_ditolak)
 
-    work_order = work_order_for(order.pk)
-    if work_order is None:
-        work_order = create_work_order(order.dokumen, promised, user, walk) if promised else None
-    else:
-        # The DITAHAN work order of an order that held stock: claim only what is not held yet.
-        held = held_by_barang(work_order)
-        extra = {}
-        for barang_id, qty_held in held.items():
-            if promised.get(barang_id, 0) < qty_held:
-                raise PostError(f'Alokasi {barang_id} lebih kecil dari stock yang ditahan.', status=409)
-        for barang_id, alokasi in promised.items():
-            extra[barang_id] = alokasi - held.get(barang_id, 0)
-        _claim_into(work_order, extra, user, walk)
-        touch(work_order.pk)
+    # The work order is made now, never earlier: an order that held stock gets it here too,
+    # and its held claims move onto it.
+    work_order = create_work_order(order.dokumen, promised, user, walk) if promised else None
     check_work_order(lines, work_order)
     return {
         'work_order': work_order.pk if work_order else None,
@@ -238,16 +240,16 @@ def place_order(kind, order, user, walk):
 
 def own_stock(order, barang_ids, walk):
     """{barang_id: computer stock for this order}: the free computer stock (not below 0) plus
-    the order's own open claims on that barang (stock it holds on its DITAHAN work order)."""
+    the order's own open held claims on that barang (Reserve stock)."""
     free = computer_stock(barang_ids, walk)
-    held = held_by_barang(work_order_for(order.pk))
+    held = held_by_barang(order.pk)
     return {barang_id: max(qty, 0) + held.get(barang_id, 0) for barang_id, qty in free.items()}
 
 
 # PENDING ----------------------------------------------------------------------------
 
 def is_pending(kind, order, lines=None):
-    """Not batal and its lines not allocated. It may hold stock on a DITAHAN work order."""
+    """Not batal and its lines not allocated. It may hold stock (Reserve stock)."""
     if kind.customer and order.batal:
         return False
     lines = details_of(kind, order) if lines is None else lines
@@ -308,9 +310,9 @@ def release_pending(candidate_ids, user):
 def cancel_order(doc_id, user):
     """Cancel a PENDING order: batal = true.
 
-    An order that holds stock gets one RB for the open qty_sisa of every claim on its
-    DITAHAN work order, and the PENDING orders on those barang are released, all in this
-    transaction. Returns the work-order ids that release allocated.
+    An order that holds stock gets one RB for the open qty_sisa of every claim it holds, and
+    the PENDING orders on those barang are released, all in this transaction. Returns the
+    work-order ids that release allocated.
     """
     with transaction.atomic():
         kind, order = load_order(doc_id, lock=True)
@@ -318,15 +320,8 @@ def cancel_order(doc_id, user):
             raise PostError('Order tidak ditemukan.', status=404)
         if not kind.customer or not is_pending(kind, order):
             raise PostError('Hanya order PENDING yang dapat dibatalkan.', status=409)
-        work_order = work_order_for(order.pk)
-        claims = []
-        if work_order is not None:
-            claims = list(
-                claims_with_sisa()
-                .filter(work_order_detail__work_order=work_order, sisa_db__gt=0)
-                .select_related('work_order_detail')
-            )
-        barang_ids = {claim.work_order_detail.barang_id for claim in claims}
+        claims = list(held_claims(order.pk))
+        barang_ids = {claim.barang_id for claim in claims}
         lock_barang(barang_ids)
         candidates = pending_candidates(barang_ids)
         for claim in claims:
@@ -335,8 +330,6 @@ def cancel_order(doc_id, user):
             )
         order.batal = True
         order.save()
-        if work_order is not None:
-            touch(work_order.pk)
         released = []
         if candidates:
             try:
@@ -397,7 +390,7 @@ def preview_reserve(doc_ids):
     for kind, order, lines in loaded:
         free = computer_stock([line.barang_id for line in lines], walk)
         free = {barang_id: qty - taken[barang_id] for barang_id, qty in free.items()}
-        rows = _reserve_rows(lines, held_by_barang(work_order_for(order.pk)), free)
+        rows = _reserve_rows(lines, held_by_barang(order.pk), free)
         for row in rows:
             taken[row['barang']] += row['reserve']
         result.append({'order': order.pk, 'type': kind.code, 'tanggal': order.tanggal.isoformat(), 'lines': rows})
@@ -408,9 +401,9 @@ def post_reserve(doc_ids, user):
     """Reserve the free computer stock for each PENDING order, oldest first, in one transaction.
 
     Each line takes min(qty_diminta - already held, computer stock now); the min qty is not
-    applied, because this is a hold, not an allocation. The claims go on the order's work
-    order, made on the first press (DITAHAN). The order stays PENDING. A press that finds
-    nothing new writes nothing.
+    applied, because this is a hold, not an allocation. The claims are held on the order and
+    barang; no work order is made (it is made at allocation). The order stays PENDING. A
+    press that finds nothing new writes nothing.
     """
     with transaction.atomic():
         loaded = _load_pending_orders(doc_ids, lock=True)
@@ -418,19 +411,14 @@ def post_reserve(doc_ids, user):
         walk = lokasi_available_stock()
         result = []
         for kind, order, lines in loaded:
-            work_order = work_order_for(order.pk)
             free = computer_stock([line.barang_id for line in lines], walk)
-            rows = _reserve_rows(lines, held_by_barang(work_order), free)
+            rows = _reserve_rows(lines, held_by_barang(order.pk), free)
             wanted = {row['barang']: row['reserve'] for row in rows if row['reserve'] > 0}
             if wanted:
-                if work_order is None:
-                    work_order = _new_work_order(order.dokumen, user)
-                _claim_into(work_order, wanted, user, walk)
-                touch(work_order.pk)
+                _claim_for(order.pk, wanted, user, walk)
                 touch(order.pk)
             result.append({
                 'order': order.pk,
-                'work_order': work_order.pk if work_order else None,
                 'reserved': sum(wanted.values()),
                 'lines': rows,
             })
@@ -440,8 +428,7 @@ def post_reserve(doc_ids, user):
 def order_overview(kind, order, lines):
     """(state, work order or None).
 
-    An order that is not allocated (PENDING or BATAL) takes its state from its lines, even
-    when it has a DITAHAN work order holding stock.
+    An order that is not allocated (PENDING or BATAL) has no work order.
     """
     from .state import work_order_state
 

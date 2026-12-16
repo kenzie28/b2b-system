@@ -137,15 +137,6 @@ export default function WorkOrderPage() {
         </div>
       </div>
       <Errors errors={errors} />
-      {wo.state === 'DITAHAN' && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 12 }}
-          title="Ditahan: the order is still Pending"
-          description="These claims hold stock reserved for the pending order. Checkout, print and load open once the order is allocated. Cancelling the order frees them."
-        />
-      )}
       <Descriptions size="small" bordered column={2}>
         <Descriptions.Item label="Order">
           <Link to={`/orders/${wo.order}`}>{wo.order}</Link> ({wo.type})
@@ -168,7 +159,7 @@ export default function WorkOrderPage() {
         columns={[
           { title: 'Barang', dataIndex: 'barang' },
           { title: 'Nama', dataIndex: 'nama' },
-          { title: wo.state === 'DITAHAN' ? 'Qty Order (Reserved So Far)' : 'Qty Order', dataIndex: 'qty_order' },
+          { title: 'Qty Order', dataIndex: 'qty_order' },
           { title: 'Qty Ketemu', dataIndex: 'qty_ketemu' },
           { title: 'Hilang', dataIndex: 'qty_hilang' },
           ...(wo.handed_off ? [{ title: 'Qty Terkirim', dataIndex: 'qty_terkirim' }] : []),

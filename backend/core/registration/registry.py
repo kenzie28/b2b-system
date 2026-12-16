@@ -52,6 +52,8 @@ class Spec:
     # The required PIC child (owner, 2026-12-13: a supplier or customer always has at least one PIC).
     # Its columns ride along in the parent's CSV and Add Many rows as pic_<name>, one PIC per row.
     pic_child: str | None = None
+    # A child's tab on its parent's detail page (Detail, PIC, Lokasi).
+    tab_label: str | None = None
     select_related: tuple[str, ...] = ()
     prefetch: tuple[str, ...] = ()
 
@@ -123,6 +125,7 @@ SPECS = {
         columns=_pic_columns('supplier', 'supplier', 4),
         parent_field='supplier',
         form_key='pics',
+        tab_label='PIC',
         duplicate_fields=('supplier', 'nama', 'no_hp'),
         business_id=False,
         select_related=('supplier',),
@@ -150,6 +153,7 @@ SPECS = {
         columns=_pic_columns('customer', 'customer', 6),
         parent_field='customer',
         form_key='pics',
+        tab_label='PIC',
         duplicate_fields=('customer', 'nama', 'no_hp'),
         business_id=False,
         select_related=('customer',),
@@ -170,6 +174,7 @@ SPECS = {
         ),
         parent_field='customer',
         form_key='lokasi',
+        tab_label='Lokasi',
         duplicate_fields=('customer', 'alamat_toko', 'alamat_kirim', 'nama_pic'),
         search_fields=('customer__id', 'customer__nama', 'nama_pic', 'alamat_toko', 'alamat_kirim'),
         business_id=False,

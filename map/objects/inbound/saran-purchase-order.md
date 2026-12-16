@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-13 PENDING
 entity: backend/core/models/documents.py:560
 description: One suggestion to buy per Order Ditolak line (barang, qty = qty_ditolak; not a document; never deleted); status PENDING / DALAM_PROSES (on a PO) / FULFILLED (PO received) / DISMISSED (System Controls list only); a PB Edit that lowers qty writes a new saran
 ---
@@ -38,7 +38,7 @@ The supplier is the barang's `supplier_default` at the time the PO is made, not 
 - Row: order_ditolak_detail FK (PROTECT; unique where `asal` is NULL), asal (self FK) and penerimaan_barang_edit (both set or both NULL), barang FK, qty > 0, dibuat, `status` (PENDING / DALAM_PROSES / FULFILLED / DISMISSED, indexed), purchase_order FK nullable, dismissed_by, dismissed_at, alasan_dismiss; never-deleted queryset. `backend/core/models/documents.py:555`, `backend/core/models/documents.py:560`
 - Who may dismiss: `SaranDismissAkses` (karyawan_id PK, keterangan, ditambah_oleh, ditambah). `backend/core/models/system.py:28`
 - Migration, with one PENDING saran per existing OD line. `backend/core/migrations/0006_saran_purchase_order.py`
-- Written with the OD: `create_for`, called from `allocate`. `backend/core/purchasing/saran.py:36`, `backend/core/sales/reserve.py:204`
+- Written with the OD: `create_for`, called from `allocate`. `backend/core/purchasing/saran.py:36`, `backend/core/sales/reserve.py:217`
 - List, counts, supplier summary: `queryset` (`status` PENDING default, DALAM_PROSES, FULFILLED, DISMISSED, ALL), `counts`, `suppliers`. `backend/core/purchasing/saran.py:45`, `backend/core/purchasing/saran.py:70`, `backend/core/purchasing/saran.py:107`
 - Into a PO and back: `link` in `create_po`, `unlink_removed` in `edit_po`, `release_po` in `cancel_po`; `serialize_po` returns `saran`. `backend/core/purchasing/saran.py:146`, `backend/core/purchasing/saran.py:178`, `backend/core/purchasing/saran.py:185`, `backend/core/purchasing/service.py:250`, `backend/core/purchasing/service.py:271`, `backend/core/purchasing/service.py:288`, `backend/core/purchasing/service.py:782`
 - Fulfilled on the PB: `fulfil` in `receive`. `backend/core/purchasing/saran.py:190`, `backend/core/purchasing/service.py:581`

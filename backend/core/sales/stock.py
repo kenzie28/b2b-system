@@ -101,9 +101,8 @@ def open_claims():
 def open_sisa_by_row(barang_ids):
     """{(barang_id, lokasi_id): open qty_sisa} for these barang."""
     totals = defaultdict(int)
-    rows = open_claims().filter(work_order_detail__barang_id__in=list(barang_ids)).values_list(
-        'work_order_detail__barang_id', 'lokasi_id', 'sisa_db'
-    )
+    # By the claim's own barang: a claim held for a PENDING order has no work-order line.
+    rows = open_claims().filter(barang_id__in=list(barang_ids)).values_list('barang_id', 'lokasi_id', 'sisa_db')
     for barang_id, lokasi_id, sisa in rows:
         totals[(barang_id, lokasi_id)] += sisa
     return totals

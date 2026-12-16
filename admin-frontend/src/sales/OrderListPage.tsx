@@ -30,7 +30,8 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
   const { message } = AntApp.useApp()
   const [page, setPage] = useState(1)
   const [types, setTypes] = useState<string[]>(fixedType ? [fixedType] : ALL_TYPES)
-  const [state, setState] = useState('ALL')
+  // Every order list opens on the Pending tab (owner, 2026-12-13).
+  const [state, setState] = useState('PENDING')
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [rows, setRows] = useState<Order[]>([])
@@ -130,10 +131,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
               setPage(1)
             }}
             options={[
-              // Ditahan is a work-order state: its order is Pending.
-              ...Object.entries(STATE_LABELS)
-                .filter(([value]) => value !== 'DITAHAN')
-                .map(([value, label]) => ({ value, label })),
+              ...Object.entries(STATE_LABELS).map(([value, label]) => ({ value, label })),
               { value: 'ALL', label: 'All' },
             ]}
           />
@@ -183,11 +181,16 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
             render: (_: unknown, row: Order) =>
               row.type === 'OO' ? `${row.online_store} · ${row.online_store_name}` : `${row.customer} · ${row.customer_nama}`,
           },
-          {
-            title: 'State',
-            dataIndex: 'state',
-            render: (value: string) => <Tag color={STATE_COLORS[value]}>{STATE_LABELS[value] ?? value}</Tag>,
-          },
+          // Only the All tab mixes states; on a state tab the column would repeat the tab (owner, 2026-12-13).
+          ...(state === 'ALL'
+            ? [
+                {
+                  title: 'State',
+                  dataIndex: 'state',
+                  render: (value: string) => <Tag color={STATE_COLORS[value]}>{STATE_LABELS[value] ?? value}</Tag>,
+                },
+              ]
+            : []),
           {
             title: 'Lines (Diminta / Alokasi)',
             render: (_: unknown, row: Order) => (
@@ -247,6 +250,7 @@ export default function OrderListPage({ fixedType }: { fixedType?: OrderType }) 
           query={`?type=${csvType}`}
           templateName={`order-${csvType}.csv`}
           example={ORDER_EXAMPLES[csvType]}
+          pickLokasi={csvType === 'OO' ? undefined : csvType}
           onClose={() => setCsvType(null)}
           onDone={(created) => {
             message.success(`${created.length} order${created.length === 1 ? '' : 's'} saved and allocated.`)

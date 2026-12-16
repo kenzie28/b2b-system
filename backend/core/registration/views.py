@@ -21,7 +21,6 @@ from .services import (
     inspect_csv,
     load_for_detail,
     prepare_bulk,
-    reference_csv,
     save_rows,
     schema_payload,
     serialize,
@@ -65,15 +64,36 @@ def schema_view(request):
     return Response(schema_payload())
 
 
-@master_api(['GET'])
-def reference_view(request):
-    return _csv_response(reference_csv(), 'customer-lokasi-reference.csv')
+class _Target:
+    """What a CSV route works on: a master or child (``spec``), or a child scoped to one parent
+    (``parent`` = its pk; the file then has no parent column). ``key`` keeps their pending files apart."""
+
+    def __init__(self, spec, parent=None):
+        self.spec = spec
+        self.parent = parent
+        self.key = spec.key if parent is None else f'{spec.key}@{parent}'
+        self.filename = spec.path if parent is None else f'{spec.path}-{parent}'
 
 
-@master_api(['GET'])
-def template_view(request, model_key):
+def _target(model_key, pk=None, child_key=None):
+    """The _Target, or None when the scoped parent does not exist."""
     spec = _spec_or_404(model_key)
-    return _csv_response(template_csv(spec), f'{spec.path}.csv')
+    if child_key is None:
+        return _Target(spec)
+    parent = spec.model.objects.filter(pk=pk).first()
+    return None if parent is None else _Target(SPECS[child_key], parent.pk)
+
+
+def _not_found():
+    return Response({'detail': 'Tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
+
+
+@master_api(['GET'])
+def template_view(request, model_key, pk=None, child_key=None):
+    target = _target(model_key, pk, child_key)
+    if target is None:
+        return _not_found()
+    return _csv_response(template_csv(target.spec, target.parent), f'{target.filename}.csv')
 
 
 @master_api(['GET', 'POST'])
@@ -159,15 +179,17 @@ def parent_children_view(request, model_key, pk, child_key):
     return Response({'created': created}, status=status.HTTP_201_CREATED)
 
 
-def _pending(user, spec):
-    return PendingMasterFile.objects.filter(user=user, model_key=spec.key).first()
+def _pending(user, target):
+    return PendingMasterFile.objects.filter(user=user, model_key=target.key).first()
 
 
 @master_api(['POST', 'DELETE'])
-def import_view(request, model_key):
-    spec = _spec_or_404(model_key)
+def import_view(request, model_key, pk=None, child_key=None):
+    target = _target(model_key, pk, child_key)
+    if target is None:
+        return _not_found()
     if request.method == 'DELETE':
-        deleted, _ = PendingMasterFile.objects.filter(user=request.user, model_key=spec.key).delete()
+        deleted, _ = PendingMasterFile.objects.filter(user=request.user, model_key=target.key).delete()
         if not deleted:
             return Response({'detail': 'File unggahan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
         return Response({'detail': 'File dibatalkan.'})
@@ -191,19 +213,21 @@ def import_view(request, model_key):
         return Response(failure_body(errors), status=status.HTTP_400_BAD_REQUEST)
     PendingMasterFile.objects.update_or_create(
         user=request.user,
-        model_key=spec.key,
+        model_key=target.key,
         defaults={'body': text, 'created_at': timezone.now()},
     )
-    return Response(inspect_csv(spec, text))
+    return Response(inspect_csv(target.spec, text, target.parent))
 
 
 @master_api(['POST'])
-def confirm_view(request, model_key):
-    spec = _spec_or_404(model_key)
-    pending = _pending(request.user, spec)
+def confirm_view(request, model_key, pk=None, child_key=None):
+    target = _target(model_key, pk, child_key)
+    if target is None:
+        return _not_found()
+    pending = _pending(request.user, target)
     if pending is None:
         return Response({'detail': 'File unggahan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
-    created, errors = confirm_csv(spec, pending.body)
+    created, errors = confirm_csv(target.spec, pending.body, target.parent)
     if errors:
         return Response(errors, status=status.HTTP_400_BAD_REQUEST)
     pending.delete()
@@ -211,15 +235,17 @@ def confirm_view(request, model_key):
 
 
 @master_api(['GET'])
-def errors_view(request, model_key):
-    spec = _spec_or_404(model_key)
-    pending = _pending(request.user, spec)
+def errors_view(request, model_key, pk=None, child_key=None):
+    target = _target(model_key, pk, child_key)
+    if target is None:
+        return _not_found()
+    pending = _pending(request.user, target)
     if pending is None:
         return Response({'detail': 'File unggahan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
-    text = errors_csv(spec, pending.body)
+    text = errors_csv(target.spec, pending.body, target.parent)
     if text is None:
         return Response(
             {'detail': 'Tidak ada baris data untuk diunduh.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    return _csv_response(text, f'{spec.path}-kesalahan.csv')
+    return _csv_response(text, f'{target.filename}-kesalahan.csv')

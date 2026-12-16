@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 e30efdb
+verified: 2026-12-13 PENDING
 entity: backend/core/models/masters.py:43
 description: Customer (6-char id, limit_kredit) and CustomerPIC
 ---
@@ -40,7 +40,7 @@ Same Partner base and default_pic ownership check as [supplier](supplier.md). Or
 
 | Surface | Role |
 |---|---|
-| admin UI Master → Customer | read / write |
+| admin UI Master → Customer (detail tabs Detail, PIC, Lokasi; each child tab: Add, Upload CSV; PIC tab: Default / Make Default) | read / write |
 | Penjualan order screens | read |
 
 ## See

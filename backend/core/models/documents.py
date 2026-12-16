@@ -729,8 +729,8 @@ class WorkOrderDetail(models.Model):
     """One barang on a work order. Map: map/objects/outbound/work-order.md.
 
     ``qty_order`` is the qty asked of the gudang. Once the order is allocated it equals the
-    order line's qty_alokasi and never changes. While the order is still PENDING (the work
-    order is DITAHAN) it is the qty reserved so far. ``qty_ketemu`` is what checkout found.
+    order line's qty_alokasi and never changes. A work order exists only once its order is
+    allocated (owner, 2026-12-13). ``qty_ketemu`` is what checkout found.
     """
 
     work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name='details')
@@ -831,10 +831,18 @@ class StockReservasi(DocumentHeader):
     DOCUMENT_TYPE = ReferenceDocument.DocumentType.STOCK_RESERVASI
 
     dokumen = document_pk('stock_reservasi')
+    # The order and barang the stock is held for. A claim made by Reserve stock on a PENDING
+    # order has no work-order line yet: the work order is created only when the order is
+    # allocated, so its number and date mark when the work really started (owner, 2026-12-13).
+    # Allocation moves the held claim onto the new work-order line.
+    order = models.ForeignKey(ReferenceDocument, on_delete=models.PROTECT, related_name='order_claims')
+    barang = models.ForeignKey(Barang, on_delete=models.PROTECT, related_name='claims')
     work_order_detail = models.ForeignKey(
         WorkOrderDetail,
         on_delete=models.PROTECT,
         related_name='claims',
+        null=True,
+        blank=True,
     )
     lokasi = models.ForeignKey(LokasiStock, on_delete=models.PROTECT, related_name='claims')
     qty = models.IntegerField()
@@ -842,8 +850,8 @@ class StockReservasi(DocumentHeader):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['work_order_detail', 'lokasi'],
-                name='stock_reservasi_line_lokasi_unique',
+                fields=['order', 'barang', 'lokasi'],
+                name='stock_reservasi_order_barang_lokasi_unique',
             ),
             positive_qty('qty', 'stock_reservasi_qty_positive'),
         ]

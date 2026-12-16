@@ -1,86 +1,12 @@
-import { useState } from 'react'
-import type { CSSProperties } from 'react'
-import { Alert, Button, Modal, Table, Tag, Typography, Upload } from 'antd'
+import { useEffect, useState } from 'react'
+import { Alert, Button, Card, Form, Modal, Radio, Select, Space, Table, Tag, Typography, Upload } from 'antd'
+import ExampleSheet from '../components/ExampleSheet.tsx'
 import { request } from '../masters/api.ts'
 import type { Preview, RowError } from '../masters/types.ts'
 import { formatError } from '../masters/values.ts'
-import { ALASAN_COLORS, ALASAN_LABELS, downloadCsv, errorsOf } from './api.ts'
-import type { AllocationPreview } from './api.ts'
+import { ALASAN_COLORS, ALASAN_LABELS, JENIS_ALAMAT, downloadCsv, errorsOf, listOrderLokasi } from './api.ts'
+import type { AllocationPreview, OrderLokasi, OrderType } from './api.ts'
 import type { CsvExample } from './csvExamples.ts'
-
-const sheetCell: CSSProperties = {
-  border: '1px solid #d0d7de',
-  padding: '4px 10px',
-  fontSize: 12,
-  textAlign: 'left',
-  whiteSpace: 'nowrap',
-}
-
-const sheetIndex: CSSProperties = {
-  ...sheetCell,
-  background: '#e8eaed',
-  color: '#5f6368',
-  textAlign: 'center',
-  fontSize: 11,
-  fontWeight: 500,
-  minWidth: 32,
-  userSelect: 'none',
-}
-
-const columnLetter = (index: number) => String.fromCharCode(65 + index)
-
-/** Spreadsheet-style sample of the expected file. */
-function ExampleSheet({ example }: { example: CsvExample }) {
-  const lines = [example.columns, ...example.rows]
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
-        Example file (UTF-8, comma-separated, header row in this order)
-      </Typography.Text>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ borderCollapse: 'collapse', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}>
-          <thead>
-            <tr>
-              <th style={sheetIndex} />
-              {example.columns.map((_, index) => (
-                <th key={index} style={sheetIndex}>
-                  {columnLetter(index)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((cells, row) => (
-              <tr key={row}>
-                <th style={sheetIndex}>{row + 1}</th>
-                {cells.map((cell, index) => (
-                  <td
-                    key={index}
-                    style={{
-                      ...sheetCell,
-                      fontWeight: row === 0 ? 600 : 400,
-                      background: row === 0 ? '#f8f9fa' : '#fff',
-                      fontFamily: row === 0 ? undefined : 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                    }}
-                  >
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {example.notes && example.notes.length > 0 && (
-        <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, color: 'rgba(0,0,0,0.55)' }}>
-          {example.notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
 
 /** Upload, preview, and confirm a stored CSV. `base` is e.g. /api/sales/orders and `query` e.g. ?type=SO. */
 export default function SalesCsvModal({
@@ -90,6 +16,7 @@ export default function SalesCsvModal({
   query = '',
   templateName,
   example,
+  pickLokasi,
   onClose,
   onDone,
 }: {
@@ -99,6 +26,9 @@ export default function SalesCsvModal({
   query?: string
   templateName: string
   example?: CsvExample
+  /** SO, KO, TO: the customer lokasi and jenis alamat are picked here for every order of the file,
+   *  not given in it (owner, 2026-12-13). */
+  pickLokasi?: OrderType
   onClose: () => void
   onDone: (created: string[]) => void
 }) {
@@ -108,11 +38,37 @@ export default function SalesCsvModal({
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [lokasiRows, setLokasiRows] = useState<OrderLokasi[]>([])
+  const [lokasi, setLokasi] = useState<number | null>(null)
+  const [jenis, setJenis] = useState<string | null>(null)
+  const picked = !pickLokasi || (lokasi != null && jenis != null)
+  const fullQuery = pickLokasi && picked ? `${query}&customer_lokasi=${lokasi}&jenis_alamat=${jenis}` : query
+  const chosen = lokasiRows.find((row) => row.id === lokasi)
+
+  useEffect(() => {
+    if (!pickLokasi) {
+      return
+    }
+    listOrderLokasi(pickLokasi)
+      .then((data) => setLokasiRows(data.results))
+      .catch((error: unknown) => setErrors(errorsOf(error)))
+  }, [pickLokasi])
+
+  // A new pick checks the file again against it.
+  useEffect(() => {
+    if (file && picked) {
+      void onFile(file)
+    }
+    // onFile reads the current pick through fullQuery.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lokasi, jenis])
 
   const reset = () => {
     setPreview(null)
     setErrors([])
     setFileName(null)
+    setFile(null)
   }
 
   const close = async () => {
@@ -129,10 +85,11 @@ export default function SalesCsvModal({
     setBusy(true)
     setErrors([])
     setFileName(file.name)
+    setFile(file)
     try {
       const body = new FormData()
       body.append('file', file)
-      const response = await request(`${base}/import/${query}`, { method: 'POST', body })
+      const response = await request(`${base}/import/${fullQuery}`, { method: 'POST', body })
       setPreview((await response.json()) as Preview)
     } catch (error: unknown) {
       setPreview(null)
@@ -145,7 +102,7 @@ export default function SalesCsvModal({
   const confirm = async () => {
     setBusy(true)
     try {
-      const response = await request(`${base}/import/confirm/${query}`, { method: 'POST', body: '{}' })
+      const response = await request(`${base}/import/confirm/${fullQuery}`, { method: 'POST', body: '{}' })
       const body = (await response.json()) as { created: string[] }
       reset()
       onDone(body.created)
@@ -179,12 +136,51 @@ export default function SalesCsvModal({
         </Button>,
       ]}
     >
+      {pickLokasi && (
+        <Card size="small" title="Kirim Ke (for every order in the file)" style={{ marginBottom: 16 }}>
+          <Form layout="vertical" requiredMark>
+            <Form.Item label="Customer Lokasi" required style={{ marginBottom: 12 }}>
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder={pickLokasi === 'KO' ? 'Lokasi customer with a konsinyasi lokasi' : 'Choose a lokasi customer'}
+                value={lokasi ?? undefined}
+                onChange={(value: number) => setLokasi(value)}
+                options={lokasiRows.map((row) => ({
+                  value: row.id,
+                  label:
+                    `${row.id} · ${row.customer} ${row.customer_nama} · PIC ${row.nama_pic}` +
+                    (row.konsinyasi_lokasi ? ` · ${row.konsinyasi_lokasi}` : ''),
+                }))}
+                notFoundContent={pickLokasi === 'KO' ? 'No lokasi customer has a konsinyasi lokasi.' : 'No lokasi customer.'}
+              />
+            </Form.Item>
+            <Form.Item label="Jenis Alamat" required style={{ marginBottom: 0 }}>
+              <Radio.Group value={jenis ?? undefined} onChange={(event) => setJenis(String(event.target.value))}>
+                <Space direction="vertical">
+                  {JENIS_ALAMAT.map((option) => (
+                    <Radio key={option.value} value={option.value}>
+                      <strong>{option.label}</strong>{' '}
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        ({option.source})
+                      </Typography.Text>
+                      <div style={{ whiteSpace: 'pre-wrap' }}>
+                        {chosen ? chosen.alamat[option.value] || <Typography.Text type="danger">Kosong</Typography.Text> : '—'}
+                      </div>
+                    </Radio>
+                  ))}
+                </Space>
+              </Radio.Group>
+            </Form.Item>
+          </Form>
+        </Card>
+      )}
       {example && <ExampleSheet example={example} />}
       <Upload.Dragger
         accept=".csv,text/csv"
         multiple={false}
         showUploadList={false}
-        disabled={busy}
+        disabled={busy || !picked}
         beforeUpload={(file) => {
           void onFile(file)
           return false
@@ -193,7 +189,9 @@ export default function SalesCsvModal({
         <p style={{ fontSize: 28, margin: '4px 0', color: '#1677ff' }} aria-hidden="true">
           ⇪
         </p>
-        <p className="ant-upload-text">{fileName ? fileName : 'Click or drag a CSV file here'}</p>
+        <p className="ant-upload-text">
+          {!picked ? 'Choose the customer lokasi and jenis alamat first' : fileName ? fileName : 'Click or drag a CSV file here'}
+        </p>
         <p className="ant-upload-hint">
           {fileName ? 'Click or drop another file to replace it.' : 'One file. It is checked and previewed before anything is saved.'}
         </p>
@@ -234,7 +232,7 @@ export default function SalesCsvModal({
           {preview.allocation && (
             <>
               <Typography.Title level={5} style={{ marginTop: 16 }}>
-                Allocation
+                Hasil Alokasi
               </Typography.Title>
               {preview.allocation_note && (
                 <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
@@ -250,7 +248,7 @@ export default function SalesCsvModal({
                   order.lines.map((line, index) => ({ ...line, grup: order.grup, result: order.result, first: index === 0, key: `${order.grup}-${line.barang}` })),
                 )}
                 columns={[
-                  { title: 'Grup', dataIndex: 'grup', render: (value: string, row: { first: boolean }) => (row.first ? value : '') },
+                  { title: 'Group', dataIndex: 'grup', render: (value: string, row: { first: boolean }) => (row.first ? value : '') },
                   {
                     title: 'Result',
                     dataIndex: 'result',

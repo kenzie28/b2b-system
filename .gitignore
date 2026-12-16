@@ -11,3 +11,6 @@ venv/
 node_modules/
 dist/
 staticfiles/
+
+# Sample upload files, written by ./seed-test.py
+/sample-*.csv

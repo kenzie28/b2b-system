@@ -14,7 +14,6 @@ export const ORDER_TYPES: { code: OrderType; label: string }[] = [
 
 export const STATE_LABELS: Record<string, string> = {
   PENDING: 'Pending',
-  DITAHAN: 'Ditahan',
   PROSES_GUDANG: 'Proses Gudang',
   READY: 'Ready To Send',
   IN_DELIVERY: 'In Delivery',
@@ -24,7 +23,6 @@ export const STATE_LABELS: Record<string, string> = {
 
 export const STATE_COLORS: Record<string, string> = {
   PENDING: 'gold',
-  DITAHAN: 'orange',
   PROSES_GUDANG: 'blue',
   READY: 'cyan',
   IN_DELIVERY: 'purple',
@@ -59,7 +57,7 @@ export interface OrderLine {
   diskon_nominal?: string
   /** Live computer stock, only on a PENDING order. */
   computer_stock?: number
-  /** Stock this PENDING order holds on its Ditahan work order. */
+  /** Stock this PENDING order holds (Reserve stock). It has no work order until it is allocated. */
   qty_reserved?: number
   /** Once allocated: the work order line, always equal to qty_alokasi. */
   qty_order?: number
@@ -217,6 +215,27 @@ export function listOrders(params: { page?: number; type?: string; state?: strin
   return json<{ count: number; results: Order[] }>(`/api/sales/orders/?${search}`)
 }
 
+/** Jenis alamat, and what each one means for a lokasi customer. */
+export const JENIS_ALAMAT: { value: string; label: string; source: string }[] = [
+  { value: 'ALAMAT_KIRIM', label: 'Alamat Kirim', source: 'alamat_kirim of the lokasi customer' },
+  { value: 'ALAMAT_TOKO', label: 'Alamat Toko', source: 'alamat_toko of the lokasi customer' },
+  { value: 'ALAMAT_PT', label: 'Alamat PT', source: 'alamat of the customer' },
+]
+
+/** A lokasi customer to pick in the order upload window, with the address of each jenis alamat. */
+export interface OrderLokasi {
+  id: number
+  customer: string
+  customer_nama: string
+  nama_pic: string
+  no_hp: string
+  konsinyasi_lokasi: string | null
+  alamat: Record<string, string>
+}
+
+export const listOrderLokasi = (type: OrderType) =>
+  json<{ results: OrderLokasi[] }>(`/api/sales/orders/lokasi/?type=${type}`)
+
 export const getOrder = (id: string) => json<Order>(`/api/sales/orders/${enc(id)}/`)
 
 export const updateAlamat = (id: string, jenis_alamat: string) =>
@@ -227,7 +246,7 @@ export const cancelOrder = (id: string) => post<Order>(`/api/sales/orders/${enc(
 export const previewReserve = (orders: string[]) => post<ReservePreview>('/api/sales/orders/reserve/preview/', { orders })
 
 export const postReserve = (orders: string[]) =>
-  post<{ orders: { order: string; work_order: string | null; reserved: number }[] }>('/api/sales/orders/reserve/', { orders })
+  post<{ orders: { order: string; reserved: number }[] }>('/api/sales/orders/reserve/', { orders })
 
 export function listOrderDitolak(params: {
   page?: number

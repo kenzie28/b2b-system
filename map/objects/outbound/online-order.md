@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
+verified: 2026-12-13 PENDING
 entity: backend/core/models/documents.py:465
 description: Online store order; created only from CSV and allocated at once; no customer, no min_qty_diminta, never PENDING
 ---
@@ -20,8 +20,8 @@ An OO has an [online-store](../masters/online-store.md) instead of a customer lo
 
 - Header: dokumen PK, tanggal, online_store FK. `backend/core/models/documents.py:465`
 - Lines: unique per barang, `qty_diminta` ≥ 0, `qty_komputer` / `qty_alokasi` (same constraints as SO/KO/TO, without the min rule), hrg_jual, diskon_nominal. `backend/core/models/documents.py:480`
-- Kind `OO`. `backend/core/sales/orders.py:73`
-- Line parse: hrg_jual defaults to `hrg_retail`; diskon_nominal ≤ hrg_jual × qty_diminta. `backend/core/sales/orders.py:293`
+- Kind `OO`. `backend/core/sales/orders.py:81`
+- Line parse: hrg_jual defaults to `hrg_retail`; diskon_nominal ≤ hrg_jual × qty_diminta. `backend/core/sales/orders.py:301`
 
 ## Connected to
 

@@ -34,8 +34,7 @@ A System map of this repo. Object cards cover the nouns; process cards cover the
 | OD / Order Ditolak | what an order asked for and did not get at its allocation; at most one per order, review-only | `OrderDitolak` |
 | Alokasi | deciding an order once: `qty_komputer` snapshot, `qty_alokasi` per line, OD for the rest, WO + claims; at CSV confirm or on release from PENDING | `reserve.allocate` |
 | Lokasi available stock | the lokasi stock is sold from, in claim order: active rak by id, then the lantai | `lokasi_available_stock()` |
-| PENDING | an SO / KO / TO with `min_qty_ditunggu` and some line below `min_qty_diminta`: nothing allocated, released when stock goes up; the admin may reserve free stock for it (WO DITAHAN) | derived state |
-| DITAHAN | the WO of a PENDING order that holds reserved stock; no gudang action until the order is allocated | derived WO state |
+| PENDING | an SO / KO / TO with `min_qty_ditunggu` and some line below `min_qty_diminta`: nothing allocated, released when stock goes up; the admin may reserve free stock for it (no WO until allocated) | derived state |
 | Proses Gudang | an order with a WO not yet checked out (was PICKING) | `PROSES_GUDANG` |
 | BATAL (order) | a PENDING order cancelled by the admin; no OD | `OutboundOrder.batal` |
 | SR / RB / RP | claim stock / close a claim's rest (checkout selisih or PENDING-order cancel; never by hand) / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |

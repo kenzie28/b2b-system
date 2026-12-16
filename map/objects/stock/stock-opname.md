@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
-entity: backend/core/models/documents.py:984
+verified: 2026-12-13 PENDING
+entity: backend/core/models/documents.py:992
 description: A counted stock correction; today written only by checkout when units are missing
 ---
 
@@ -18,9 +18,9 @@ Today only checkout writes it: when a picker finds fewer units than claimed, the
 
 ## Shape
 
-- barang, lokasi, tanggal, qty_komputer ≥ 0, qty_fisik ≥ 0, user (SET_NULL), keterangan, tugas FK nullable; `selisih`. `backend/core/models/documents.py:984`
-- Writer: checkout. `backend/core/sales/fulfillment.py:281`
-- Reader: latest count shown at checkout. `backend/core/sales/fulfillment.py:189`
+- barang, lokasi, tanggal, qty_komputer ≥ 0, qty_fisik ≥ 0, user (SET_NULL), keterangan, tugas FK nullable; `selisih`. `backend/core/models/documents.py:992`
+- Writer: checkout. `backend/core/sales/fulfillment.py:278`
+- Reader: latest count shown at checkout. `backend/core/sales/fulfillment.py:188`
 
 ## Connected to
 

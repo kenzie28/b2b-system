@@ -38,8 +38,8 @@ def _order_summary(kind, order, stock_cache):
     if work_order is not None:
         wo_lines = {d.barang_id: d for d in work_order.details.all()}
     if state == PENDING:
-        # Stock this PENDING order holds on its DITAHAN work order (Reserve stock).
-        held = reserve.held_by_barang(work_order)
+        # Stock this PENDING order holds (Reserve stock); it has no work order yet.
+        held = reserve.held_by_barang(order.pk)
         # Live, not stored: what a PENDING order is waiting for.
         missing = [line.barang_id for line in lines if line.barang_id not in stock_cache]
         if missing:
@@ -181,6 +181,41 @@ def _file_kind(request):
     return code if code in orders.KINDS else None
 
 
+def _chosen(request):
+    """customer_lokasi and jenis_alamat picked in the upload window (query string of import and confirm)."""
+    return {name: request.query_params.get(name, '') for name in csv_import.CHOSEN}
+
+
+@master_api(['GET'])
+def order_lokasi(request):
+    """Lokasi customer to pick in the order upload window, with the address each jenis alamat gives.
+    Active customers only; for KO only lokasi with exactly one active konsinyasi lokasi."""
+    from core.models import LokasiCustomer
+
+    from .stock import konsinyasi_lokasi_for
+
+    code = _file_kind(request)
+    rows = []
+    for lokasi in LokasiCustomer.objects.select_related('customer').filter(customer__aktif=True).order_by('customer_id', 'pk'):
+        konsinyasi = konsinyasi_lokasi_for(lokasi.pk) if code == 'KO' else None
+        if code == 'KO' and konsinyasi is None:
+            continue
+        rows.append({
+            'id': lokasi.pk,
+            'customer': lokasi.customer_id,
+            'customer_nama': lokasi.customer.nama,
+            'nama_pic': lokasi.nama_pic,
+            'no_hp': lokasi.no_hp,
+            'konsinyasi_lokasi': konsinyasi.pk if konsinyasi else None,
+            'alamat': {
+                'ALAMAT_KIRIM': lokasi.alamat_kirim,
+                'ALAMAT_TOKO': lokasi.alamat_toko,
+                'ALAMAT_PT': lokasi.customer.alamat,
+            },
+        })
+    return Response({'results': rows})
+
+
 @master_api(['GET'])
 def order_template(request):
     code = _file_kind(request)
@@ -225,7 +260,7 @@ def order_import(request):
     if failure:
         return failure
     _store(request.user, key, text)
-    preview, _ = csv_import.inspect_orders(code, text)
+    preview, _ = csv_import.inspect_orders(code, text, _chosen(request))
     return Response(preview)
 
 
@@ -237,7 +272,7 @@ def order_import_confirm(request):
     pending = _pending(request.user, csv_import.order_file_spec(code).key)
     if pending is None:
         return Response({'detail': 'File unggahan tidak ditemukan.'}, status=404)
-    result, failure = csv_import.confirm_orders(code, pending.body, request.user)
+    result, failure = csv_import.confirm_orders(code, pending.body, request.user, _chosen(request))
     if failure:
         return Response(failure, status=400)
     pending.delete()
