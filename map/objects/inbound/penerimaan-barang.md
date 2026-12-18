@@ -3,8 +3,8 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
-entity: backend/core/models/documents.py:263
+verified: 2026-12-17 PENDING
+entity: backend/core/models/inbound.py:68
 description: Goods receipt against a PO: raises gudang stock and supplier prices; writes no StockLog
 ---
 
@@ -18,14 +18,14 @@ Receiving is where stock enters the system, so it also owns cost: each line upda
 
 ## Shape
 
-- Header: dokumen PK, purchase_order one-to-one PROTECT, dpp_final, ppn_final. `backend/core/models/documents.py:263`
-- Lines: unique (pb, barang), qty > 0. `backend/core/models/documents.py:283`
-- `receive`. `backend/core/purchasing/service.py:527`
-- `_increase` (direct Stock change). `backend/core/purchasing/service.py:436`
-- `the_gudang`. `backend/core/purchasing/service.py:512`
-- `post_introducing_cost`. `backend/core/purchasing/service.py:393`
-- `_release_pending`. `backend/core/purchasing/service.py:492`
-- The PO's [Saran Purchase Order](saran-purchase-order.md) become FULFILLED (`saran.fulfil`; owner, 2026-12-12). `backend/core/purchasing/service.py:581`
+- Header: dokumen PK, purchase_order one-to-one PROTECT, dpp_final, ppn_final. `backend/core/models/inbound.py:68`
+- Lines: unique (pb, barang), qty > 0. `backend/core/models/inbound.py:88`
+- `receive`. `backend/core/purchasing/service.py:508`
+- `_increase` (direct Stock change). `backend/core/purchasing/service.py:417`
+- `the_gudang`. `backend/core/purchasing/service.py:493`
+- `post_introducing_cost`. `backend/core/purchasing/service.py:374`
+- `_release_pending`. `backend/core/purchasing/service.py:473`
+- The PO's [Saran Purchase Order](saran-purchase-order.md) become FULFILLED (`saran.fulfil`; owner, 2026-12-12). `backend/core/purchasing/service.py:562`
 
 ## Connected to
 

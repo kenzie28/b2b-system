@@ -9,8 +9,8 @@
 # For documents in every state (POs, orders, work orders, Delivery Edits, Opname),
 # run ./seed-test.py first (it always rebuilds backend/db.sqlite3), then ./dev.sh.
 #
-# The admin UI is http://127.0.0.1:5140. The API is http://127.0.0.1:8040.
-# Port 5138 is left for the Docker app, which uses MySQL.
+# The admin UI is http://127.0.0.1:5140, the warehouse app (phones) http://127.0.0.1:5141.
+# The API is http://127.0.0.1:8040. Ports 5138/5139 are left for the Docker app (MySQL).
 #
 # If HRD is not reachable on 127.0.0.1:8028, this starts a local sign-in
 # stand-in. Any password works for an id in B2B_LOGIN_ALLOWLIST.
@@ -22,13 +22,14 @@ cd "${ROOT}"
 
 API_PORT=8040
 UI_PORT=5140
+WAREHOUSE_UI_PORT=5141
 export HRD_PORT=8029
 reset=0
 seed=1
 pids=()
 
 usage() {
-    sed -n '2,14p' "$0"
+    sed -n '2,16p' "$0"
 }
 
 for arg in "$@"; do
@@ -72,7 +73,7 @@ env_file_value() {
     grep -E "^${key}=" docker/.env | head -n 1 | cut -d= -f2- | tr -d '"' || true
 }
 
-for port in "${API_PORT}" "${UI_PORT}"; do
+for port in "${API_PORT}" "${UI_PORT}" "${WAREHOUSE_UI_PORT}"; do
     if port_busy "${port}"; then
         echo "Port ${port} is already in use. Stop that process and run ./dev.sh again." >&2
         exit 1
@@ -87,7 +88,7 @@ fi
 # Keep this process on SQLite even if the shell inherited Docker database settings.
 unset API_KEY DB_ENGINE DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD || true
 export B2B_LOGIN_ALLOWLIST="${allowlist}"
-export CSRF_TRUSTED_ORIGINS="http://127.0.0.1:${UI_PORT},http://localhost:${UI_PORT}"
+export CSRF_TRUSTED_ORIGINS="http://127.0.0.1:${UI_PORT},http://localhost:${UI_PORT},http://127.0.0.1:${WAREHOUSE_UI_PORT},http://localhost:${WAREHOUSE_UI_PORT}"
 
 echo "==> Database migrations"
 (cd backend && python3 manage.py migrate --noinput)
@@ -154,13 +155,30 @@ def karyawan_for(karyawan_id):
     return {'karyawan_id': karyawan_id, 'nama': nama, 'level': 3, 'must_change_password': False}
 
 
-state = {'token': 'local-dev', 'karyawan': karyawan_for('0000003')}
+# One token per karyawan, so the admin and the warehouse app (or two browsers) can be signed in
+# as different people at once: me() answers for the token it is given.
+sessions = {}
+
+
+def sign_in(karyawan_id):
+    token = 'local-dev-' + karyawan_id
+    sessions[token] = karyawan_for(karyawan_id)
+    return token, sessions[token]
+
+
+def from_token(headers):
+    token = (headers.get('Authorization') or '').replace('Token ', '', 1).strip()
+    return token, sessions.get(token)
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.rstrip('/').endswith('portal/me'):
-            self._send(200, state['karyawan'])
+            _, karyawan = from_token(self.headers)
+            if karyawan is None:
+                self._send(401, {'detail': 'Invalid token.'})
+                return
+            self._send(200, karyawan)
             return
         if '/system/karyawan' in self.path:
             # Stands in for HRD /api/system/karyawan/ (System Controls, Tugas Opname).
@@ -178,16 +196,16 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(raw.decode() or '{}')
         path = self.path.rstrip('/')
         if path.endswith('portal/login'):
-            state['karyawan'] = karyawan_for(str(body.get('karyawan_id') or '0000003'))
-            self._send(200, {
-                'token': state['token'],
-                'must_change_password': False,
-                'karyawan': state['karyawan'],
-            })
+            token, karyawan = sign_in(str(body.get('karyawan_id') or '0000003'))
+            self._send(200, {'token': token, 'must_change_password': False, 'karyawan': karyawan})
             return
         if path.endswith('portal/change-password'):
-            state['karyawan']['must_change_password'] = False
-            self._send(200, {'token': state['token'], 'karyawan': state['karyawan']})
+            token, karyawan = from_token(self.headers)
+            if karyawan is None:
+                self._send(401, {'detail': 'Invalid token.'})
+                return
+            karyawan['must_change_password'] = False
+            self._send(200, {'token': token, 'karyawan': karyawan})
             return
         self._send(404, {'detail': 'not found'})
 
@@ -237,6 +255,10 @@ if [ ! -d admin-frontend/node_modules ]; then
     echo "==> Installing admin frontend packages"
     npm install --prefix admin-frontend
 fi
+if [ ! -d warehouse-frontend/node_modules ]; then
+    echo "==> Installing warehouse app packages"
+    npm install --prefix warehouse-frontend
+fi
 
 echo "==> API on http://127.0.0.1:${API_PORT}"
 (
@@ -263,9 +285,18 @@ if [ "${ready}" -ne 1 ]; then
     exit 1
 fi
 
+(
+    cd warehouse-frontend
+    VITE_API_PROXY="http://127.0.0.1:${API_PORT}" npx vite --host 127.0.0.1 --port "${WAREHOUSE_UI_PORT}" --strictPort --clearScreen false --logLevel warn
+) &
+pids+=("$!")
+
 login_id="${allowlist%%,*}"
 echo
 echo "Admin UI: http://127.0.0.1:${UI_PORT}"
+# localhost, not 127.0.0.1: its own cookies, so the warehouse app can be signed in as another
+# person than the admin UI in the same browser.
+echo "Warehouse app: http://localhost:${WAREHOUSE_UI_PORT} (phone-sized; after ./seed-test.py sign in as 0000011 or 0000012)"
 echo "Sign in as ${login_id}."
 if [ "${use_stand_in}" -eq 1 ]; then
     echo "HRD is not running, so any password is accepted for an allowlisted id."

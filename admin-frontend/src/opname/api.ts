@@ -1,16 +1,7 @@
-import { request } from '../masters/api.ts'
+import { json, send } from '../api/client.ts'
 
-export { downloadCsv, errorsOf } from '../masters/api.ts'
 
 const BASE = '/api/opname'
-
-async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await request(path, init)
-  return (await response.json()) as T
-}
-
-const send = <T>(path: string, method: string, body: unknown = {}) =>
-  json<T>(path, { method, body: JSON.stringify(body) })
 
 export interface TugasRow {
   lokasi: string

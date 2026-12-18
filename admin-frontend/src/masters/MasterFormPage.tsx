@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Card, Form, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
-import { createMaster, errorsOf } from './api.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { ErrorItems } from '../components/Errors.tsx'
+import { createMaster } from './api.ts'
 import { MasterField } from './fields.tsx'
 import { useMaster, useSchema } from './schema.tsx'
-import type { ChildSpec, RowError } from './types.ts'
-import { defaultValues, formatError, isEmptyChild, payloadFrom } from './values.ts'
+import type { ChildSpec } from './types.ts'
+import { defaultValues, isEmptyChild, payloadFrom } from './values.ts'
 
 export default function MasterFormPage({ masterPath }: { masterPath: string }) {
   const master = useMaster(masterPath)
@@ -76,11 +79,7 @@ export default function MasterFormPage({ masterPath }: { masterPath: string }) {
           style={{ marginBottom: 16 }}
           title="Nothing Was Saved"
           description={
-            <ul className="error-list">
-              {errors.map((error, index) => (
-                <li key={index}>{formatError(error)}</li>
-              ))}
-            </ul>
+            <ErrorItems errors={errors} />
           }
         />
       )}

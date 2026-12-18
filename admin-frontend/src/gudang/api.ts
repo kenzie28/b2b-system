@@ -1,17 +1,8 @@
-import { request } from '../masters/api.ts'
+import { json, request, send } from '../api/client.ts'
 
-export { downloadCsv, errorsOf } from '../masters/api.ts'
 
 const BASE = '/api/gudang'
 const enc = encodeURIComponent
-
-async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await request(path, init)
-  return (await response.json()) as T
-}
-
-const send = <T>(path: string, method: string, body: unknown = {}) =>
-  json<T>(path, { method, body: JSON.stringify(body) })
 
 function query(params: Record<string, string | number | undefined>) {
   const search = new URLSearchParams()
@@ -24,7 +15,7 @@ function query(params: Record<string, string | number | undefined>) {
   return text ? `?${text}` : ''
 }
 
-export type Peran = 'LANTAI' | 'RAK' | 'RAK_NONAKTIF' | 'PACKING'
+type Peran = 'LANTAI' | 'RAK' | 'RAK_NONAKTIF' | 'PACKING'
 
 /** dari role -> ke roles allowed (mirrors core/gudang/service.py ALLOWED). Rusak and hilang are not lokasi. */
 export const ALLOWED: Record<Peran, Peran[]> = {
@@ -82,7 +73,7 @@ export interface Move {
   qty: number
 }
 
-export interface MoveLine {
+interface MoveLine {
   barang: string
   dari: string
   ke: string
@@ -125,19 +116,38 @@ export interface RakLokasi {
   barang: number
 }
 
-export interface DenahData {
+/** One blok of the Denah Gudang (a floor or a hall). Saved on its own, with its own versi. */
+export interface DenahBlokData {
+  id: number
+  nama: string
+  urutan: number
   versi: number
   diubah: string | null
   diubah_oleh: { id: string; nama: string } | null
   /** [[x, y], ...] in cm. Empty until the first save. */
   outline: [number, number][]
   rak: DenahRakRow[]
+}
+
+interface DenahData {
+  blok: DenahBlokData[]
+  lokasi: RakLokasi[]
+}
+
+interface DenahBlokResponse {
+  blok: DenahBlokData
   lokasi: RakLokasi[]
 }
 
 export const getDenah = () => json<DenahData>(`${BASE}/denah/`)
-export const saveDenah = (body: { versi: number; outline: [number, number][]; rak: DenahRakRow[] }) =>
-  send<DenahData>(`${BASE}/denah/`, 'PUT', body)
+export const getBlok = (id: number) => json<DenahBlokResponse>(`${BASE}/denah/${id}/`)
+export const createBlok = (nama: string) => send<DenahBlokResponse>(`${BASE}/denah/`, 'POST', { nama })
+export const saveBlok = (id: number, body: { versi: number; outline: [number, number][]; rak: DenahRakRow[] }) =>
+  send<DenahBlokResponse>(`${BASE}/denah/${id}/`, 'PUT', body)
+export const renameBlok = (id: number, nama: string) => send<DenahBlokResponse>(`${BASE}/denah/${id}/`, 'PATCH', { nama })
+export const deleteBlok = async (id: number) => {
+  await request(`${BASE}/denah/${id}/`, { method: 'DELETE' })
+}
 export const ringkasan = () => json<{ belum_di_rak_merah: number; barcode_ganda: number }>(`${BASE}/ringkasan/`)
 export const listLokasi = () => json<Lokasi[]>(`${BASE}/lokasi/`)
 export const listMoves = (params: { page?: number; barang?: string; lokasi?: string; user?: string; dari_tanggal?: string; sampai_tanggal?: string }) =>

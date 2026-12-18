@@ -3,8 +3,8 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
-entity: backend/core/models/documents.py:651
+verified: 2026-12-18 PENDING
+entity: backend/core/models/outbound.py:232
 description: Monthly consignment sales report per KonsinyasiLokasi; takes sold qty off its KonsinyasiStock
 ---
 
@@ -14,15 +14,15 @@ What a consignment store sold in one month. Code: `KonsinyasiPenjualan`, `Konsin
 
 ## Why this shape
 
-Consigned stock stays ours in the KonsinyasiStock of a [KonsinyasiLokasi](../masters/konsinyasi-lokasi.md) until the store reports it sold. A KP posts each line as a negative KonsinyasiStockLog referencing the KP; the KP id is the faktur number. It writes no StockLog: the gudang's stock already went to `OUT01` at the KO agreement (owner, 2026-12-12). One KP per (periode, lokasi); periode is the 1st of the month; qty may not exceed the KonsinyasiStock at the lokasi. It can be entered on a form or from CSV (many groups in one transaction). The behaviour follows the separate `konsinyasi` project.
+Consigned stock stays ours in the KonsinyasiStock of a [KonsinyasiLokasi](../masters/konsinyasi-lokasi.md) until the store reports it sold. A KP posts each line as a negative KonsinyasiStockLog referencing the KP; the KP id is the faktur number. It writes no StockLog: the gudang's stock already went to `OUT01` at the KO agreement (owner, 2026-12-12). One KP per (periode, lokasi); periode is the 1st of the month; qty may not exceed the KonsinyasiStock at the lokasi, minus what an uncounted [KR](../retur/customer-retur.md) there will take (`konsinyasi_tersedia`; owner, 2026-12-18). It can be entered on a form or from CSV (many groups in one transaction). The behaviour follows the separate `konsinyasi` project.
 
 ## Shape
 
-- Header: dokumen PK, periode (day 1, check + save), lokasi FK to KonsinyasiLokasi. `backend/core/models/documents.py:651`
-- Lines: unique per barang, qty ≥ 0, hrg_jual, diskon_persentase. `backend/core/models/documents.py:677`
-- `_check_group` (pair unique, qty ≤ KonsinyasiStock). `backend/core/sales/konsinyasi.py:103`
-- `post_groups` (`post_konsinyasi` −qty). `backend/core/sales/konsinyasi.py:194`
-- Form and CSV entry. `backend/core/sales/konsinyasi.py:231`, `backend/core/sales/csv_import.py:267`
+- Header: dokumen PK, periode (day 1, check + save), lokasi FK to KonsinyasiLokasi. `backend/core/models/outbound.py:232`
+- Lines: unique per barang, qty ≥ 0, hrg_jual, diskon_persentase. `backend/core/models/outbound.py:249`
+- `_check_group` (pair unique, qty ≤ `konsinyasi_tersedia`). `backend/core/sales/konsinyasi.py:104`
+- `post_groups` (`post_konsinyasi` −qty). `backend/core/sales/konsinyasi.py:195`
+- Form and CSV entry. `backend/core/sales/konsinyasi.py:232`, `backend/core/sales/csv_import.py:267`
 
 ## Connected to
 

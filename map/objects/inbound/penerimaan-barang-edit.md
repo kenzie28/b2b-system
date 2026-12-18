@@ -3,8 +3,8 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
-entity: backend/core/models/documents.py:307
+verified: 2026-12-17 PENDING
+entity: backend/core/models/inbound.py:112
 description: Correction of a receipt: Salah Kirim or Barang Rusak, signed qty_delta per line
 ---
 
@@ -18,12 +18,12 @@ A PB is never changed; each PE stacks on top, and the current receipt is the PB 
 
 ## Shape
 
-- Header: dokumen PK, purchase_order FK, tanggal_edit, keterangan (CorrectionReason). `backend/core/models/documents.py:307`
-- Lines: unique (edit, barang), qty_delta signed, dpp_terbaru, ppn_terbaru. `backend/core/models/documents.py:327`
-- `correct` and its line rules. `backend/core/purchasing/service.py:596`, `backend/core/purchasing/service.py:642`
-- `_decrease_for_correction`. `backend/core/purchasing/service.py:466`
-- `current_receipt`. `backend/core/purchasing/service.py:320`
-- A lowered qty writes new PENDING [Saran Purchase Order](saran-purchase-order.md) for the shortfall; the fulfilled ones are not undone (`saran.remake_after_edit`; owner, 2026-12-12). `backend/core/purchasing/service.py:706`
+- Header: dokumen PK, purchase_order FK, tanggal_edit, keterangan (CorrectionReason). `backend/core/models/inbound.py:112`
+- Lines: unique (edit, barang), qty_delta signed, dpp_terbaru, ppn_terbaru. `backend/core/models/inbound.py:132`
+- `correct` and its line rules. `backend/core/purchasing/service.py:577`, `backend/core/purchasing/service.py:623`
+- `_decrease_for_correction`. `backend/core/purchasing/service.py:447`
+- `current_receipt`. `backend/core/purchasing/service.py:301`
+- A lowered qty writes new PENDING [Saran Purchase Order](saran-purchase-order.md) for the shortfall; the fulfilled ones are not undone (`saran.remake_after_edit`; owner, 2026-12-12). `backend/core/purchasing/service.py:687`
 - A zero delta is allowed: a price-only correction (migration 0004). `backend/core/migrations/0004_penerimaan_edit_zero_delta.py`
 
 ## Connected to
@@ -35,7 +35,7 @@ A PB is never changed; each PE stacks on top, and the current receipt is the PB 
 
 ## If you change this
 
-- **Hits:** `correct`, `suggest_correction`, `post_existing_cost`; gudang and rak stock; StockLog negative-qty rule (`backend/core/models/documents.py:1014`); PO detail screen correction form
+- **Hits:** `correct`, `suggest_correction`, `post_existing_cost`; gudang and rak stock; StockLog negative-qty rule (`backend/core/models/stock.py:342`); PO detail screen correction form
 - **Does not hit:** the PB row itself
 
 ## Surfaces

@@ -1,20 +1,19 @@
-import { useCallback, useState } from 'react'
 import type { DragEvent } from 'react'
-import type { DenahData, DenahRakRow } from '../api.ts'
+import type { DenahBlokData, DenahRakRow } from '../api.ts'
 import type { Box, Doc, Pt, Rak } from './geometry.ts'
 import { insideOutline, norm360, rakBox, raksOverlap, selfIntersects } from './geometry.ts'
 
 let lastUid = 0
 export const newUid = () => `r${++lastUid}`
 
-export function fromApi(data: DenahData): Doc {
+export function fromApi(data: Pick<DenahBlokData, 'outline' | 'rak'>): Doc {
   return {
     outline: data.outline.map(([x, y]) => ({ x, y })),
     rak: data.rak.map((row) => ({ ...row, uid: newUid() })),
   }
 }
 
-export function toApiRak(r: Rak): DenahRakRow {
+function toApiRak(r: Rak): DenahRakRow {
   return {
     label: r.label.trim(),
     x: Math.round(r.x),
@@ -34,8 +33,17 @@ export function toApi(doc: Doc, versi: number) {
   }
 }
 
-/** What a save would send, without the versi: equal keys mean nothing to save. */
-export const docKey = (doc: Doc) => JSON.stringify(toApi(doc, 0))
+const keys = new WeakMap<Doc, string>()
+
+/** What a save would send, without the versi: equal keys mean nothing to save. Cached per Doc. */
+export function docKey(doc: Doc) {
+  let key = keys.get(doc)
+  if (key === undefined) {
+    key = JSON.stringify(toApi(doc, 0))
+    keys.set(doc, key)
+  }
+  return key
+}
 
 // Checks ---------------------------------------------------------------------------------
 
@@ -79,9 +87,9 @@ export function check(doc: Doc): Checks {
   }
 }
 
-// History --------------------------------------------------------------------------------
+// History: one per blok ------------------------------------------------------------------
 
-interface History {
+export interface History {
   past: Doc[]
   present: Doc
   future: Doc[]
@@ -93,68 +101,63 @@ interface History {
 const LIMIT = 200
 const MERGE_MS = 1200
 
-export function useHistory(initial: Doc) {
-  const [h, setH] = useState<History>({ past: [], present: initial, future: [], key: null, at: 0 })
+export const newHistory = (doc: Doc): History => ({ past: [], present: doc, future: [], key: null, at: 0 })
 
+function pushed(cur: History, value: Doc, key: string | null, at: number): History {
+  return { past: [...cur.past.slice(-LIMIT + 1), cur.present], present: value, future: [], key, at }
+}
+
+/** The editing calls the canvas and panels make on the blok shown. */
+export interface Editor {
+  doc: Doc
+  canUndo: boolean
+  canRedo: boolean
   /** A finished change: one undo step. */
-  const commit = useCallback((next: Doc | ((doc: Doc) => Doc), key?: string) => {
-    setH((cur) => {
-      const value = typeof next === 'function' ? next(cur.present) : next
-      if (value === cur.present) {
-        return cur
-      }
-      const now = Date.now()
-      if (key && key === cur.key && now - cur.at < MERGE_MS) {
-        return { ...cur, present: value, future: [], at: now }
-      }
-      return { past: [...cur.past.slice(-LIMIT + 1), cur.present], present: value, future: [], key: key ?? null, at: now }
-    })
-  }, [])
-
+  commit: (next: Doc | ((doc: Doc) => Doc), key?: string) => void
   /** A change in progress (a drag): shown, but not an undo step until settle(base). */
-  const preview = useCallback((next: Doc) => setH((cur) => ({ ...cur, present: next })), [])
-
+  preview: (next: Doc) => void
   /** End a drag that started from `base`: one undo step back to it, if anything moved. */
-  const settle = useCallback((base: Doc) => {
-    setH((cur) =>
-      cur.present === base
-        ? cur
-        : { past: [...cur.past.slice(-LIMIT + 1), base], present: cur.present, future: [], key: null, at: 0 },
-    )
-  }, [])
+  settle: (base: Doc) => void
+  undo: () => void
+  redo: () => void
+  reset: (doc: Doc) => void
+}
 
-  const undo = useCallback(() => {
-    setH((cur) =>
-      cur.past.length
-        ? { past: cur.past.slice(0, -1), present: cur.past[cur.past.length - 1], future: [cur.present, ...cur.future], key: null, at: 0 }
-        : cur,
-    )
-  }, [])
-
-  const redo = useCallback(() => {
-    setH((cur) =>
-      cur.future.length
-        ? { past: [...cur.past, cur.present], present: cur.future[0], future: cur.future.slice(1), key: null, at: 0 }
-        : cur,
-    )
-  }, [])
-
-  const reset = useCallback((doc: Doc) => setH({ past: [], present: doc, future: [], key: null, at: 0 }), [])
-
+/** An Editor over one History; `apply` updates that History in the page state. */
+export function makeEditor(h: History, apply: (fn: (h: History) => History) => void): Editor {
   return {
     doc: h.present,
     canUndo: h.past.length > 0,
     canRedo: h.future.length > 0,
-    commit,
-    preview,
-    settle,
-    undo,
-    redo,
-    reset,
+    commit: (next, key) =>
+      apply((cur) => {
+        const value = typeof next === 'function' ? next(cur.present) : next
+        if (value === cur.present) {
+          return cur
+        }
+        const now = Date.now()
+        if (key && key === cur.key && now - cur.at < MERGE_MS) {
+          return { ...cur, present: value, future: [], at: now }
+        }
+        return pushed(cur, value, key ?? null, now)
+      }),
+    preview: (next) => apply((cur) => ({ ...cur, present: next })),
+    settle: (base) => apply((cur) => (cur.present === base ? cur : pushed({ ...cur, present: base }, cur.present, null, 0))),
+    undo: () =>
+      apply((cur) =>
+        cur.past.length
+          ? { past: cur.past.slice(0, -1), present: cur.past[cur.past.length - 1], future: [cur.present, ...cur.future], key: null, at: 0 }
+          : cur,
+      ),
+    redo: () =>
+      apply((cur) =>
+        cur.future.length
+          ? { past: [...cur.past, cur.present], present: cur.future[0], future: cur.future.slice(1), key: null, at: 0 }
+          : cur,
+      ),
+    reset: (doc) => apply(() => newHistory(doc)),
   }
 }
-
-export type Editor = ReturnType<typeof useHistory>
 
 // Drag and drop from the side panel ---------------------------------------------------------
 
@@ -180,7 +183,7 @@ export function endDnd() {
 
 // Unsaved work survives leaving the page ------------------------------------------------------
 
-const DRAFT_KEY = 'b2b-denah-draft'
+const draftKey = (blok: number) => `b2b-denah-draft-${blok}`
 
 export interface Draft {
   versi: number
@@ -189,16 +192,16 @@ export interface Draft {
   rak: Omit<Rak, 'uid'>[]
 }
 
-export function readDraft(): Draft | null {
+export function readDraft(blok: number): Draft | null {
   try {
-    const text = window.localStorage.getItem(DRAFT_KEY)
+    const text = window.localStorage.getItem(draftKey(blok))
     return text ? (JSON.parse(text) as Draft) : null
   } catch {
     return null
   }
 }
 
-export function writeDraft(doc: Doc, versi: number) {
+export function writeDraft(blok: number, doc: Doc, versi: number) {
   try {
     const draft: Draft = {
       versi,
@@ -206,15 +209,15 @@ export function writeDraft(doc: Doc, versi: number) {
       outline: doc.outline,
       rak: doc.rak.map(({ uid: _uid, ...rest }) => rest),
     }
-    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    window.localStorage.setItem(draftKey(blok), JSON.stringify(draft))
   } catch {
     // Storage full or blocked: the draft is only a convenience.
   }
 }
 
-export function clearDraft() {
+export function clearDraft(blok: number) {
   try {
-    window.localStorage.removeItem(DRAFT_KEY)
+    window.localStorage.removeItem(draftKey(blok))
   } catch {
     // ignore
   }

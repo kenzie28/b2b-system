@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-17 PENDING
 entity: backend/core/middleware.py:7
 description: X-Api-Key required on /api/ when API_KEY is set; nginx injects it
 ---
@@ -20,7 +20,7 @@ nginx adds the header, so the key is not in the frontend bundle; it only stops c
 
 - `ApiKeyMiddleware`. `backend/core/middleware.py:7`
 - `API_KEY` setting. `backend/b2b_system/settings.py:181`
-- nginx header. `docker/admin-frontend/nginx.conf.template:20`
+- nginx header, in both frontends' proxies (admin app and warehouse app). `docker/admin-frontend/nginx.conf.template:20`, `docker/warehouse-frontend/nginx.conf.template:33`
 
 ## Connected to
 
@@ -31,7 +31,7 @@ nginx adds the header, so the key is not in the frontend bundle; it only stops c
 
 ## If you change this
 
-- **Hits:** nginx template, `docker/.env`, build / deploy scripts
+- **Hits:** both nginx templates, `docker/.env`, `docker/docker-compose.yml` (passes `API_KEY` to the backend and both frontends), build / deploy scripts
 - **Does not hit:** `/healthz` (not under `/api/`)
 
 ## Surfaces

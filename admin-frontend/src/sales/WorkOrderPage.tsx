@@ -1,35 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, App as AntApp, Button, Card, Descriptions, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { listMasters } from '../masters/api.ts'
-import type { MasterRecord, RowError } from '../masters/types.ts'
-import { formatError } from '../masters/values.ts'
+import { downloadCsv } from '../api/client.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { ErrorAlert } from '../components/Errors.tsx'
+import { titleCase } from '../titleCase.ts'
 import DeliveryEditCard from './DeliveryEditCard.tsx'
 import { FileButton } from './LineGrid.tsx'
-import { titleCase } from '../titleCase.ts'
-import { STATE_COLORS, STATE_LABELS, downloadCsv, errorsOf, getWorkOrder, gridCsv, woGet, woPost } from './api.ts'
+import { STATE_COLORS, STATE_LABELS, getWorkOrder, gridCsv, woGet, woPost } from './api.ts'
 import type { Claim, WorkOrder } from './api.ts'
 
 type Rows = Record<string, unknown>[]
 
 function Errors({ errors }: { errors: RowError[] }) {
-  if (!errors.length) {
-    return null
-  }
-  return (
-    <Alert
-      type="error"
-      showIcon
-      style={{ margin: '8px 0' }}
-      title={
-        <ul className="error-list">
-          {errors.map((error, index) => (
-            <li key={index}>{formatError(error)}</li>
-          ))}
-        </ul>
-      }
-    />
-  )
+  return <ErrorAlert errors={errors} style={{ margin: '8px 0' }} />
+}
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 function CsvButton({ grid, onRows, onErrors }: { grid: string; onRows: (rows: Record<string, string>[]) => void; onErrors: (e: RowError[]) => void }) {
@@ -58,11 +47,6 @@ export default function WorkOrderPage() {
   const [errors, setErrors] = useState<RowError[]>([])
   const [busy, setBusy] = useState(false)
 
-  // Checkout
-  const [packingOptions, setPackingOptions] = useState<MasterRecord[]>([])
-  const [packing, setPacking] = useState<string | undefined>()
-  const [packQty, setPackQty] = useState<Record<string, string>>({})
-  const [checkoutPreview, setCheckoutPreview] = useState<Rows | null>(null)
   // Load
   const [loadPreview, setLoadPreview] = useState<{ lines: Rows; logs: Rows } | null>(null)
   // Agreement
@@ -87,11 +71,6 @@ export default function WorkOrderPage() {
       document.getElementById('delivery-edit')?.scrollIntoView({ behavior: 'smooth' })
     }
   }, [wo, location.hash])
-  useEffect(() => {
-    listMasters('lokasi-stock', { tipe: 'PACKING', aktif: '1', pageSize: 100 })
-      .then((data) => setPackingOptions(data.results))
-      .catch(() => undefined)
-  }, [])
 
   const call = async <T,>(fn: () => Promise<T>, done?: (result: T) => void) => {
     setBusy(true)
@@ -112,9 +91,7 @@ export default function WorkOrderPage() {
     return <div className="page-card"><Errors errors={errors} /></div>
   }
 
-  const openClaims = wo.claims.filter((claim) => claim.qty_sisa > 0)
   const loadedLines = wo.lines.filter((line) => line.qty_ketemu > 0)
-  const packEntries = packQty
   const agreementEntries = diterima
 
   return (
@@ -126,7 +103,7 @@ export default function WorkOrderPage() {
         <div className="toolbar">
           {wo.can_print && (
             <Link to={`/work-orders/${wo.id}/print`} target="_blank">
-              <Button>Print Surat Jalan</Button>
+              <Button>Print Surat Jalan {wo.surat_jalan}</Button>
             </Link>
           )}
           {wo.has_faktur && (
@@ -143,6 +120,18 @@ export default function WorkOrderPage() {
         </Descriptions.Item>
         <Descriptions.Item label="Tanggal">{wo.tanggal}</Descriptions.Item>
         <Descriptions.Item label="User">{wo.user}</Descriptions.Item>
+        <Descriptions.Item label="Picker">
+          {wo.picker ? `${wo.picker}${wo.picker_nama ? ` · ${wo.picker_nama}` : ''}` : '—'}
+        </Descriptions.Item>
+        <Descriptions.Item label="Diterima">{wo.diterima ? formatTime(wo.diterima) : '—'}</Descriptions.Item>
+        <Descriptions.Item label="Picker Selesai">
+          {wo.selesai ? `${formatTime(wo.selesai)}${wo.packing ? ` · ${wo.packing}` : ''}` : '—'}
+        </Descriptions.Item>
+        <Descriptions.Item label="Checker">
+          {wo.checker ? `${wo.checker}${wo.checker_nama ? ` · ${wo.checker_nama}` : ''}` : '—'}
+        </Descriptions.Item>
+        <Descriptions.Item label="Checker Selesai">{wo.checker_selesai ? formatTime(wo.checker_selesai) : '—'}</Descriptions.Item>
+        <Descriptions.Item label="Surat Jalan">{wo.surat_jalan ?? '—'}</Descriptions.Item>
         <Descriptions.Item label="Delivery Edits">
           {wo.delivery_edits.length
             ? wo.delivery_edits.map((de) => `${de.id} (${de.tanggal}, ${titleCase(de.alasan.toLowerCase())})`).join('; ')
@@ -160,118 +149,54 @@ export default function WorkOrderPage() {
           { title: 'Barang', dataIndex: 'barang' },
           { title: 'Nama', dataIndex: 'nama' },
           { title: 'Qty Order', dataIndex: 'qty_order' },
-          { title: 'Qty Ketemu', dataIndex: 'qty_ketemu' },
+          { title: 'Qty Picker', dataIndex: 'qty_dipick' },
+          { title: 'Qty Checker', dataIndex: 'qty_ketemu' },
           { title: 'Hilang', dataIndex: 'qty_hilang' },
           ...(wo.handed_off ? [{ title: 'Qty Terkirim', dataIndex: 'qty_terkirim' }] : []),
         ]}
       />
-      <Typography.Title level={5} style={{ marginTop: 16 }}>Claims (SR)</Typography.Title>
+      <Typography.Title level={5} style={{ marginTop: 16 }}>Reservasi</Typography.Title>
       <Table
         size="small"
         rowKey="id"
         pagination={false}
         dataSource={wo.claims}
         columns={[
-          { title: 'SR', dataIndex: 'id' },
+          { title: 'ID', dataIndex: 'id' },
           { title: 'Barang', render: (_: unknown, claim: Claim) => `${claim.barang} · ${claim.nama}` },
           { title: 'Lokasi', dataIndex: 'lokasi' },
-          { title: 'Qty', dataIndex: 'qty' },
+          { title: 'Qty Reservasi', dataIndex: 'qty_reservasi' },
+          { title: 'Qty Dipakai', dataIndex: 'qty_dipakai' },
+          { title: 'Qty Dibatal', dataIndex: 'qty_dibatal' },
           { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
         ]}
       />
 
-      {wo.can_checkout && (
-        <Card size="small" title="Checkout" style={{ marginTop: 16 }}>
-          <Space style={{ marginBottom: 8 }} wrap>
-            <span>Packing Lokasi</span>
-            <Select
-              style={{ width: 220 }}
-              value={packing}
-              onChange={setPacking}
-              options={packingOptions.map((row) => ({ value: String(row.id), label: `${row.id} · ${row.nama}` }))}
-            />
-            <CsvButton
-              grid="checkout"
-              onErrors={setErrors}
-              onRows={(rows) => setPackQty(Object.fromEntries(rows.map((row) => [row.id, row.qty])))}
-            />
-          </Space>
-          <Table
-            size="small"
-            rowKey="id"
-            pagination={false}
-            dataSource={checkoutPreview ?? (openClaims as unknown as Rows)}
-            columns={[
-              { title: 'SR', dataIndex: 'id' },
-              { title: 'Barang', render: (_: unknown, claim: Record<string, unknown>) => `${claim.barang} · ${claim.nama}` },
-              { title: 'Lokasi', dataIndex: 'lokasi' },
-              { title: 'Qty Sisa', dataIndex: 'qty_sisa' },
-              {
-                title: 'Qty Packed',
-                render: (_: unknown, claim: Record<string, unknown>) => (
-                  <Input
-                    size="small"
-                    style={{ width: 90 }}
-                    value={packQty[String(claim.id)] ?? ''}
-                    onChange={(event) => {
-                      setPackQty({ ...packQty, [String(claim.id)]: event.target.value })
-                      setCheckoutPreview(null)
-                    }}
-                  />
-                ),
-              },
-              { title: 'Missing', dataIndex: 'missing', render: (value: number | null) => (value ? <Tag color="red">{value}</Tag> : value ?? '') },
-              {
-                title: 'Latest Opname',
-                render: (_: unknown, row: Record<string, unknown>) => {
-                  const opname = row.latest_opname as Record<string, unknown> | null | undefined
-                  if (opname === undefined) {
-                    return ''
-                  }
-                  if (!opname) {
-                    return 'none'
-                  }
-                  const short = Number(row.missing ?? 0) > 0
-                  return (
-                    <span className={short ? 'text-danger' : undefined}>
-                      {String(opname.user)} · {String(opname.tanggal)} · komputer {String(opname.qty_komputer)} / fisik {String(opname.qty_fisik)}
-                      {short ? ' — count not fully realized' : ''}
-                    </span>
-                  )
-                },
-              },
-            ]}
-          />
-          <Space style={{ marginTop: 8 }}>
-            <Button
-              onClick={() =>
-                void call(
-                  () => woPost<{ rows: Rows; errors: RowError[] }>(wo.id, 'checkout/preview', { lokasi: packing, entries: packEntries }),
-                  (r) => {
-                    setCheckoutPreview(r.rows)
-                    setErrors(r.errors)
-                  },
-                )
-              }
-            >
-              Review
-            </Button>
-            <Button
-              type="primary"
-              loading={busy}
-              disabled={!checkoutPreview || errors.length > 0}
-              onClick={() =>
-                void call(() => woPost(wo.id, 'checkout', { lokasi: packing, entries: packEntries }), () => {
-                  message.success('Checkout posted.')
-                  setCheckoutPreview(null)
-                  reload()
-                })
-              }
-            >
-              Post Checkout
-            </Button>
-          </Space>
-        </Card>
+      {wo.state === 'PROSES_GUDANG' && (
+        <Alert
+          style={{ marginTop: 16 }}
+          type="info"
+          showIcon
+          title={
+            wo.picker
+              ? `Sedang dikerjakan picker ${wo.picker_nama || wo.picker} di aplikasi gudang.`
+              : 'Menunggu picker: diambil lewat Terima Work Order di aplikasi gudang.'
+          }
+          description="Picker memindahkan barang ke area checker lalu menekan Selesai. Reservasi ditutup saat itu."
+        />
+      )}
+      {wo.state === 'PROSES_CHECKER' && (
+        <Alert
+          style={{ marginTop: 16 }}
+          type="info"
+          showIcon
+          title={
+            wo.checker
+              ? `Sedang dicek oleh ${wo.checker_nama || wo.checker} di aplikasi gudang.`
+              : 'Menunggu checker: diambil lewat Check Work Order di aplikasi gudang.'
+          }
+          description="Checker menghitung tanpa melihat qty work order. Hasil hitungan menjadi qty akhir dan Surat Jalan dibuat; setelah itu Surat Jalan bisa dicetak di sini."
+        />
       )}
 
       {wo.can_load && (
@@ -368,7 +293,7 @@ export default function WorkOrderPage() {
                   type="warning"
                   title={`Mismatch: work order by ${String(agreement.penalty.work_order)}; load by ${(agreement.penalty.load as string[]).join(', ') || '—'}; short packs: ${
                     (agreement.penalty.short_pack as Record<string, string>[])
-                      .map((row) => `${row.barang} (RB ${row.reservasi_batal_user}, opname ${row.stock_opname_user ?? '—'})`)
+                      .map((row) => `${row.barang} (picker ${row.picker ?? '—'}, opname ${row.stock_opname_user ?? '—'})`)
                       .join(', ') || 'none'
                   }`}
                 />

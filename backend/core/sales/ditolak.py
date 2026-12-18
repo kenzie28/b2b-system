@@ -7,10 +7,10 @@ from datetime import datetime
 
 from django.db.models import Q
 
+from core.errors import PostError
 from core.models import OrderDitolak
 
 from .orders import kind_of, load_order
-from .stock import PostError
 
 ORDER_HEADERS = ('sales_order', 'konsinyasi_order', 'transfer_order')
 

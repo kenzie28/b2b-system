@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Alert, App as AntApp, Button, Card, Input, Select, Space, Table, Typography } from 'antd'
-import type { RowError } from '../masters/types.ts'
+import { downloadCsv } from '../api/client.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
 import { titleCase } from '../titleCase.ts'
-import { downloadCsv, errorsOf, woPost } from './api.ts'
+import { woPost } from './api.ts'
 import type { WorkOrder } from './api.ts'
 
 type Preview = {
-  rows: { barang: string; nama: string; qty_asli: number; qty_final: number; qty_selisih: number }[]
+  /** qty_minimal: what a Sales / Online / Transfer Retur holds; the new qty may not go below it. */
+  rows: { barang: string; nama: string; qty_asli: number; qty_final: number; qty_selisih: number; qty_minimal: number }[]
   moves: Record<string, unknown>[]
   destination: string
   back_to: string
@@ -57,7 +60,7 @@ export default function DeliveryEditCard({
     <Card id="delivery-edit" size="small" title="Create Delivery Edit" style={{ marginTop: 16 }}>
       <Typography.Paragraph type="secondary">
         Enter the qty the customer has now. Fewer units come back from the customer; more units are taken from
-        sellable stock.
+        sellable stock. Units a Retur already holds cannot be taken back here (Min after the review).
       </Typography.Paragraph>
       <Space wrap style={{ marginBottom: 8 }}>
         <span>Alasan</span>
@@ -82,6 +85,11 @@ export default function DeliveryEditCard({
           { title: 'Barang', dataIndex: 'barang' },
           { title: 'Nama', dataIndex: 'nama' },
           { title: 'Qty Now', dataIndex: 'qty_terkirim' },
+          {
+            title: 'Min',
+            render: (_: unknown, line: { barang: string }) =>
+              preview?.rows.find((row) => row.barang === line.barang)?.qty_minimal || '',
+          },
           {
             title: 'New Qty',
             render: (_: unknown, line: { barang: string }) => (

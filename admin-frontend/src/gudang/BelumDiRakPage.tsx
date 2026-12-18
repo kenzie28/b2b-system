@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Button, Space, Switch, Table, Tag, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
-import type { RowError } from '../masters/types.ts'
-import { Errors } from '../purchasing/shared.tsx'
-import { belumDiRak, errorsOf, formatUmur, formatWhen } from './api.ts'
-import type { BelumDiRakRow } from './api.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { Errors } from '../components/Errors.tsx'
 import type { PrefillLine } from './PindahPage.tsx'
+import { belumDiRak, formatUmur, formatWhen } from './api.ts'
+import type { BelumDiRakRow } from './api.ts'
 
 /** Stock on the gudang floor with no rak yet. Red after more than 24 hours. */
 export default function BelumDiRakPage() {

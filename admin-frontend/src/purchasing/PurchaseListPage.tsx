@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Button, Input, Pagination, Segmented, Table, Tag, Typography } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { RowError } from '../masters/types.ts'
-import { STATUS_COLORS, STATUS_LABELS, errorsOf, formatMoney, listPurchaseOrders } from './api.ts'
-import type { PoStatus, PurchaseOrder } from './api.ts'
-import { Errors } from './shared.tsx'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { Errors } from '../components/Errors.tsx'
 import { rowLink } from '../components/rowLink.ts'
+import { STATUS_COLORS, STATUS_LABELS, listPurchaseOrders } from './api.ts'
+import type { PoStatus, PurchaseOrder } from './api.ts'
+import { formatMoney } from './money.ts'
 
 export default function PurchaseListPage() {
   const navigate = useNavigate()

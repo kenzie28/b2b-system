@@ -14,7 +14,11 @@ MAX_DATA_ROWS = 50_000
 ADD_MANY_MAX = 100
 PREVIEW_LIMIT = 100
 MONEY_RE = re.compile(r'\d{1,13}(\.\d{1,2})?')
-LOKASI_ID_RE = re.compile(r'[1-9]\d*')
+LOKASI_ID_RE = re.compile(r'[A-Z0-9]{6}')
+BLOKIR_MAX = 99
+# Base units in one packaging tier (BarangKemasan.isi): 1 is the base unit itself.
+ISI_MIN = 2
+ISI_MAX = 2_147_483_647
 
 NOT_SAVED = 'Tidak ada data yang disimpan.'
 NOTHING_TO_INSERT = 'Tidak ada baris untuk disimpan.'
@@ -88,7 +92,7 @@ def default_value(column):
         return (column.default or '0') == '1'
     if column.kind == 'money':
         return Decimal('0.00')
-    if column.kind == 'termin':
+    if column.kind in ('termin', 'blokir'):
         return 0
     if column.kind == 'date':
         if column.default == 'TODAY':
@@ -121,14 +125,30 @@ def parse_column(column, raw):
         value = text.upper()
         message = _validator_message(alnum_id(column.length), value)
         return (None, message) if message else (value, None)
+    if column.kind == 'barang':
+        message = _validator_message(numeric_id(column.length), text)
+        return (None, message) if message else (text, None)
     if column.kind == 'lokasi_customer':
-        if LOKASI_ID_RE.fullmatch(text) is None:
+        value = text.upper()
+        if LOKASI_ID_RE.fullmatch(value) is None:
             return None, 'Id lokasi customer tidak valid.'
+        return value, None
+    if column.kind == 'blokir':
+        if re.fullmatch(r'\d+', text) is None or int(text) > BLOKIR_MAX:
+            return None, f'Harus bilangan bulat dari 0 sampai {BLOKIR_MAX}.'
         return int(text), None
     if column.kind == 'text':
         if column.max_length is not None and len(text) > column.max_length:
             return None, f'Maksimal {column.max_length} karakter.'
         return text, None
+    if column.kind == 'satuan':
+        if column.max_length is not None and len(text) > column.max_length:
+            return None, f'Maksimal {column.max_length} karakter.'
+        return text.upper(), None
+    if column.kind == 'isi':
+        if re.fullmatch(r'\d+', text) is None or not ISI_MIN <= int(text) <= ISI_MAX:
+            return None, f'Harus bilangan bulat dari {ISI_MIN} sampai {ISI_MAX}.'
+        return int(text), None
     if column.kind == 'date':
         try:
             return datetime.strptime(text, '%Y-%m-%d').date(), None

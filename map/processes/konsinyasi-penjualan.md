@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-18 PENDING
 universe: live
 description: Monthly sales per KonsinyasiLokasi, from form or CSV -> one KP per (periode, lokasi) -> KonsinyasiStock down
 consumes: [../objects/masters/konsinyasi-lokasi.md, ../objects/masters/barang.md, ../objects/platform/pending-master-file.md]
@@ -14,7 +14,7 @@ Records what a consignment store sold in a month and takes it out of our stock t
 
 ## Input → Movement → Output
 
-The input is periode (1st of the month), a [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) and lines (barang, qty, hrg_jual, diskon %), from the form or a CSV of many groups. Each (periode, lokasi) must be new and qty may not exceed its KonsinyasiStock. Posting writes one KP per group and a negative KonsinyasiStockLog per line, all in one transaction. No StockLog: the units left the gudang to `OUT01` at the KO agreement.
+The input is periode (1st of the month), a [KonsinyasiLokasi](../objects/masters/konsinyasi-lokasi.md) and lines (barang, qty, hrg_jual, diskon %), from the form or a CSV of many groups. Each (periode, lokasi) must be new and qty may not exceed its KonsinyasiStock minus what an uncounted [Konsinyasi Retur](../objects/retur/customer-retur.md) at the lokasi will take (`konsinyasi_tersedia`; owner, 2026-12-18: one cap). Posting writes one KP per group and a negative KonsinyasiStockLog per line, all in one transaction. No StockLog: the units left the gudang to `OUT01` at the KO agreement.
 
 ## Why this shape
 
@@ -22,12 +22,12 @@ Consigned stock stays ours until reported sold, so the KP is the moment it leave
 
 ## Steps
 
-1. List / form post: `kp_collection` → `create_from_form`. `backend/core/sales/views.py:377`, `backend/core/sales/konsinyasi.py:231`
-2. Form preview: `kp_preview`. `backend/core/sales/views.py:395`
-3. CSV: `kp_import` → `inspect_konsinyasi`; `kp_import_confirm` → `confirm_konsinyasi`. `backend/core/sales/views.py:427`, `backend/core/sales/views.py:441`, `backend/core/sales/csv_import.py:267`
-4. Checks: `_check_group`. `backend/core/sales/konsinyasi.py:103`
-5. Post: `post_groups`. `backend/core/sales/konsinyasi.py:194`
-6. Download: `kp_download`. `backend/core/sales/views.py:414`
+1. List / form post: `kp_collection` → `create_from_form`. `backend/core/sales/views.py:332`, `backend/core/sales/konsinyasi.py:232`
+2. Form preview: `kp_preview`. `backend/core/sales/views.py:350`
+3. CSV: `kp_import` → `inspect_konsinyasi`; `kp_import_confirm` → `confirm_konsinyasi`. `backend/core/sales/views.py:382`, `backend/core/sales/views.py:396`, `backend/core/sales/csv_import.py:267`
+4. Checks: `_check_group` (qty ≤ `konsinyasi_tersedia`). `backend/core/sales/konsinyasi.py:104`, `backend/core/retur/customer.py:165`
+5. Post: `post_groups`. `backend/core/sales/konsinyasi.py:195`
+6. Download: `kp_download`. `backend/core/sales/views.py:369`
 
 ## If you change this
 

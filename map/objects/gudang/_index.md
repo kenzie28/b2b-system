@@ -2,7 +2,8 @@
 # Gudang
 
 - [BarcodeHistori](barcode-histori.md) - One barcode change made by Cetak Barcode, manual or generated (verified)
-- [DenahGudang, DenahRak](denah-gudang.md) - The gudang floor plan: its outline and every rak drawn on it, each rak tied to at most one RAK lokasi; saved whole, with a versi check (verified)
+- [DenahBlok, DenahRak](denah-gudang.md) - The gudang floor plan in blok (one per floor or hall), each with its outline and the rak drawn on it, each rak tied to at most one RAK lokasi; every blok saved on its own with a versi check (verified)
 - [Kunci](kunci.md) - Named lock rows; a post selects one FOR UPDATE to run one at a time (Cetak Barcode, Denah Gudang save) (verified)
 - [OpnameAkses](opname-akses.md) - The one Opname module password (hashed); unlock is per session with a lockout (verified)
-- [TugasOpname](tugas-opname.md) - Who counts one lokasi in one month; past months are read only (verified)
+- [OpnamePercobaan](opname-percobaan.md) - Each try (at most three) at counting one barang on a Tugas Opname's rak; the final try links its StockOpname (verified)
+- [TugasOpname](tugas-opname.md) - Who counts one rak in one month (rak only since 2026-12-17); the warehouse app's Opname counts it; past months are read only (verified)

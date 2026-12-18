@@ -3,8 +3,8 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
-entity: backend/core/models/documents.py:465
+verified: 2026-12-18 PENDING
+entity: backend/core/models/outbound.py:138
 description: Online store order; created only from CSV and allocated at once; no customer, no min_qty_diminta, never PENDING
 ---
 
@@ -18,16 +18,16 @@ An OO has an [online-store](../masters/online-store.md) instead of a customer lo
 
 ## Shape
 
-- Header: dokumen PK, tanggal, online_store FK. `backend/core/models/documents.py:465`
-- Lines: unique per barang, `qty_diminta` ≥ 0, `qty_komputer` / `qty_alokasi` (same constraints as SO/KO/TO, without the min rule), hrg_jual, diskon_nominal. `backend/core/models/documents.py:480`
+- Header: dokumen PK, tanggal, online_store FK. `backend/core/models/outbound.py:138`
+- Lines: unique per barang, `qty_diminta` ≥ 0, `qty_komputer` / `qty_alokasi` (same constraints as SO/KO/TO, without the min rule), hrg_jual, diskon_nominal. `backend/core/models/outbound.py:153`
 - Kind `OO`. `backend/core/sales/orders.py:81`
-- Line parse: hrg_jual defaults to `hrg_retail`; diskon_nominal ≤ hrg_jual × qty_diminta. `backend/core/sales/orders.py:301`
+- Line parse: hrg_jual defaults to `hrg_retail`; diskon_nominal ≤ hrg_jual × qty_diminta. `backend/core/sales/orders.py:300`
 
 ## Connected to
 
 - **owns:** OnlineOrderDetail
 - **owned-by:** [online-store](../masters/online-store.md)
-- **joins:** [work-order](work-order.md); [order-ditolak](order-ditolak.md); [reference-document](../documents/reference-document.md)
+- **joins:** [work-order](work-order.md); [order-ditolak](order-ditolak.md); [reference-document](../documents/reference-document.md); [customer-retur](../retur/customer-retur.md) (OR; its Nota Retur prorates the line's `diskon_nominal` share)
 - **looks-like-but-is-not:** [outbound-orders](outbound-orders.md)
 
 ## If you change this
@@ -40,6 +40,7 @@ An OO has an [online-store](../masters/online-store.md) instead of a customer lo
 | Surface | Role |
 |---|---|
 | Penjualan → Online Order | read; New OO opens the CSV import |
+| Order detail (closed OO) | Online Retur links and **Create Retur** |
 
 ## See
 

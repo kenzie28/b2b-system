@@ -8,7 +8,7 @@ export interface B2bUser {
   can_dismiss_saran?: boolean
 }
 
-export type ErrorField = 'karyawan_id' | 'password' | 'new_password'
+type ErrorField = 'karyawan_id' | 'password' | 'new_password'
 
 export class ApiError extends Error {
   status: number

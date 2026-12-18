@@ -1,25 +1,7 @@
 import dayjs from 'dayjs'
-import type { ChildSpec, Column, RowError } from './types.ts'
+import type { ChildSpec, Column } from './types.ts'
 
-export function formatError(error: RowError): string {
-  const parts: string[] = []
-  if (error.row != null) {
-    parts.push(`row ${error.row}`)
-  }
-  if (error.child) {
-    parts.push(error.child)
-  }
-  if (error.index != null) {
-    parts.push(String(error.index + 1))
-  }
-  if (error.field) {
-    parts.push(error.field)
-  }
-  const where = parts.join(' ')
-  return where ? `${where}: ${error.message}` : error.message
-}
-
-export function isBlankValue(column: Column, value: unknown): boolean {
+function isBlankValue(column: Column, value: unknown): boolean {
   if (value == null || value === '') {
     return true
   }
@@ -73,7 +55,7 @@ export function recordToForm(columns: Column[], record: Record<string, unknown>)
   return values
 }
 
-export function toPayload(column: Column, value: unknown): unknown {
+function toPayload(column: Column, value: unknown): unknown {
   if (value == null || value === '') {
     return ''
   }
@@ -86,7 +68,7 @@ export function toPayload(column: Column, value: unknown): unknown {
   if (column.kind === 'boolean') {
     return Boolean(value)
   }
-  if (column.kind === 'money' || column.kind === 'termin' || column.kind === 'lokasi_customer') {
+  if (column.kind === 'money' || column.kind === 'termin' || column.kind === 'lokasi_customer' || column.kind === 'isi' || column.kind === 'blokir') {
     return String(value)
   }
   return value

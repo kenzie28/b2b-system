@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from django.db import transaction
 
+from core.errors import PostError
 from core.models import (
     Barang,
     KonsinyasiLokasi,
@@ -16,9 +17,9 @@ from core.models import (
     ReferenceDocument,
 )
 from core.registration.parsing import as_text
+from core.stock import lock_barang, post_konsinyasi, round_money
 
 from .orders import MAX_FORM_LINES, _Errors, parse_date, parse_money, parse_percent
-from .stock import PostError, konsinyasi_qty, lock_barang, post_konsinyasi, round_money
 
 KP_LINE_FIELDS = ('barang', 'qty', 'hrg_jual', 'diskon_persentase')
 
@@ -101,7 +102,9 @@ def _parse_line(raw, errors, row=None, index=None, cache=None):
 
 
 def _check_group(periode, lokasi, lines, errors, rows=None):
-    """Pair not yet posted, barang unique, qty within KonsinyasiStock at the lokasi."""
+    """Pair not yet posted, barang unique, qty within KonsinyasiStock at the lokasi (less open KR)."""
+    from core.retur.customer import konsinyasi_tersedia
+
     rows = rows or [None] * len(lines)
     if KonsinyasiPenjualan.objects.filter(periode=periode, lokasi=lokasi).exists():
         errors.add(
@@ -119,7 +122,8 @@ def _check_group(periode, lokasi, lines, errors, rows=None):
             continue
         seen.add(barang.pk)
         if line['qty'] is not None:
-            available = konsinyasi_qty(barang.pk, lokasi.pk)
+            # Minus what KR not counted yet will take (owner, 2026-12-18: one cap with the retur).
+            available = konsinyasi_tersedia(barang.pk, lokasi.pk)
             if line['qty'] > available:
                 errors.add(
                     f'Qty melebihi stock {available} di {lokasi.pk}.',

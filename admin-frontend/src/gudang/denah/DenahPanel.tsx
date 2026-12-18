@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, Input, InputNumber, Popconfirm, Segmented, Select, Tag, Tooltip, Typography } from 'antd'
-import { createMaster, errorsOf } from '../../masters/api.ts'
-import type { RowError } from '../../masters/types.ts'
-import { Errors } from '../../purchasing/shared.tsx'
+import { errorsOf } from '../../api/errors.ts'
+import type { RowError } from '../../api/errors.ts'
+import { Errors } from '../../components/Errors.tsx'
+import { createMaster } from '../../masters/api.ts'
 import { stockPerLokasi } from '../api.ts'
 import type { RakLokasi, StockRow } from '../api.ts'
-import type { Doc, Pt, Rak } from './geometry.ts'
 import { MAX_UKURAN, MIN_UKURAN, boxOf, fmtM, fmtM2, polygonArea } from './geometry.ts'
-import type { Checks } from './model.ts'
+import type { Doc, Pt, Rak } from './geometry.ts'
 import { endDnd, startDnd } from './model.ts'
+import type { Checks } from './model.ts'
 
 export type AlignKind = 'kiri' | 'tengahX' | 'kanan' | 'atas' | 'tengahY' | 'bawah'
 
@@ -42,6 +43,15 @@ export interface Refused {
   message: string
 }
 
+/** Where a RAK lokasi stands: on the blok shown (`here`) or on another blok, named `blok`. */
+interface Placed {
+  here: boolean
+  blok: string
+}
+
+/** Lokasi id to where it stands, across every blok. */
+export type PlacedMap = Map<string, Placed>
+
 const FIELD_LABEL: Record<string, string> = {
   x: 'X',
   y: 'Y',
@@ -53,7 +63,7 @@ const FIELD_LABEL: Record<string, string> = {
   outline: 'Bentuk gudang',
 }
 
-export const rakName = (r: Rak, index: number) => r.lokasi ?? (r.label || `Rak #${index + 1}`)
+const rakName = (r: Rak, index: number) => r.lokasi ?? (r.label || `Rak #${index + 1}`)
 
 const toM = (cm: number) => Math.round(cm) / 100
 const toCm = (m: number | null) => (m === null ? null : Math.round(m * 100))
@@ -85,7 +95,7 @@ function lokasiLabel(row: RakLokasi) {
 
 // Lokasi select -------------------------------------------------------------------------------
 
-export function LokasiSelect({
+function LokasiSelect({
   value,
   lokasi,
   placed,
@@ -94,7 +104,7 @@ export function LokasiSelect({
 }: {
   value: string | null
   lokasi: RakLokasi[]
-  placed: Map<string, number>
+  placed: PlacedMap
   onChange: (id: string | null) => void
   placeholder?: string
 }) {
@@ -107,15 +117,21 @@ export function LokasiSelect({
       style={{ width: '100%' }}
       optionFilterProp="label"
       onChange={(id?: string) => onChange(id ?? null)}
-      options={lokasi.map((row) => ({
-        value: row.id,
-        label: `${lokasiLabel(row)}${placed.has(row.id) && row.id !== value ? ' — sudah di denah' : ''}`,
-      }))}
+      options={lokasi.map((row) => {
+        const at = placed.get(row.id)
+        const away = !!at && !at.here
+        return {
+          value: row.id,
+          // A lokasi on another blok must be freed there first; one here may move to this rak.
+          disabled: away && row.id !== value,
+          label: `${lokasiLabel(row)}${away ? ` — di ${at.blok}` : at && row.id !== value ? ' — sudah di denah' : ''}`,
+        }
+      })}
     />
   )
 }
 
-export function NewLokasiForm({ onCreated }: { onCreated: (row: RakLokasi) => void }) {
+function NewLokasiForm({ onCreated }: { onCreated: (row: RakLokasi) => void }) {
   const [id, setId] = useState('')
   const [nama, setNama] = useState('')
   const [busy, setBusy] = useState(false)
@@ -203,7 +219,7 @@ export function RakPanel({
   index: number
   lokasi: RakLokasi[]
   byId: Map<string, RakLokasi>
-  placed: Map<string, number>
+  placed: PlacedMap
   actions: Actions
 }) {
   const [count, setCount] = useState(4)
@@ -344,7 +360,7 @@ export function MultiPanel({
 }: {
   raks: Rak[]
   lokasi: RakLokasi[]
-  placed: Map<string, number>
+  placed: PlacedMap
   actions: Actions
 }) {
   const [start, setStart] = useState<string>()
@@ -499,7 +515,7 @@ export function PalettePanel({
           Seret kotak di atas ke denah, atau seret lokasi dari tab Lokasi: raknya langsung tertaut.
         </Typography.Text>
       </Section>
-      <Section title="Gudang">
+      <Section title="Blok ini">
         <div className="denah-stats">
           <span>Luas</span>
           <b>{area ? fmtM2(area) : '-'}</b>
@@ -639,7 +655,7 @@ export function LokasiPanel({
   actions,
 }: {
   lokasi: RakLokasi[]
-  placed: Map<string, number>
+  placed: PlacedMap
   actions: Actions
 }) {
   const [filter, setFilter] = useState<'belum' | 'sudah' | 'semua'>('belum')
@@ -684,14 +700,14 @@ export function LokasiPanel({
       </Section>
       <ul className="denah-lokasi-list">
         {rows.map((row) => {
-          const onPlan = placed.has(row.id)
+          const at = placed.get(row.id)
           return (
             <li
               key={row.id}
-              draggable
+              draggable={!at || at.here}
               onDragStart={(event) => startDnd(event, { kind: 'lokasi', id: row.id })}
               onDragEnd={endDnd}
-              className={onPlan ? 'denah-chip on-plan' : 'denah-chip'}
+              className={at ? 'denah-chip on-plan' : 'denah-chip'}
             >
               <span className="denah-grip" aria-hidden="true">
                 ⠿
@@ -701,9 +717,10 @@ export function LokasiPanel({
                 <small>
                   {row.qty} pcs · {row.barang} barang
                   {row.aktif ? '' : ' · nonaktif'}
+                  {at && !at.here ? ` · di ${at.blok}` : ''}
                 </small>
               </span>
-              {onPlan ? (
+              {at ? (
                 <Button size="small" type="link" onClick={() => actions.focusLokasi(row.id)}>
                   Lihat
                 </Button>
@@ -734,7 +751,7 @@ export function PeriksaPanel({
   doc: Doc
   checks: Checks
   lokasi: RakLokasi[]
-  placed: Map<string, number>
+  placed: PlacedMap
   errors: Refused[]
   actions: Actions
 }) {

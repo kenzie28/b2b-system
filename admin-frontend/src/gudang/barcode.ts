@@ -11,7 +11,7 @@ function invert(bits: string) {
   return bits.replace(/./g, (bit) => (bit === '0' ? '1' : '0'))
 }
 
-export function ean13CheckDigit(first12: string) {
+function ean13CheckDigit(first12: string) {
   let total = 0
   for (let index = 0; index < 12; index += 1) {
     total += Number(first12[index]) * (index % 2 === 0 ? 1 : 3)
@@ -19,7 +19,7 @@ export function ean13CheckDigit(first12: string) {
   return String((10 - (total % 10)) % 10)
 }
 
-export function isEan13(code: string) {
+function isEan13(code: string) {
   return /^\d{13}$/.test(code) && ean13CheckDigit(code.slice(0, 12)) === code[12]
 }
 

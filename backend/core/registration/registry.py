@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 
 from core.models import (
     Barang,
+    BarangKemasan,
     Customer,
     CustomerPIC,
     KonsinyasiLokasi,
@@ -52,8 +53,10 @@ class Spec:
     # The required PIC child (owner, 2026-12-13: a supplier or customer always has at least one PIC).
     # Its columns ride along in the parent's CSV and Add Many rows as pic_<name>, one PIC per row.
     pic_child: str | None = None
-    # A child's tab on its parent's detail page (Detail, PIC, Lokasi).
+    # A child's tab on its parent's detail page (Detail, PIC, Lokasi, Kemasan).
     tab_label: str | None = None
+    # A row may be deleted from its detail route. Only rows nothing points at (Kemasan).
+    deletable: bool = False
     select_related: tuple[str, ...] = ()
     prefetch: tuple[str, ...] = ()
 
@@ -163,8 +166,11 @@ SPECS = {
         label='Lokasi Customer',
         path='customer-lokasi',
         model=LokasiCustomer,
+        # A 6-char code (owner, 2026-12-18), app80's id_cust for the rows the transformer copies.
         columns=(
+            _col('id', 'alnum_id', required=True, length=6, max_length=6, immutable=True),
             _col('customer', 'customer', required=True, length=6, max_length=6, model_field='customer_id'),
+            _col('nama', 'text', required=True, max_length=200),
             _col('alamat_toko', 'text', required=True, long_text=True),
             _col('alamat_kirim', 'text', required=True, long_text=True),
             _col('nama_pic', 'text', required=True, max_length=150),
@@ -176,8 +182,7 @@ SPECS = {
         form_key='lokasi',
         tab_label='Lokasi',
         duplicate_fields=('customer', 'alamat_toko', 'alamat_kirim', 'nama_pic'),
-        search_fields=('customer__id', 'customer__nama', 'nama_pic', 'alamat_toko', 'alamat_kirim'),
-        business_id=False,
+        search_fields=('id', 'nama', 'customer__id', 'customer__nama', 'nama_pic', 'alamat_toko', 'alamat_kirim'),
         select_related=('customer',),
     ),
     'barang': Spec(
@@ -206,14 +211,45 @@ SPECS = {
             _col('hrg_beli_rata_rata', 'money', default='0'),
             _col('hrg_retail', 'money', default='0'),
             _col('aktif', 'boolean', default='1'),
+            # app80's blokir code (owner, 2026-12-18): 0 = not blocked, 1-10 name the reason.
+            _col('blokir', 'blokir', default='0'),
             _col('keterangan', 'text', long_text=True),
         ),
         search_fields=('id', 'nama', 'barcode'),
         filters=('aktif',),
         list_columns=('id', 'nama', 'supplier_default', 'aktif'),
         read_only=('supplier_terakhir', 'supplier_history'),
+        children=('barang_kemasan',),
         select_related=('supplier_default', 'supplier_terakhir'),
-        prefetch=('supplier_links',),
+        prefetch=('supplier_links', 'kemasan'),
+    ),
+    # Packaging tiers above the barang's base unit (owner, 2026-12-17). isi counts base units;
+    # rincian (read only) shows it as units of the next smaller tier, e.g. BOX 120 = 10 PACK.
+    'barang_kemasan': Spec(
+        key='barang_kemasan',
+        label='Kemasan',
+        path='barang-kemasan',
+        model=BarangKemasan,
+        columns=(
+            _col(
+                'barang',
+                'barang',
+                required=True,
+                length=7,
+                max_length=7,
+                model_field='barang_id',
+                locked_after_create=True,
+            ),
+            _col('satuan', 'satuan', required=True, max_length=10),
+            _col('isi', 'isi', required=True),
+        ),
+        parent_field='barang',
+        form_key='kemasan',
+        tab_label='Kemasan',
+        read_only=('rincian',),
+        business_id=False,
+        deletable=True,
+        select_related=('barang',),
     ),
     'lokasi_stock': Spec(
         key='lokasi_stock',
@@ -294,10 +330,3 @@ def pic_columns(spec):
 
 def csv_spec(spec):
     return CsvSpec(spec.columns + pic_columns(spec)) if spec.pic_child else spec
-
-
-def get_spec(key):
-    try:
-        return SPECS[key]
-    except KeyError as exc:
-        raise KeyError(key) from exc

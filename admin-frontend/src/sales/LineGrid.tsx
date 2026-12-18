@@ -1,8 +1,8 @@
 import { useRef } from 'react'
 import { Button, Input, Table } from 'antd'
-import type { RowError } from '../masters/types.ts'
-import { gridCsv } from './api.ts'
+import type { RowError } from '../api/errors.ts'
 import { titleCase } from '../titleCase.ts'
+import { gridCsv } from './api.ts'
 
 export type GridRow = Record<string, string>
 

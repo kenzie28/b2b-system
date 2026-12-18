@@ -4,7 +4,9 @@ import {
   App as AntApp,
   Badge,
   Button,
+  Input,
   InputNumber,
+  Modal,
   Popconfirm,
   Segmented,
   Select,
@@ -15,16 +17,16 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { MasterApiError } from '../../masters/api.ts'
-import type { RowError } from '../../masters/types.ts'
-import { Errors } from '../../purchasing/shared.tsx'
-import { errorsOf, formatWhen, getDenah, saveDenah } from '../api.ts'
-import type { DenahData, RakLokasi } from '../api.ts'
+import { RequestError } from '../../api/client.ts'
+import { errorsOf } from '../../api/errors.ts'
+import type { RowError } from '../../api/errors.ts'
+import { Errors } from '../../components/Errors.tsx'
+import { createBlok, deleteBlok, formatWhen, getBlok, getDenah, renameBlok, saveBlok } from '../api.ts'
+import type { DenahBlokData, RakLokasi } from '../api.ts'
 import DenahCanvas, { MAX_SCALE, MIN_SCALE, fitView } from './DenahCanvas.tsx'
 import type { Mode, Tool, View } from './DenahCanvas.tsx'
 import { BentukPanel, LokasiPanel, MultiPanel, PalettePanel, PeriksaPanel, RakPanel } from './DenahPanel.tsx'
-import type { Actions, AlignKind, Refused } from './DenahPanel.tsx'
-import type { Doc, Pt, Rak } from './geometry.ts'
+import type { Actions, AlignKind, PlacedMap, Refused } from './DenahPanel.tsx'
 import {
   BATAS,
   boxOf,
@@ -39,10 +41,26 @@ import {
   snap,
   unionBox,
 } from './geometry.ts'
-import type { Draft } from './model.ts'
-import { check, clearDraft, docKey, draftDoc, fromApi, newUid, readDraft, toApi, useHistory, writeDraft } from './model.ts'
+import type { Doc, Pt, Rak } from './geometry.ts'
+import {
+  check,
+  clearDraft,
+  docKey,
+  draftDoc,
+  fromApi,
+  makeEditor,
+  newHistory,
+  newUid,
+  readDraft,
+  toApi,
+  writeDraft,
+} from './model.ts'
+import type { Draft, History } from './model.ts'
 
 const EMPTY: Doc = { outline: [], rak: [] }
+const EMPTY_HISTORY = newHistory(EMPTY)
+const NO_ERRORS: Refused[] = []
+const NO_REFUSED = new Map<string, Rak>()
 const SNAPS = [
   { value: 0, label: 'Tanpa grid' },
   { value: 5, label: 'Grid 5 cm' },
@@ -53,25 +71,66 @@ const SNAPS = [
 ]
 const PASTE_OFFSET = 50
 
+/** Keys typed into a field or a dialog are not plan shortcuts. */
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null
-  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
+  return (
+    !!el &&
+    (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !!el.closest?.('.ant-modal, .ant-popover'))
+  )
 }
 
-/** Draw the gudang from above: its walls and every rak, each rak tied to its LokasiStock. */
+/**
+ * One blok as the page holds it. Each blok keeps its own undo history, saved copy and refused rows,
+ * so switching blok loses nothing; each is saved on its own.
+ */
+interface BlokState {
+  id: number
+  /** The blok as last loaded or saved: its versi is the one the next save is made from. */
+  server: DenahBlokData
+  history: History
+  savedKey: string
+  errors: Refused[]
+  /** Rak the server refused at the last save, as they were sent: one stays red until it is edited. */
+  refusedRak: Map<string, Rak>
+  conflict: boolean
+  draft: Draft | null
+}
+
+function blokState(server: DenahBlokData): BlokState {
+  const loaded = fromApi(server)
+  const stored = readDraft(server.id)
+  let draft: Draft | null = null
+  if (stored && stored.versi === server.versi && docKey(draftDoc(stored)) !== docKey(loaded)) {
+    draft = stored
+  } else {
+    clearDraft(server.id)
+  }
+  return {
+    id: server.id,
+    server,
+    history: newHistory(loaded),
+    savedKey: docKey(loaded),
+    errors: NO_ERRORS,
+    refusedRak: NO_REFUSED,
+    conflict: false,
+    draft,
+  }
+}
+
+const isDirty = (b: BlokState) => docKey(b.history.present) !== b.savedKey
+
+/** Draw the gudang from above, one blok (floor) at a time: its walls and every rak, each tied to its LokasiStock. */
 export default function DenahPage() {
-  const { message } = AntApp.useApp()
-  const editor = useHistory(EMPTY)
-  const { doc, commit } = editor
-  const [data, setData] = useState<DenahData | null>(null)
-  const [savedKey, setSavedKey] = useState(() => docKey(EMPTY))
+  const { message, modal } = AntApp.useApp()
+  const [bloks, setBloks] = useState<BlokState[] | null>(null)
+  const [activeId, setActiveId] = useState<number | null>(null)
+  const [lokasi, setLokasi] = useState<RakLokasi[]>([])
   const [loadErrors, setLoadErrors] = useState<RowError[]>([])
-  const [errors, setErrors] = useState<Refused[]>([])
-  // Rak the server refused at the last save, as they were sent: one stays red until it is edited.
-  const [refusedRak, setRefusedRak] = useState<Map<string, Rak>>(() => new Map())
-  const [saving, setSaving] = useState(false)
-  const [conflict, setConflict] = useState(false)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [saving, setSaving] = useState<number | null>(null)
+  const [namaDialog, setNamaDialog] = useState<{ blok: number | null; nama: string } | null>(null)
+  const [namaErrors, setNamaErrors] = useState<RowError[]>([])
+  const [namaBusy, setNamaBusy] = useState(false)
   const [mode, setMode] = useState<Mode>('rak')
   const [tool, setTool] = useState<Tool>('pilih')
   const [selected, setSelected] = useState<string[]>([])
@@ -87,17 +146,75 @@ export default function DenahPage() {
   const clipboard = useRef<Rak[]>([])
   const pasteCount = useRef(0)
   const fitPending = useRef(false)
+  const focusPending = useRef<string | null>(null)
+  const views = useRef(new Map<number, View>())
   const bodyRef = useRef<HTMLDivElement>(null)
 
-  const checks = useMemo(() => check(doc), [doc])
-  const key = useMemo(() => docKey(doc), [doc])
-  const dirty = data !== null && key !== savedKey
-  const lokasi = useMemo(() => data?.lokasi ?? [], [data])
-  const byId = useMemo(() => new Map(lokasi.map((row) => [row.id, row])), [lokasi])
-  const placed = useMemo(
-    () => new Map(doc.rak.flatMap((r, i) => (r.lokasi ? [[r.lokasi, i] as [string, number]] : []))),
-    [doc.rak],
+  /** Change one blok; the list stays the same object when nothing changed. */
+  const patchBlok = useCallback((id: number, fn: (b: BlokState) => BlokState) => {
+    setBloks((list) => {
+      if (!list) {
+        return list
+      }
+      let changed = false
+      const next = list.map((b) => {
+        if (b.id !== id) {
+          return b
+        }
+        const updated = fn(b)
+        changed ||= updated !== b
+        return updated
+      })
+      return changed ? next : list
+    })
+  }, [])
+
+  const active = bloks?.find((b) => b.id === activeId) ?? null
+  const activeRef = useRef(activeId)
+  activeRef.current = activeId
+  const editor = useMemo(
+    () =>
+      makeEditor(active?.history ?? EMPTY_HISTORY, (fn) => {
+        if (activeId !== null) {
+          patchBlok(activeId, (b) => {
+            const history = fn(b.history)
+            return history === b.history ? b : { ...b, history }
+          })
+        }
+      }),
+    [active?.history, activeId, patchBlok],
   )
+  const { doc, commit } = editor
+  const data = active?.server ?? null
+  const errors = active?.errors ?? NO_ERRORS
+  const refusedRak = active?.refusedRak ?? NO_REFUSED
+  const conflict = active?.conflict ?? false
+  const draft = active?.draft ?? null
+
+  const checks = useMemo(() => check(doc), [doc])
+  const dirty = active !== null && isDirty(active)
+  const dirtyIds = useMemo(() => new Set((bloks ?? []).filter(isDirty).map((b) => b.id)), [bloks])
+  const byId = useMemo(() => new Map(lokasi.map((row) => [row.id, row])), [lokasi])
+  // Every lokasi on the plan. Another blok counts what it has now and what it last saved: either
+  // way the lokasi is not free until that blok lets it go and is saved.
+  const placed: PlacedMap = useMemo(() => {
+    const map: PlacedMap = new Map()
+    for (const b of bloks ?? []) {
+      if (b.id !== activeId) {
+        for (const r of [...b.server.rak, ...b.history.present.rak]) {
+          if (r.lokasi) {
+            map.set(r.lokasi, { here: false, blok: b.server.nama })
+          }
+        }
+      }
+    }
+    for (const r of doc.rak) {
+      if (r.lokasi) {
+        map.set(r.lokasi, { here: true, blok: data?.nama ?? '' })
+      }
+    }
+    return map
+  }, [bloks, activeId, doc.rak, data?.nama])
   const selectedSet = useMemo(() => new Set(selected), [selected])
   const flagged = useMemo(
     () => new Set(doc.rak.filter((r) => refusedRak.get(r.uid) === r).map((r) => r.uid)),
@@ -108,36 +225,23 @@ export default function DenahPage() {
 
   // Loading, saving, drafts ------------------------------------------------------------------
 
-  const load = useCallback(async () => {
-    try {
-      const next = await getDenah()
-      const loaded = fromApi(next)
-      setData(next)
-      editor.reset(loaded)
-      setSavedKey(docKey(loaded))
-      setSelected([])
-      setVertex(null)
-      setDrawing(null)
-      setErrors([])
-      setRefusedRak(new Map())
-      setConflict(false)
-      setLoadErrors([])
-      fitPending.current = true
-      const stored = readDraft()
-      if (stored && stored.versi === next.versi && docKey(draftDoc(stored)) !== docKey(loaded)) {
-        setDraft(stored)
-      } else {
-        clearDraft()
-        setDraft(null)
-      }
-    } catch (error: unknown) {
-      setLoadErrors(errorsOf(error))
-    }
-  }, []) // editor.reset is stable
-
   useEffect(() => {
-    void load()
-  }, [load])
+    let live = true
+    getDenah()
+      .then((next) => {
+        if (!live) {
+          return
+        }
+        setLokasi(next.lokasi)
+        setBloks(next.blok.map(blokState))
+        setActiveId(next.blok[0]?.id ?? null)
+        fitPending.current = true
+      })
+      .catch((error: unknown) => live && setLoadErrors(errorsOf(error)))
+    return () => {
+      live = false
+    }
+  }, [])
 
   const fit = useCallback(
     (target: Doc = doc) => {
@@ -149,23 +253,25 @@ export default function DenahPage() {
   )
 
   useEffect(() => {
-    if (fitPending.current && data) {
+    if (fitPending.current && active) {
       fitPending.current = false
       fit()
     }
-  }, [data, fit])
+  }, [active, fit])
 
-  // Keep unsaved work in the browser, so leaving the page does not lose it.
+  // Keep unsaved work in the browser, one draft per blok, so leaving the page does not lose it.
+  const activeVersi = data?.versi ?? 0
   useEffect(() => {
-    if (!data || draft) {
+    if (activeId === null || draft) {
       return
     }
-    const timer = window.setTimeout(() => (dirty ? writeDraft(doc, data.versi) : clearDraft()), 400)
+    const timer = window.setTimeout(() => (dirty ? writeDraft(activeId, doc, activeVersi) : clearDraft(activeId)), 400)
     return () => window.clearTimeout(timer)
-  }, [doc, dirty, data, draft])
+  }, [doc, dirty, activeId, activeVersi, draft])
 
+  const anyDirty = dirtyIds.size > 0
   useEffect(() => {
-    if (!dirty) {
+    if (!anyDirty) {
       return
     }
     const warn = (event: BeforeUnloadEvent) => {
@@ -173,10 +279,37 @@ export default function DenahPage() {
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [anyDirty])
+
+  function showBlok(id: number | null) {
+    setActiveId(id)
+    setSelected([])
+    setVertex(null)
+    setDrawing(null)
+    const kept = id === null ? undefined : views.current.get(id)
+    if (kept) {
+      setView(kept)
+    } else {
+      fitPending.current = true
+    }
+  }
+
+  /** Show another blok. Its history, view and unsaved changes are as it was left. */
+  function switchBlok(id: number, lokasiId?: string) {
+    if (id !== activeId) {
+      if (active) {
+        views.current.set(active.id, view)
+        if (dirty && !draft) {
+          writeDraft(active.id, doc, active.server.versi)
+        }
+      }
+      showBlok(id)
+    }
+    focusPending.current = lokasiId ?? null
+  }
 
   async function save() {
-    if (!data || saving) {
+    if (!active || saving === active.id) {
       return
     }
     if (drawing) {
@@ -193,19 +326,19 @@ export default function DenahPage() {
       setTab('periksa')
       return
     }
-    setSaving(true)
-    setErrors([])
-    setRefusedRak(new Map())
+    const { id, server } = active
+    setSaving(id)
+    patchBlok(id, (b) => ({ ...b, errors: NO_ERRORS, refusedRak: NO_REFUSED }))
     const sent = doc
     try {
-      const next = await saveDenah(toApi(sent, data.versi))
-      setData(next)
-      setSavedKey(docKey(sent))
-      clearDraft()
-      message.success(`Denah tersimpan (versi ${next.versi}).`)
+      const next = await saveBlok(id, toApi(sent, server.versi))
+      setLokasi(next.lokasi)
+      patchBlok(id, (b) => ({ ...b, server: next.blok, savedKey: docKey(sent), draft: null }))
+      clearDraft(id)
+      message.success(`${next.blok.nama} tersimpan (versi ${next.blok.versi}).`)
     } catch (error: unknown) {
-      if (error instanceof MasterApiError && error.status === 409) {
-        setConflict(true)
+      if (error instanceof RequestError && error.status === 409) {
+        patchBlok(id, (b) => ({ ...b, conflict: true }))
         return
       }
       // Name each refused rak by its uid: list positions mean nothing to the user.
@@ -214,38 +347,144 @@ export default function DenahPage() {
         field: item.field,
         message: item.message,
       }))
-      setErrors(found)
-      setRefusedRak(new Map(sent.rak.filter((r) => found.some((item) => item.uid === r.uid)).map((r) => [r.uid, r])))
-      setTab('periksa')
-      message.error('Denah belum tersimpan. Lihat tab Periksa.')
+      const refused = new Map(sent.rak.filter((r) => found.some((item) => item.uid === r.uid)).map((r) => [r.uid, r]))
+      patchBlok(id, (b) => ({ ...b, errors: found, refusedRak: refused }))
+      if (activeRef.current === id) {
+        setTab('periksa')
+      }
+      message.error(`${server.nama} belum tersimpan. Lihat tab Periksa di blok itu.`)
     } finally {
-      setSaving(false)
+      setSaving((current) => (current === id ? null : current))
     }
   }
 
   function revert() {
-    if (!data) {
+    if (!active) {
       return
     }
-    const loaded = fromApi(data)
-    editor.reset(loaded)
-    setSavedKey(docKey(loaded))
+    const loaded = fromApi(active.server)
+    patchBlok(active.id, (b) => ({
+      ...b,
+      history: newHistory(loaded),
+      savedKey: docKey(loaded),
+      errors: NO_ERRORS,
+      refusedRak: NO_REFUSED,
+    }))
     setSelected([])
     setVertex(null)
     setDrawing(null)
-    setErrors([])
-    setRefusedRak(new Map())
-    clearDraft()
+    clearDraft(active.id)
+  }
+
+  /** Load one blok again as it is saved now; its unsaved changes are dropped. */
+  async function reloadBlok(id: number) {
+    try {
+      const next = await getBlok(id)
+      clearDraft(id)
+      const fresh = blokState(next.blok)
+      setLokasi(next.lokasi)
+      patchBlok(id, () => fresh)
+      if (id === activeId) {
+        setSelected([])
+        setVertex(null)
+        setDrawing(null)
+      }
+    } catch (error: unknown) {
+      if (error instanceof RequestError && error.status === 404) {
+        dropBlok(id)
+        message.warning('Blok ini sudah dihapus orang lain.')
+        return
+      }
+      message.error(errorsOf(error)[0]?.message ?? 'Blok tidak bisa dimuat.')
+    }
   }
 
   function restoreDraft() {
-    if (!draft) {
+    if (!active?.draft) {
       return
     }
-    const restored = draftDoc(draft)
+    const restored = draftDoc(active.draft)
     commit(restored)
-    setDraft(null)
+    patchBlok(active.id, (b) => ({ ...b, draft: null }))
     fit(restored)
+  }
+
+  function dismissDraft() {
+    if (active) {
+      clearDraft(active.id)
+      patchBlok(active.id, (b) => ({ ...b, draft: null }))
+    }
+  }
+
+  // Blok --------------------------------------------------------------------------------------
+
+  function dropBlok(id: number) {
+    clearDraft(id)
+    views.current.delete(id)
+    const list = bloks ?? []
+    const index = list.findIndex((b) => b.id === id)
+    const rest = list.filter((b) => b.id !== id)
+    setBloks(rest)
+    if (id === activeId) {
+      showBlok(rest[Math.min(index, rest.length - 1)]?.id ?? null)
+    }
+  }
+
+  async function submitNama() {
+    if (!namaDialog || namaBusy) {
+      return
+    }
+    setNamaBusy(true)
+    setNamaErrors([])
+    try {
+      if (namaDialog.blok === null) {
+        const next = await createBlok(namaDialog.nama)
+        const state = blokState(next.blok)
+        setLokasi(next.lokasi)
+        setBloks((list) => [...(list ?? []), state])
+        switchBlok(next.blok.id)
+        message.success(`Blok ${next.blok.nama} dibuat.`)
+      } else {
+        const next = await renameBlok(namaDialog.blok, namaDialog.nama)
+        // Only the name: the plan this page holds stays at the versi it was loaded from.
+        patchBlok(namaDialog.blok, (b) => ({ ...b, server: { ...b.server, nama: next.blok.nama } }))
+      }
+      setNamaDialog(null)
+    } catch (error: unknown) {
+      setNamaErrors(errorsOf(error))
+    } finally {
+      setNamaBusy(false)
+    }
+  }
+
+  function confirmDelete(id: number) {
+    const b = bloks?.find((item) => item.id === id)
+    if (!b) {
+      return
+    }
+    const count = b.server.rak.length
+    modal.confirm({
+      title: `Hapus blok ${b.server.nama}?`,
+      content:
+        `Bentuk dan ${count} rak di blok ini ikut terhapus; lokasi yang tertaut jadi bebas.` +
+        (isDirty(b) ? ' Perubahan yang belum disimpan juga hilang.' : '') +
+        ' Ini tidak bisa dibatalkan.',
+      okText: 'Hapus',
+      okButtonProps: { danger: true },
+      cancelText: 'Batal',
+      onOk: async () => {
+        try {
+          await deleteBlok(id)
+        } catch (error: unknown) {
+          if (!(error instanceof RequestError && error.status === 404)) {
+            message.error(errorsOf(error)[0]?.message ?? 'Blok tidak bisa dihapus.')
+            return
+          }
+        }
+        dropBlok(id)
+        message.success(`Blok ${b.server.nama} dihapus.`)
+      },
+    })
   }
 
   // View --------------------------------------------------------------------------------------
@@ -298,7 +537,20 @@ export default function DenahPage() {
     return at
   }
 
+  /** False, with a message, when `lokasiId` stands on another blok: it must be freed there first. */
+  function freeHere(lokasiId: string | null | undefined) {
+    const at = lokasiId ? placed.get(lokasiId) : undefined
+    if (at && !at.here) {
+      message.warning(`${lokasiId} ada di blok ${at.blok}. Lepas dari sana dan simpan blok itu dulu.`)
+      return false
+    }
+    return true
+  }
+
   function addRak(at?: Pt, lokasiId?: string) {
+    if (!freeHere(lokasiId)) {
+      return
+    }
     const { panjang, lebar } = newSize
     const step = snapStep || 1
     const spot = at
@@ -322,6 +574,9 @@ export default function DenahPage() {
   }
 
   function link(uid: string, lokasiId: string | null) {
+    if (!freeHere(lokasiId)) {
+      return
+    }
     const other = lokasiId ? doc.rak.find((r) => r.lokasi === lokasiId && r.uid !== uid) : undefined
     updateRak((list) =>
       list.map((r) => (r.uid === uid ? { ...r, lokasi: lokasiId } : lokasiId && r.lokasi === lokasiId ? { ...r, lokasi: null } : r)),
@@ -491,12 +746,7 @@ export default function DenahPage() {
   }
 
   function lokasiCreated(row: RakLokasi, linkTo?: string) {
-    setData((current) =>
-      current && {
-        ...current,
-        lokasi: [...current.lokasi.filter((item) => item.id !== row.id), row].sort((a, b) => a.id.localeCompare(b.id)),
-      },
-    )
+    setLokasi((current) => [...current.filter((item) => item.id !== row.id), row].sort((a, b) => a.id.localeCompare(b.id)))
     if (linkTo) {
       link(linkTo, row.id)
     }
@@ -586,6 +836,11 @@ export default function DenahPage() {
       const r = doc.rak.find((item) => item.lokasi === id)
       if (r) {
         focus(r.uid)
+        return
+      }
+      const other = bloks?.find((b) => b.history.present.rak.some((item) => item.lokasi === id))
+      if (other) {
+        switchBlok(other.id, id)
       }
     },
     place: (id) => addRak(undefined, id),
@@ -675,6 +930,19 @@ export default function DenahPage() {
       rotateSelected(event.shiftKey ? -90 : 90)
     }
   }
+  // After switching blok to show a lokasi: select its rak once that blok is on screen.
+  useEffect(() => {
+    const id = focusPending.current
+    if (id === null || fitPending.current) {
+      return
+    }
+    focusPending.current = null
+    const r = doc.rak.find((item) => item.lokasi === id)
+    if (r) {
+      focus(r.uid)
+    }
+  })
+
   const keyRef = useRef(onKey)
   keyRef.current = onKey
   useEffect(() => {
@@ -696,15 +964,58 @@ export default function DenahPage() {
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [data !== null, draft, conflict])
+  }, [data !== null, draft !== null, conflict])
 
   // Render ------------------------------------------------------------------------------------
 
-  if (!data) {
+  const namaModal = namaDialog ? (
+    <Modal
+      open
+      title={namaDialog.blok === null ? 'Blok baru' : 'Ubah nama blok'}
+      okText={namaDialog.blok === null ? 'Buat' : 'Simpan'}
+      cancelText="Batal"
+      confirmLoading={namaBusy}
+      onOk={() => void submitNama()}
+      onCancel={() => setNamaDialog(null)}
+    >
+      <Typography.Paragraph type="secondary">
+        Satu blok untuk tiap lantai atau ruang yang bentuknya berbeda. Tiap blok disimpan sendiri.
+      </Typography.Paragraph>
+      <Input
+        autoFocus
+        maxLength={40}
+        value={namaDialog.nama}
+        placeholder="Contoh: Lantai 2"
+        onChange={(event) => setNamaDialog({ ...namaDialog, nama: event.target.value })}
+        onPressEnter={() => void submitNama()}
+      />
+      {namaErrors.length ? <Errors errors={namaErrors} /> : null}
+    </Modal>
+  ) : null
+  const openNama = (blok: number | null, nama: string) => {
+    setNamaErrors([])
+    setNamaDialog({ blok, nama })
+  }
+
+  if (!bloks || !data) {
     return (
       <div className="page-card">
         <Typography.Title level={3}>Denah Gudang</Typography.Title>
-        {loadErrors.length ? <Errors errors={loadErrors} /> : <Spin />}
+        {loadErrors.length ? (
+          <Errors errors={loadErrors} />
+        ) : !bloks ? (
+          <Spin />
+        ) : (
+          <div className="denah-first">
+            <Typography.Paragraph>
+              Denah dibuat per blok: satu untuk tiap lantai atau ruang yang bentuknya berbeda.
+            </Typography.Paragraph>
+            <Button type="primary" onClick={() => openNama(null, 'Lantai 1')}>
+              Buat blok pertama
+            </Button>
+          </div>
+        )}
+        {namaModal}
       </div>
     )
   }
@@ -739,42 +1050,77 @@ export default function DenahPage() {
         <div>
           <Typography.Title level={3}>Denah Gudang</Typography.Title>
           <Typography.Text type="secondary">
+            {data.nama} ·{' '}
             {data.versi
-              ? `Versi ${data.versi} · disimpan ${formatWhen(data.diubah)}${data.diubah_oleh ? ` oleh ${data.diubah_oleh.nama || data.diubah_oleh.id}` : ''}`
-              : 'Belum pernah disimpan'}
+              ? `versi ${data.versi} · disimpan ${formatWhen(data.diubah)}${data.diubah_oleh ? ` oleh ${data.diubah_oleh.nama || data.diubah_oleh.id}` : ''}`
+              : 'belum pernah disimpan'}
           </Typography.Text>
         </div>
         <div className="toolbar">
           {dirty ? <Tag color="orange">Belum disimpan</Tag> : <Tag color="green">Tersimpan</Tag>}
-          <Popconfirm title="Buang semua perubahan sejak simpan terakhir?" disabled={!dirty} onConfirm={revert}>
+          <Popconfirm title={`Buang semua perubahan ${data.nama} sejak simpan terakhir?`} disabled={!dirty} onConfirm={revert}>
             <Button disabled={!dirty}>Buang perubahan</Button>
           </Popconfirm>
-          <Tooltip title="Ctrl+S">
-            <Button type="primary" loading={saving} disabled={!dirty} onClick={() => void save()}>
+          <Tooltip title={`Simpan ${data.nama} saja (Ctrl+S)`}>
+            <Button type="primary" loading={saving === data.id} disabled={!dirty} onClick={() => void save()}>
               Simpan
             </Button>
           </Tooltip>
         </div>
       </div>
 
+      <Tabs
+        type="editable-card"
+        size="small"
+        className="denah-blok-tabs"
+        activeKey={String(activeId)}
+        onChange={(key) => switchBlok(Number(key))}
+        onEdit={(target, action) => {
+          if (action === 'add') {
+            openNama(null, `Lantai ${bloks.length + 1}`)
+          } else if (typeof target === 'string') {
+            confirmDelete(Number(target))
+          }
+        }}
+        addIcon={<Tooltip title="Tambah blok">+ Blok</Tooltip>}
+        items={bloks.map((b) => ({
+          key: String(b.id),
+          label: (
+            <span
+              className="denah-blok-tab"
+              onDoubleClick={() => openNama(b.id, b.server.nama)}
+              title="Klik dua kali untuk mengganti nama"
+            >
+              {b.server.nama}
+              {dirtyIds.has(b.id) ? (
+                <Tooltip title="Belum disimpan">
+                  <i className="denah-dirty-dot" />
+                </Tooltip>
+              ) : null}
+            </span>
+          ),
+          closable: true,
+        }))}
+        tabBarExtraContent={
+          <Button size="small" type="text" onClick={() => openNama(data.id, data.nama)}>
+            Ubah nama
+          </Button>
+        }
+      />
+      {namaModal}
+
       {draft ? (
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          title={`Ada perubahan denah yang belum disimpan dari ${formatWhen(draft.at)}.`}
+          title={`Ada perubahan ${data.nama} yang belum disimpan dari ${formatWhen(draft.at)}.`}
           action={
             <span className="denah-row">
               <Button size="small" type="primary" onClick={restoreDraft}>
                 Pulihkan
               </Button>
-              <Button
-                size="small"
-                onClick={() => {
-                  clearDraft()
-                  setDraft(null)
-                }}
-              >
+              <Button size="small" onClick={dismissDraft}>
                 Buang
               </Button>
             </span>
@@ -786,10 +1132,10 @@ export default function DenahPage() {
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          title="Denah sudah diubah orang lain sejak halaman ini dibuka, jadi perubahan Anda tidak disimpan."
-          description="Muat versi terbaru lalu ulangi perubahan Anda. Perubahan di halaman ini akan hilang."
+          title={`${data.nama} sudah diubah orang lain sejak halaman ini dibuka, jadi perubahan Anda tidak disimpan.`}
+          description={`Muat versi terbaru ${data.nama} lalu ulangi perubahan Anda. Perubahan di blok ini akan hilang; blok lain tidak tersentuh.`}
           action={
-            <Button size="small" danger onClick={() => void load()}>
+            <Button size="small" danger onClick={() => void reloadBlok(data.id)}>
               Muat versi terbaru
             </Button>
           }
@@ -892,7 +1238,7 @@ export default function DenahPage() {
         >
           {!doc.outline.length && !doc.rak.length && !drawing ? (
             <div className="denah-empty">
-              <Typography.Title level={5}>Mulai denah gudang</Typography.Title>
+              <Typography.Title level={5}>Mulai denah {data.nama}</Typography.Title>
               <Typography.Paragraph type="secondary">Buat bentuk lantai gudang dulu, lalu taruh raknya.</Typography.Paragraph>
               <div className="denah-row">
                 <InputNumber
@@ -932,7 +1278,7 @@ export default function DenahPage() {
               { key: 'properti', label: mode === 'bentuk' ? 'Bentuk' : 'Properti', children: properti },
               {
                 key: 'lokasi',
-                label: `Lokasi (${lokasi.length - placed.size})`,
+                label: `Lokasi (${lokasi.filter((row) => !placed.has(row.id)).length})`,
                 children: <LokasiPanel lokasi={lokasi} placed={placed} actions={actions} />,
               },
               {

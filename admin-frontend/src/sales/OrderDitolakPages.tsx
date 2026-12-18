@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Descriptions, Input, Pagination, Select, Space, Table, Tag, Typography } from 'antd'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import type { RowError } from '../masters/types.ts'
-import { formatError } from '../masters/values.ts'
+import { errorsOf, formatError } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
 import { rowLink } from '../components/rowLink.ts'
-import { ALASAN_COLORS, ALASAN_LABELS, ORDER_TYPES, errorsOf, getOrderDitolak, listOrderDitolak } from './api.ts'
+import { ALASAN_COLORS, ALASAN_LABELS, ORDER_TYPES, getOrderDitolak, listOrderDitolak } from './api.ts'
 import type { OrderDitolak } from './api.ts'
 
 /** Review-only: what an order asked for and did not get at its allocation. Map: order-ditolak. */

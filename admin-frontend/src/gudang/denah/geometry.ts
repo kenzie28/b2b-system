@@ -140,7 +140,7 @@ export function polygonArea(poly: Pt[]) {
   return Math.abs(total) / 2
 }
 
-export function pointInPolygon(p: Pt, poly: Pt[]) {
+function pointInPolygon(p: Pt, poly: Pt[]) {
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const a = poly[i]
@@ -152,7 +152,7 @@ export function pointInPolygon(p: Pt, poly: Pt[]) {
   return inside
 }
 
-export function distToSegment(p: Pt, a: Pt, b: Pt) {
+function distToSegment(p: Pt, a: Pt, b: Pt) {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const length = dx * dx + dy * dy
@@ -163,7 +163,7 @@ export function distToSegment(p: Pt, a: Pt, b: Pt) {
 const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
 
 /** The segments cross at a point inside both (touching ends or collinear runs do not count). */
-export function segmentsCross(p1: Pt, p2: Pt, p3: Pt, p4: Pt) {
+function segmentsCross(p1: Pt, p2: Pt, p3: Pt, p4: Pt) {
   const d1 = cross(p3, p4, p1)
   const d2 = cross(p3, p4, p2)
   const d3 = cross(p1, p2, p3)

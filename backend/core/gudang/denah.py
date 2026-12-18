@@ -1,9 +1,11 @@
-"""Denah Gudang: the floor plan of the one gudang and where each rak stands on it.
+"""Denah Gudang: the floor plan of the gudang, in blok, and where each rak stands on it.
 
-Map: map/objects/gudang/denah-gudang.md. The plan is the DenahGudang row (pk 1, its outline) and its
-DenahRak rows. The editor works on a copy and a save sends the whole plan, which replaces the old
-one in one transaction, so nothing is ever half-saved. ``versi`` goes up by one per save; a save made
-from an older versi is refused with 409, so two people cannot overwrite each other unseen.
+Map: map/objects/gudang/denah-gudang.md. The gudang may have several blok (owner, 2026-12-16: two
+floors with different shapes). A blok is a DenahBlok row (its nama and outline) and its DenahRak rows.
+Each blok is saved on its own: the editor works on a copy and a save sends that blok's whole plan,
+which replaces the old one in one transaction, so nothing is ever half-saved. Its ``versi`` goes up
+by one per save; a save made from an older versi is refused with 409, so two people cannot overwrite
+each other unseen. A RAK lokasi stands on the plan at most once, across every blok.
 
 Lengths are whole centimetres. x grows to the right, y grows down (seen from above). Only hard
 errors are refused here: bad numbers, a broken outline, a lokasi that is not a RAK or is on the plan
@@ -17,11 +19,12 @@ from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from core.models import DenahGudang, DenahRak, Kunci, LokasiStock, Stock
+from core.errors import PostError
+from core.models import DenahBlok, DenahRak, Kunci, LokasiStock, Stock
 from core.registration.parsing import field_error
-from core.sales.stock import PostError
 
-DENAH_PK = 1
+KUNCI = 'DENAH_GUDANG'
+MAX_NAMA = 40
 MAX_TITIK = 200
 MAX_RAK = 2000
 BATAS = 100_000  # |x| and |y| at most 1 km from the origin
@@ -72,17 +75,35 @@ def rak_lokasi():
     ]
 
 
-def payload():
-    plan = DenahGudang.objects.select_related('diubah_oleh').filter(pk=DENAH_PK).first()
-    raks = list(plan.rak.all()) if plan else []
+def serialize_blok(blok):
     return {
-        'versi': plan.versi if plan else 0,
-        'diubah': plan.diubah.isoformat() if plan and plan.diubah else None,
-        'diubah_oleh': _user(plan.diubah_oleh) if plan else None,
-        'outline': plan.outline if plan else [],
-        'rak': [serialize_rak(rak) for rak in raks],
-        'lokasi': rak_lokasi(),
+        'id': blok.pk,
+        'nama': blok.nama,
+        'urutan': blok.urutan,
+        'versi': blok.versi,
+        'diubah': blok.diubah.isoformat() if blok.diubah else None,
+        'diubah_oleh': _user(blok.diubah_oleh),
+        'outline': blok.outline,
+        'rak': [serialize_rak(rak) for rak in blok.rak.all()],
     }
+
+
+def get_blok(blok_id):
+    blok = DenahBlok.objects.select_related('diubah_oleh').filter(pk=blok_id).first()
+    if blok is None:
+        raise PostError('Blok denah tidak ditemukan.', status=404)
+    return blok
+
+
+def payload():
+    """Every blok in tab order, and every RAK lokasi."""
+    bloks = DenahBlok.objects.select_related('diubah_oleh').prefetch_related('rak')
+    return {'blok': [serialize_blok(blok) for blok in bloks], 'lokasi': rak_lokasi()}
+
+
+def blok_payload(blok):
+    """One blok, and every RAK lokasi (their stock may have moved since the page loaded)."""
+    return {'blok': serialize_blok(blok), 'lokasi': rak_lokasi()}
 
 
 # Checking -----------------------------------------------------------------------------
@@ -168,8 +189,11 @@ def parse_outline(raw):
     return points
 
 
-def parse_rak(raw_rak):
-    """Checked rak dicts in drawing order, or a PostError naming each bad rak by its index."""
+def parse_rak(raw_rak, blok=None):
+    """Checked rak dicts in drawing order, or a PostError naming each bad rak by its index.
+
+    A lokasi that stands on another blok is refused: free it there (and save that blok) first.
+    """
     if not isinstance(raw_rak, list):
         raise PostError('Daftar rak tidak valid.')
     if len(raw_rak) > MAX_RAK:
@@ -204,6 +228,11 @@ def parse_rak(raw_rak):
         })
     wanted = {row['lokasi'] for row in rows if row['lokasi']}
     tipe = dict(LokasiStock.objects.filter(pk__in=wanted).values_list('pk', 'tipe'))
+    elsewhere = dict(
+        DenahRak.objects.filter(lokasi_id__in=wanted)
+        .exclude(blok_id=blok.pk if blok else None)
+        .values_list('lokasi_id', 'blok__nama')
+    )
     seen = set()
     for row in rows:
         lokasi = row['lokasi']
@@ -215,6 +244,12 @@ def parse_rak(raw_rak):
             errors.append(field_error(f'Lokasi {lokasi} bukan tipe RAK.', field='lokasi', index=row['index']))
         elif lokasi in seen:
             errors.append(field_error(f'Lokasi {lokasi} sudah ada di rak lain.', field='lokasi', index=row['index']))
+        elif lokasi in elsewhere:
+            errors.append(field_error(
+                f'Lokasi {lokasi} sudah ada di blok {elsewhere[lokasi]}. Lepas dan simpan di sana dulu.',
+                field='lokasi',
+                index=row['index'],
+            ))
         seen.add(lokasi)
     if errors:
         errors.sort(key=lambda error: error['index'])  # stable: a rak's own errors keep their order
@@ -224,48 +259,51 @@ def parse_rak(raw_rak):
 
 # Saving -------------------------------------------------------------------------------
 
-def simpan(raw, user):
-    """Replace the whole plan with ``raw`` ({versi, outline, rak}) and return the new payload."""
+def simpan(blok_id, raw, user):
+    """Replace one blok's plan with ``raw`` ({versi, outline, rak}) and return blok_payload."""
     raw = raw if isinstance(raw, dict) else {}
     versi = _int(raw.get('versi'))
     if versi is None:
         raise PostError('Versi denah tidak dikirim.')
-    errors = []
-    outline = rows = None
-    try:
-        outline = parse_outline(raw.get('outline'))
-    except PostError as exc:
-        errors += exc.errors
-    try:
-        rows = parse_rak(raw.get('rak'))
-    except PostError as exc:
-        if not exc.errors:
-            raise
-        errors += exc.errors
-    if errors:
-        raise PostError('Periksa denah yang ditandai.', errors=errors)
     with transaction.atomic():
-        Kunci.ambil('DENAH_GUDANG')
-        plan, _ = DenahGudang.objects.select_related('diubah_oleh').get_or_create(pk=DENAH_PK)
-        if versi != plan.versi:
+        # One lock for every blok: a lokasi moved between two blok is checked one save at a time.
+        Kunci.ambil(KUNCI)
+        blok = DenahBlok.objects.select_related('diubah_oleh').filter(pk=blok_id).first()
+        if blok is None:
+            raise PostError('Blok denah tidak ditemukan.', status=404)
+        if versi != blok.versi:
             raise PostError(
-                'Denah sudah diubah orang lain sejak dibuka. Muat ulang untuk melihat versi terbaru.',
+                f'Blok {blok.nama} sudah diubah orang lain sejak dibuka. Muat ulang untuk melihat versi terbaru.',
                 status=409,
                 payload={
-                    'versi': plan.versi,
-                    'diubah': plan.diubah.isoformat() if plan.diubah else None,
-                    'diubah_oleh': _user(plan.diubah_oleh),
+                    'versi': blok.versi,
+                    'diubah': blok.diubah.isoformat() if blok.diubah else None,
+                    'diubah_oleh': _user(blok.diubah_oleh),
                 },
             )
-        plan.outline = outline
-        plan.versi += 1
-        plan.diubah = timezone.now()
-        plan.diubah_oleh = user
-        plan.save()
-        plan.rak.all().delete()
+        errors = []
+        outline = rows = None
+        try:
+            outline = parse_outline(raw.get('outline'))
+        except PostError as exc:
+            errors += exc.errors
+        try:
+            rows = parse_rak(raw.get('rak'), blok)
+        except PostError as exc:
+            if not exc.errors:
+                raise
+            errors += exc.errors
+        if errors:
+            raise PostError('Periksa denah yang ditandai.', errors=errors)
+        blok.outline = outline
+        blok.versi += 1
+        blok.diubah = timezone.now()
+        blok.diubah_oleh = user
+        blok.save()
+        blok.rak.all().delete()
         DenahRak.objects.bulk_create([
             DenahRak(
-                denah=plan,
+                blok=blok,
                 urutan=row['index'],
                 label=row['label'],
                 x=row['x'],
@@ -277,4 +315,47 @@ def simpan(raw, user):
             )
             for row in rows
         ], batch_size=500)
-    return payload()
+    return blok_payload(blok)
+
+
+def _nama(raw, exclude=None):
+    """The blok name from ``raw``, or a PostError on field nama."""
+    nama = raw.get('nama') if isinstance(raw, dict) and isinstance(raw.get('nama'), str) else ''
+    nama = ' '.join(nama.split())
+    message = None
+    if not nama:
+        message = 'Nama blok wajib diisi.'
+    elif len(nama) > MAX_NAMA:
+        message = f'Nama blok paling panjang {MAX_NAMA} karakter.'
+    elif DenahBlok.objects.filter(nama__iexact=nama).exclude(pk=exclude).exists():
+        message = f'Nama blok {nama} sudah dipakai.'
+    if message:
+        raise PostError(message, errors=[field_error(message, field='nama')])
+    return nama
+
+
+def buat_blok(raw):
+    """A new, empty blok at the end of the tabs. Its plan comes with its first save."""
+    with transaction.atomic():
+        Kunci.ambil(KUNCI)
+        nama = _nama(raw)
+        last = DenahBlok.objects.order_by('-urutan').values_list('urutan', flat=True).first() or 0
+        blok = DenahBlok.objects.create(nama=nama, urutan=last + 1)
+    return blok_payload(get_blok(blok.pk))
+
+
+def ubah_nama(blok_id, raw):
+    """Rename a blok. Not part of its plan, so its versi stays."""
+    with transaction.atomic():
+        Kunci.ambil(KUNCI)
+        blok = get_blok(blok_id)
+        blok.nama = _nama(raw, exclude=blok.pk)
+        blok.save(update_fields=['nama'])
+    return blok_payload(blok)
+
+
+def hapus_blok(blok_id):
+    """Delete a blok and its rak; the lokasi tied to them are free again."""
+    with transaction.atomic():
+        Kunci.ambil(KUNCI)
+        get_blok(blok_id).delete()

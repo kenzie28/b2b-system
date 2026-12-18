@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from django.db import IntegrityError, transaction
 
+from core.errors import PostError
 from core.registration.parsing import (
     NOT_SAVED,
     NOTHING_TO_INSERT,
@@ -21,9 +22,9 @@ from core.registration.parsing import (
     field_error,
     parse_csv,
 )
+from core.stock import computer_stock, lock_barang, lokasi_available_stock
 
 from .orders import KINDS, REQUIRED_HEADER, _Errors, insert_order, parse_header, parse_line
-from .stock import PostError, computer_stock, lock_barang, lokasi_available_stock
 
 
 @dataclass(frozen=True)
@@ -48,9 +49,11 @@ KP_COLUMNS = ('periode', 'lokasi', 'barang', 'qty', 'hrg_jual', 'diskon_persenta
 KP_SPEC = FileSpec('konsinyasi_penjualan', KP_COLUMNS, ('periode', 'lokasi', 'barang', 'qty'))
 
 GRID_SPECS = {
-    'checkout': FileSpec('grid', ('id', 'qty'), ('id', 'qty')),
     'agreement': FileSpec('grid', ('barang', 'qty_diterima'), ('barang', 'qty_diterima')),
     'konsinyasi-lines': FileSpec('grid', ('barang', 'qty', 'hrg_jual', 'diskon_persentase'), ('barang', 'qty')),
+    # Retur forms (map/processes/retur-customer.md, retur-pembelian.md).
+    'retur-lines': FileSpec('grid', ('barang', 'qty'), ('barang', 'qty')),
+    'purchase-retur-lines': FileSpec('grid', ('barang', 'qty', 'dpp', 'ppn'), ('barang', 'qty')),
 }
 
 

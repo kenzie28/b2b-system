@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
+verified: 2026-12-17 PENDING
 entity: backend/core/models/masters.py:43
 description: Customer (6-char id, limit_kredit) and CustomerPIC
 ---
@@ -21,8 +21,8 @@ Same Partner base and default_pic ownership check as [supplier](supplier.md). Or
 - id `UpperCaseCharField` 6, `alnum_id(6)`; `limit_kredit` money. `backend/core/models/masters.py:43`
 - default_pic ownership check in `save()`. `backend/core/models/masters.py:59`
 - `CustomerPIC` FK customer PROTECT. `backend/core/models/masters.py:68`
-- Registry specs `customer`, `customer_pic`, `customer_lokasi` (child). `backend/core/registration/registry.py:104`
-- At least one PIC (owner, 2026-12-13): the form, Add Many and CSV each create one with the customer (CSV `pic_*` columns), it becomes `default_pic`; a PIC cannot move to another customer. Enforced in registration, not in the model. `backend/core/registration/services.py:240`, `backend/core/registration/services.py:265`, [master-registration](../../processes/master-registration.md)
+- Registry specs `customer`, `customer_pic`, `customer_lokasi` (child). `backend/core/registration/registry.py:109`
+- At least one PIC (owner, 2026-12-13): the form, Add Many and CSV each create one with the customer (CSV `pic_*` columns), it becomes `default_pic`; a PIC cannot move to another customer. Enforced in registration, not in the model. `backend/core/registration/validation.py:283`, `backend/core/registration/records.py:50`, [master-registration](../../processes/master-registration.md)
 
 ## Connected to
 
@@ -33,7 +33,7 @@ Same Partner base and default_pic ownership check as [supplier](supplier.md). Or
 
 ## If you change this
 
-- **Hits:** `SPECS['customer']`; order list search on customer nama (`backend/core/sales/views.py:73`); order summary `customer_nama`; seed ids CUST01, CUST02
+- **Hits:** `SPECS['customer']`; order list search on customer nama (`backend/core/sales/views.py:67`); order summary `customer_nama`; seed ids CUST01, CUST02
 - **Does not hit:** OnlineOrder
 
 ## Surfaces

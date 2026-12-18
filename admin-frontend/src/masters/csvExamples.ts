@@ -9,6 +9,13 @@ const IDS: Record<string, [string, string]> = {
   'lokasi-stock': ['RAK01', 'RAK02'],
   'konsinyasi-lokasi': ['KNS01', 'KNS02'],
   'online-stores': ['01', '02'],
+  'customer-lokasi': ['CUST11', 'CUST12'],
+}
+
+/** Per-path samples that win over SAMPLES (a kemasan tier is never the base unit PCS). */
+const PATH_SAMPLES: Record<string, Record<string, [string, string]>> = {
+  'barang-kemasan': { satuan: ['BOX', 'KARTON'], isi: ['12', '120'] },
+  'customer-lokasi': { nama: ['Toko Maju Blok A', 'Toko Maju Blok B'] },
 }
 
 /** Two sample values per column name; anything not listed falls back on its kind. */
@@ -26,7 +33,8 @@ const SAMPLES: Record<string, [string, string]> = {
   barcode: ['8991234567890', ''],
   satuan: ['PCS', 'BOX'],
   supplier_default: ['SUP1', 'SUP1'],
-  customer_lokasi: ['1', '2'],
+  customer_lokasi: ['CUST11', 'CUST12'],
+  blokir: ['0', '2'],
   alamat_toko: ['Jl. Toko No. 1', 'Jl. Toko No. 2'],
   alamat_kirim: ['Jl. Gudang No. 1', 'Jl. Toko No. 2'],
   nama_pic: ['Ani', 'Rudi'],
@@ -42,6 +50,10 @@ const SAMPLES: Record<string, [string, string]> = {
 function sample(column: Column, row: 0 | 1, path: string): string {
   if (column.name === 'id' && IDS[path]) {
     return IDS[path][row]
+  }
+  const forPath = PATH_SAMPLES[path]?.[column.name]
+  if (forPath) {
+    return forPath[row]
   }
   if (SAMPLES[column.name]) {
     return SAMPLES[column.name][row]
@@ -88,6 +100,11 @@ export function masterCsvExample(columns: Column[], path: string, scopedTo?: str
   }
   for (const column of columns.filter((item) => item.kind === 'choice')) {
     notes.push(`${column.name}: ${column.choices.join(' or ')}.`)
+  }
+  if (columns.some((column) => column.kind === 'isi')) {
+    notes.push(
+      "isi: how many of the barang's own satuan are in one of this satuan (a box of 12 PCS is 12; a carton of 10 such boxes is 120). Each isi must be a multiple of the next smaller one.",
+    )
   }
   if (columns.some((column) => column.name.startsWith('pic_'))) {
     notes.push(

@@ -1,7 +1,7 @@
-"""Purchasing flow: purchase order, receipt (PB), receipt corrections (PE), putaway.
+"""Purchasing flow: purchase order, receipt (PB), receipt corrections (PE).
 
 Map: map/processes/pembelian.md. Every post runs in one transaction. The purchase
-order row is locked first, then the barang rows (see core.sales.stock.lock_barang),
+order row is locked first, then the barang rows (see core.stock.lock_barang),
 so cancel, edit, receive, and correct on one order run one after the other, and
 stock posts on one barang never interleave.
 
@@ -20,9 +20,9 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from core.errors import PostError, new_document, raise_if
 from core.models import (
     Barang,
-    BarangPindah,
     BarangSupplier,
     LokasiStock,
     PenerimaanBarang,
@@ -37,14 +37,7 @@ from core.models import (
 )
 from core.models.base import CorrectionReason
 from core.registration.parsing import MONEY_RE, as_text, field_error
-from core.sales.stock import (
-    OUT01,
-    PostError,
-    lock_barang,
-    open_sisa_by_row,
-    post_log,
-    round_money,
-)
+from core.stock import OUT01, lock_barang, open_sisa_by_row, post_log, round_money
 
 from . import saran
 
@@ -78,18 +71,6 @@ def _date(text):
 
 def _doc_date(dokumen):
     return timezone.localtime(dokumen.dibuat).date()
-
-
-def _new_document(code, user):
-    try:
-        return ReferenceDocument.buat(code, user)
-    except ValueError as exc:
-        raise PostError(str(exc)) from exc
-
-
-def _raise_if(errors, message='Periksa isian yang ditandai.'):
-    if errors:
-        raise PostError(message, errors=errors)
 
 
 def _rows(raw_lines, fields):
@@ -235,9 +216,9 @@ def create_po(raw_header, raw_lines, user):
     # Made from Saran Purchase Order: the saran ids this PO covers (purchasing/saran.py).
     saran_ids, saran_errors = saran.parse_ids(raw_header.get('saran'))
     errors.extend(saran_errors)
-    _raise_if(errors)
+    raise_if(errors)
     with transaction.atomic():
-        dokumen = _new_document('PO', user)
+        dokumen = new_document('PO', user)
         po = PurchaseOrder(
             dokumen=dokumen,
             supplier=supplier,
@@ -261,7 +242,7 @@ def edit_po(po_id, raw_header, raw_lines, user):
         existing = set(po.details.values_list('barang_id', flat=True))
         lines, line_errors = _parse_po_lines(po.supplier_id, raw_lines, existing)
         errors.extend(line_errors)
-        _raise_if(errors)
+        raise_if(errors)
         po.details.all().delete()
         _write_po_lines(po, lines)
         po.tanggal = tanggal
@@ -563,12 +544,12 @@ def receive(po_id, raw, user):
             sum(line['dpp'] for line in lines) >= MONEY_LIMIT or sum(line['ppn'] for line in lines) >= MONEY_LIMIT
         ):
             errors.append(field_error('Total dpp atau ppn melewati batas uang.', field='lines'))
-        _raise_if(errors)
+        raise_if(errors)
 
         barang_ids = [line['barang'].pk for line in lines]
         locked = lock_barang(barang_ids)
         finish_release = _release_pending(barang_ids)
-        dokumen = _new_document('PB', user)
+        dokumen = new_document('PB', user)
         when = _doc_date(dokumen)
         pb = PenerimaanBarang(
             dokumen=dokumen,
@@ -670,13 +651,13 @@ def correct(po_id, raw, user):
                 'barang': barang, 'delta': delta, 'dpp': dpp, 'ppn': ppn,
                 'on_receipt': on_receipt, 'qty_before': qty_before, 'qty_after': qty_after,
             })
-        _raise_if(errors)
+        raise_if(errors)
 
         barang_ids = [line['barang'].pk for line in lines]
         locked = lock_barang(barang_ids)
         increases = [line['barang'].pk for line in lines if line['delta'] > 0]
         finish_release = _release_pending(increases)
-        dokumen = _new_document('PE', user)
+        dokumen = new_document('PE', user)
         when = _doc_date(dokumen)
         edit = PenerimaanBarangEdit(
             dokumen=dokumen, purchase_order=po, tanggal_edit=tanggal_edit, keterangan=keterangan,
@@ -719,41 +700,6 @@ def suggest_correction(supplier_id, barang, current, delta):
         scale(current['dpp_now'], qty_after, current['qty_now']),
         scale(current['ppn_now'], qty_after, current['qty_now']),
     )
-
-
-# Putaway (BP) -------------------------------------------------------------------
-
-def putaway(raw, user):
-    """Move qty from the one gudang onto a rak."""
-    raw = raw if isinstance(raw, dict) else {}
-    gudang = the_gudang()
-    errors = []
-    rak_id = as_text(raw.get('rak')).upper()
-    rak = LokasiStock.objects.filter(pk=rak_id).first() if rak_id else None
-    if rak is None or not rak.aktif or rak.tipe != LokasiStock.Tipe.RAK:
-        errors.append(field_error('Pilih rak yang aktif.', field='rak'))
-    barang = Barang.objects.filter(pk=as_text(raw.get('barang'))).first()
-    if barang is None:
-        errors.append(field_error('Barang tidak dikenal.', field='barang'))
-    qty_text = as_text(raw.get('qty'))
-    qty = int(qty_text) if INT_RE.fullmatch(qty_text) else 0
-    if qty < 1:
-        errors.append(field_error('Qty harus bilangan bulat dari 1.', field='qty'))
-    _raise_if(errors)
-    with transaction.atomic():
-        lock_barang([barang.pk])
-        on_row = Stock.objects.filter(barang_id=barang.pk, lokasi_id=gudang.pk).values_list('qty', flat=True).first() or 0
-        available = on_row - open_sisa_by_row([barang.pk]).get((barang.pk, gudang.pk), 0)
-        if qty > available:
-            raise PostError(
-                f'Tersedia di {gudang.pk} hanya {max(available, 0)}.',
-                errors=[field_error(f'Tersedia {max(available, 0)}.', field='qty')],
-            )
-        dokumen = _new_document('BP', user)
-        move = BarangPindah(dokumen=dokumen, barang=barang, dari=gudang, ke=rak, qty=qty)
-        move.save()
-        post_log(barang_id=barang.pk, dari_id=gudang.pk, ke_id=rak.pk, qty=qty, reference_doc=dokumen, user=user)
-    return move
 
 
 # Serialization -------------------------------------------------------------------
@@ -847,17 +793,4 @@ def load_po(po_id):
     if po is None:
         raise PostError('Purchase order tidak ditemukan.', status=404)
     return po
-
-
-def serialize_move(move):
-    return {
-        'id': move.pk,
-        'tanggal': move.dokumen.dibuat.isoformat(),
-        'user': move.dokumen.user.username,
-        'barang': move.barang_id,
-        'nama': move.barang.nama,
-        'dari': move.dari_id,
-        'ke': move.ke_id,
-        'qty': move.qty,
-    }
 

@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from core.errors import PostError
 from core.models import (
     Barang,
     KonsinyasiOrder,
@@ -27,8 +28,7 @@ from core.models import (
 )
 from core.models.base import JenisAlamat
 from core.registration.parsing import MONEY_RE, as_text, field_error
-
-from .stock import PostError, konsinyasi_lokasi_for
+from core.stock import konsinyasi_lokasi_for
 
 MAX_FORM_LINES = 100
 PERCENT_RE = re.compile(r'\d{1,3}(\.\d{1,2})?')
@@ -83,7 +83,6 @@ KINDS = {
         ('barang', 'qty_diminta', 'hrg_jual', 'diskon_nominal'), ('hrg_jual', 'diskon_nominal'),
     ),
 }
-CUSTOMER_KINDS = ('SO', 'KO', 'TO')
 REQUIRED_HEADER = {
     True: ('grup', 'tanggal', 'barang', 'qty_diminta'),
     False: ('grup', 'tanggal', 'online_store', 'barang', 'qty_diminta'),
@@ -190,12 +189,12 @@ def parse_header(kind, raw, errors, *, row=None):
         lokasi = None
         if text['customer_lokasi'] == '':
             errors.add('Wajib diisi.', 'customer_lokasi', row=row)
-        elif re.fullmatch(r'[1-9]\d*', text['customer_lokasi']) is None:
+        elif re.fullmatch(r'[A-Z0-9]{6}', text['customer_lokasi'].upper()) is None:
             errors.add('Id lokasi customer tidak valid.', 'customer_lokasi', row=row)
         else:
             lokasi = (
                 LokasiCustomer.objects.select_related('customer')
-                .filter(pk=int(text['customer_lokasi']))
+                .filter(pk=text['customer_lokasi'].upper())
                 .first()
             )
             if lokasi is None:
@@ -316,36 +315,6 @@ def parse_line(kind, raw, errors, *, row=None, index=None, barang_cache=None):
     return values
 
 
-def line_is_blank(kind, raw):
-    return all(as_text((raw or {}).get(name)) == '' for name in kind.line_fields)
-
-
-def validate_order(kind, header_raw, lines_raw):
-    """Parse one order from the form. Returns (header, lines, errors)."""
-    errors = _Errors()
-    header = parse_header(kind, header_raw, errors)
-    if not isinstance(lines_raw, list):
-        lines_raw = []
-    if len(lines_raw) > MAX_FORM_LINES:
-        errors.add(f'Paling banyak {MAX_FORM_LINES} baris.', 'lines')
-    lines = []
-    seen = {}
-    cache = {}
-    for index, raw in enumerate(lines_raw):
-        if line_is_blank(kind, raw):
-            continue
-        values = parse_line(kind, raw, errors, index=index, barang_cache=cache)
-        barang = values['barang']
-        if barang is not None:
-            if barang.pk in seen:
-                errors.add('Barang duplikat dalam satu order.', 'barang', index=index)
-            seen[barang.pk] = index
-        lines.append(values)
-    if not lines and not any(item['field'] == 'lines' for item in errors.items):
-        errors.add('Order wajib memiliki minimal satu baris.', 'lines')
-    return header, lines, errors.items
-
-
 # Writes -----------------------------------------------------------------------
 
 def _header_kwargs(kind, header):
@@ -376,24 +345,6 @@ def insert_order(kind, header, lines, user):
         kind.detail_model(**{kind.detail_fk: order}, **_line_kwargs(kind, line)) for line in lines
     ])
     return order
-
-
-def create_order(kind, header_raw, lines_raw, user):
-    """Validate, insert, and allocate one order (or leave it PENDING), as a CSV confirm does.
-
-    The API has no form for new orders; this is for tests and scripts.
-    """
-    from .reserve import place_order
-    from .stock import lock_barang, lokasi_available_stock
-
-    header, lines, errors = validate_order(kind, header_raw, lines_raw)
-    if errors:
-        raise PostError('Order tidak valid.', errors=errors)
-    with transaction.atomic():
-        lock_barang([line['barang'].pk for line in lines])
-        order = insert_order(kind, header, lines, user)
-        place_order(kind, order, user, lokasi_available_stock())
-        return order
 
 
 def update_jenis_alamat(doc_id, value):
@@ -463,11 +414,15 @@ def serialize_header(kind, order):
         'user': doc.user.username,
         'dibuat': doc.dibuat.isoformat(),
         'update_terakhir': doc.update_terakhir.isoformat(),
+        # Copied in by the transformer (map/processes/transformer-sync.md): the source number and status.
+        'no_sumber': doc.no_sumber,
+        'status_sumber': doc.status_sumber,
     }
     if kind.customer:
         lokasi = order.customer_lokasi
         data.update({
             'customer_lokasi': lokasi.pk,
+            'customer_lokasi_nama': lokasi.nama,
             'customer': lokasi.customer_id,
             'customer_nama': lokasi.customer.nama,
             'customer_aktif': lokasi.customer.aktif,

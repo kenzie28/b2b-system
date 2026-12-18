@@ -1,22 +1,42 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Alert, App as AntApp, Button, Card, Form, Input, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App as AntApp, Button, Card, Checkbox, Form, Input, Space, Table, Tag, Typography } from 'antd'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
 import { useAuth } from '../auth/AuthContext.tsx'
-import type { RowError } from '../masters/types.ts'
-import { formatError } from '../masters/values.ts'
+import { ErrorAlert } from '../components/Errors.tsx'
+import ListCsvModal from './ListCsvModal.tsx'
+import type { ListCsv } from './ListCsvModal.tsx'
 import {
-  errorsOf,
+  AKSES_GUDANG_TEMPLATE,
   getAkses,
+  getAksesGudang,
   getOpnamePassword,
   getSaranDismiss,
   lookupKaryawan,
+  readAksesGudangCsv,
   saveAkses,
+  saveAksesGudang,
   saveSaranDismiss,
   setOpnamePassword,
 } from './api.ts'
-import type { Akses, AksesRow, Person, SaranDismiss } from './api.ts'
+import type { Akses, AksesGudang, AksesRow, AksesRowInput, CsvPerson, Person, SaranDismiss } from './api.ts'
+import { AKSES_GUDANG_EXAMPLE } from './csvExamples.ts'
 
-type Draft = { key: string; karyawan_id: string; keterangan: string; nama: string; aktif?: boolean | null; di_hrd?: boolean | null }
+type Draft = {
+  key: string
+  karyawan_id: string
+  keterangan: string
+  nama: string
+  aktif?: boolean | null
+  di_hrd?: boolean | null
+  picker?: boolean
+  checker?: boolean
+  retur?: boolean
+}
+
+/** A tick per row, saved with the list (the warehouse app list: Picker, Checker, Retur). */
+type Flag = { key: 'picker' | 'checker' | 'retur'; title: string }
 
 /** Name plus what HRD says about the id. */
 function PersonName({ person }: { person: Pick<Draft, 'nama' | 'aktif' | 'di_hrd'> }) {
@@ -35,23 +55,7 @@ let nextKey = 0
 const newKey = () => `row-${nextKey++}`
 
 function Errors({ errors }: { errors: RowError[] }) {
-  if (!errors.length) {
-    return null
-  }
-  return (
-    <Alert
-      type="error"
-      showIcon
-      style={{ marginBottom: 12 }}
-      title={
-        <ul className="error-list">
-          {errors.map((error, index) => (
-            <li key={index}>{formatError(error)}</li>
-          ))}
-        </ul>
-      }
-    />
-  )
+  return <ErrorAlert errors={errors} style={{ marginBottom: 12 }} />
 }
 
 function OpnamePasswordCard() {
@@ -106,9 +110,8 @@ function OpnamePasswordCard() {
   )
 }
 
-type KaryawanRows = { karyawan_id: string; keterangan: string }[]
-
-/** An editable list of karyawan ids with keterangan, saved as a whole (AksesB2B, SaranDismissAkses). */
+/** An editable list of karyawan ids with keterangan (and ``flags`` ticks), saved as a whole
+ * (AksesB2B, AksesGudang, SaranDismissAkses). ``csv``: people can also be read from a CSV file. */
 function KaryawanListCard<T extends { rows: AksesRow[] }>({
   title,
   intro,
@@ -116,15 +119,20 @@ function KaryawanListCard<T extends { rows: AksesRow[] }>({
   store,
   always,
   savedMessage,
+  flags = [],
+  csv,
 }: {
   title: string
   intro: ReactNode
   load: () => Promise<T>
-  store: (rows: KaryawanRows) => Promise<T>
+  store: (rows: AksesRowInput[]) => Promise<T>
   always: (data: T) => ReactNode
   savedMessage: string
+  flags?: Flag[]
+  csv?: ListCsv
 }) {
   const { message } = AntApp.useApp()
+  const [csvOpen, setCsvOpen] = useState(false)
   const [akses, setAkses] = useState<T | null>(null)
   const [rows, setRows] = useState<Draft[]>([])
   const [paste, setPaste] = useState('')
@@ -159,6 +167,24 @@ function KaryawanListCard<T extends { rows: AksesRow[] }>({
     void fillNames(added)
   }
 
+  /** People from a CSV: a new id is added, one already listed takes the file's ticks. Nobody is removed. */
+  const addFromCsv = (people: CsvPerson[]) => {
+    const ticks = (person: CsvPerson) => Object.fromEntries(flags.map((flag) => [flag.key, person[flag.key] === true]))
+    const byId = new Map(people.map((person) => [person.karyawan_id, person]))
+    const known = new Set(rows.map((row) => row.karyawan_id.trim()))
+    const added = people.filter((person) => !known.has(person.karyawan_id))
+    setRows([
+      ...rows.map((row) => {
+        const person = byId.get(row.karyawan_id.trim())
+        return person ? { ...row, ...ticks(person) } : row
+      }),
+      ...added.map((person) => ({ key: newKey(), karyawan_id: person.karyawan_id, keterangan: '', nama: '', ...ticks(person) })),
+    ])
+    setCsvOpen(false)
+    void fillNames(added.map((person) => person.karyawan_id))
+    message.info(`${added.length} added, ${people.length - added.length} already listed. Check the list, then press Save List.`)
+  }
+
   const fillNames = async (ids: string[]) => {
     const wanted = ids.filter((id) => /^\d{7}$/.test(id))
     if (!wanted.length) {
@@ -181,7 +207,15 @@ function KaryawanListCard<T extends { rows: AksesRow[] }>({
     setBusy(true)
     setErrors([])
     try {
-      apply(await store(rows.map((row) => ({ karyawan_id: row.karyawan_id.trim(), keterangan: row.keterangan.trim() }))))
+      apply(
+        await store(
+          rows.map((row) => ({
+            karyawan_id: row.karyawan_id.trim(),
+            keterangan: row.keterangan.trim(),
+            ...Object.fromEntries(flags.map((flag) => [flag.key, row[flag.key] === true])),
+          })),
+        ),
+      )
       message.success(savedMessage)
     } catch (error: unknown) {
       setErrors(errorsOf(error))
@@ -209,6 +243,14 @@ function KaryawanListCard<T extends { rows: AksesRow[] }>({
         />
         <Button onClick={addPasted}>Add To List</Button>
       </Space.Compact>
+      {csv && (
+        <>
+          <Button style={{ marginLeft: 8, marginBottom: 12 }} onClick={() => setCsvOpen(true)}>
+            Upload CSV
+          </Button>
+          <ListCsvModal csv={csv} open={csvOpen} onClose={() => setCsvOpen(false)} onRows={addFromCsv} />
+        </>
+      )}
       <Table
         size="small"
         rowKey="key"
@@ -231,6 +273,18 @@ function KaryawanListCard<T extends { rows: AksesRow[] }>({
             ),
           },
           { title: 'Nama (From HRD)', render: (_: unknown, row: Draft) => <PersonName person={row} /> },
+          ...flags.map((flag) => ({
+            title: flag.title,
+            width: 80,
+            align: 'center' as const,
+            render: (_: unknown, row: Draft) => (
+              <Checkbox
+                aria-label={`${flag.title} ${row.karyawan_id}`}
+                checked={row[flag.key] === true}
+                onChange={(event) => update(row.key, { [flag.key]: event.target.checked })}
+              />
+            ),
+          })),
           {
             title: 'Keterangan',
             render: (_: unknown, row: Draft) => (
@@ -297,6 +351,30 @@ export default function SystemControlsPage() {
               </Tag>
             ))}
           </>
+        )}
+      />
+      <KaryawanListCard<AksesGudang>
+        title="Employees Allowed To Use The Warehouse App"
+        intro="Only these karyawan ids can sign in to the warehouse app on their phone. Tick Picker, Checker and Retur for the modules each person may use; a new row starts with none of them. Anyone on the list can do Opname on the rak given to them in Tugas Opname. It is a separate list: being here does not open the B2B System, and being allowed in the B2B System does not open the warehouse app. Removing someone signs them out of the warehouse app the next time it loads; a change of ticks applies at their next tap. Upload CSV (id_karyawan, picker, checker, retur; retur may be left out) adds people from a file; press Save List to keep them."
+        load={getAksesGudang}
+        store={saveAksesGudang}
+        savedMessage="Warehouse app list saved."
+        flags={[
+          { key: 'picker', title: 'Picker' },
+          { key: 'checker', title: 'Checker' },
+          { key: 'retur', title: 'Retur' },
+        ]}
+        csv={{
+          title: 'Upload The Warehouse App List',
+          read: readAksesGudangCsv,
+          template: AKSES_GUDANG_TEMPLATE,
+          templateName: 'akses-gudang.csv',
+          example: AKSES_GUDANG_EXAMPLE,
+        }}
+        always={(data) => (
+          <Tag color="blue">
+            {data.system_admin.karyawan_id} {data.system_admin.nama || ''} (System Admin, every module)
+          </Tag>
         )}
       />
       <KaryawanListCard<SaranDismiss>

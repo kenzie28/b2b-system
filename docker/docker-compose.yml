@@ -8,6 +8,7 @@
 #   celery         - Celery worker (no tasks registered yet)
 #   celery-beat    - Celery beat (empty schedule)
 #   admin-frontend - React SPA (nginx) — proxies /api → backend
+#   warehouse-frontend - phone app for the gudang (Preact, nginx) — proxies /api → backend
 #   ensure-running - starts any stack container Docker left exited
 #
 # restart: always — dockerd starts the container again after a crash and
@@ -17,7 +18,9 @@
 #   ./build.sh
 #   ./deploy.sh
 #
-# The admin frontend calls same-origin /api. nginx injects X-Api-Key from API_KEY.
+# Both frontends call same-origin /api. nginx injects X-Api-Key from API_KEY.
+# The warehouse app's camera (barcode scan) needs HTTPS: put it behind a TLS proxy
+# and add that https:// origin to CSRF_TRUSTED_ORIGINS.
 # Employee logins are checked server-to-server against hrd-system at
 # HRD_API_URL using HRD_API_KEY (see .env.example).
 # MySQL is not published on the host. Django USE_TZ stores UTC; the app
@@ -45,8 +48,10 @@ x-backend-environment: &backend-environment
   HRD_API_TIMEOUT: ${HRD_API_TIMEOUT:-10}
   B2B_LOGIN_ALLOWLIST: ${B2B_LOGIN_ALLOWLIST:-}
   SYSTEM_ADMIN_ID: ${SYSTEM_ADMIN_ID:-0000003}
-  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5138,http://127.0.0.1:5138}
-  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:5138,http://127.0.0.1:5138}
+  # The transformer's key for /api/ingest/ (X-Transformer-Key). Blank turns ingest off.
+  TRANSFORMER_KEY: ${TRANSFORMER_KEY:-}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5138,http://127.0.0.1:5138,http://localhost:5139,http://127.0.0.1:5139}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:5138,http://127.0.0.1:5138,http://localhost:5139,http://127.0.0.1:5139}
   CELERY_BROKER_URL: redis://redis:6379/0
   CELERY_RESULT_BACKEND: redis://redis:6379/0
   REDIS_HOST: redis
@@ -163,6 +168,20 @@ services:
       API_KEY: ${API_KEY:?API_KEY is required, run ./build.sh first}
     ports:
       - "${FRONTEND_PORT:-5138}:80"
+
+  warehouse-frontend:
+    image: docker-b2b-system-warehouse-frontend
+    build:
+      context: ..
+      dockerfile: docker/warehouse-frontend/Dockerfile
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      API_KEY: ${API_KEY:?API_KEY is required, run ./build.sh first}
+    ports:
+      - "${WAREHOUSE_PORT:-5139}:80"
 
   # nginx's image stops on SIGQUIT. Docker then treats that as a manual stop
   # and will not start the container again until dockerd itself restarts.

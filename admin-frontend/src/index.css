@@ -782,3 +782,29 @@ body {
 .denah-refused li span {
   color: #b42318;
 }
+
+.denah-blok-tabs .ant-tabs-nav {
+  margin-bottom: 10px;
+}
+
+.denah-blok-tabs .ant-tabs-content-holder {
+  display: none;
+}
+
+.denah-blok-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.denah-dirty-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fa8c16;
+}
+
+.denah-first {
+  max-width: 460px;
+}

@@ -2,7 +2,8 @@
 # Platform
 
 - [AksesB2B](akses-b2b.md) - Karyawan allowed to sign in, kept on System Controls; plus the env list and the system admin (verified)
+- [AksesGudang](akses-gudang.md) - Karyawan allowed to sign in to the warehouse app (phones), and which of Picker / Checker / Retur each may use; kept on System Controls by the system admin; separate from AksesB2B (verified)
 - [API key middleware](api-key.md) - X-Api-Key required on /api/ when API_KEY is set; nginx injects it (verified)
-- [HRD sign-in session](hrd-session.md) - Sign-in through HRD: session keys, local mirror User, allowlist, HasChangedPassword on every API (verified)
+- [HRD sign-in session](hrd-session.md) - Sign-in through HRD: session keys (and which apps), local mirror User, per-app list, HasChangedPassword / WarehouseHasChangedPassword on every API (verified)
 - [Master registry (SPECS)](master-registry.md) - One Spec per master; drives routes, validation, CSV templates and the generated admin master screens (verified)
 - [PendingMasterFile](pending-master-file.md) - One uploaded CSV per (user, key) held between preview and confirm; used by masters, orders, KP and Tugas Opname (verified)

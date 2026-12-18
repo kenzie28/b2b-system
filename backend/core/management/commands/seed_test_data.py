@@ -14,7 +14,7 @@ from core.models import (
     SupplierPIC,
 )
 from core.registration.registry import SPECS
-from core.registration.services import create_record, save_rows
+from core.registration.records import create_record, save_rows
 
 SUPPLIERS = (
     {
@@ -69,6 +69,8 @@ CUSTOMERS = (
         ],
         'lokasi': [
             {
+                'id': 'CUST11',
+                'nama': 'Toko Maju Blok A',
                 'alamat_toko': 'Ruko Maju Blok A',
                 'alamat_kirim': 'Gudang belakang Ruko Maju',
                 'nama_pic': 'Ani',
@@ -76,6 +78,8 @@ CUSTOMERS = (
                 'no_hp': '0815555555',
             },
             {
+                'id': 'CUST12',
+                'nama': 'Toko Maju Blok B',
                 'alamat_toko': 'Ruko Maju Blok B',
                 'alamat_kirim': 'Ruko Maju Blok B',
                 'nama_pic': 'Dedi',
@@ -105,6 +109,12 @@ BARANG = (
         'hrg_beli_terakhir': '45000',
         'hrg_beli_rata_rata': '43000',
         'hrg_retail': '62000',
+        # Packaging tiers: isi counts PCS (a pack of 10 PCS, a box of 5 packs, a karton of 4 boxes).
+        'kemasan': [
+            {'satuan': 'PACK', 'isi': '10'},
+            {'satuan': 'BOX', 'isi': '50'},
+            {'satuan': 'KARTON', 'isi': '200'},
+        ],
     },
     {
         'id': '0001002',

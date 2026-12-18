@@ -127,9 +127,10 @@ env_value() {
 }
 
 print_urls() {
-    local backend_port frontend_port
+    local backend_port frontend_port warehouse_port
     backend_port="$(env_value BACKEND_PORT 8038)"
     frontend_port="$(env_value FRONTEND_PORT 5138)"
+    warehouse_port="$(env_value WAREHOUSE_PORT 5139)"
 
     echo ""
     echo "=============================================="
@@ -138,7 +139,12 @@ print_urls() {
     echo ""
     echo "Open these URLs from this machine (or use this host's IP/domain):"
     echo "  Admin frontend: http://localhost:${frontend_port}"
+    echo "  Warehouse app:  http://localhost:${warehouse_port}"
     echo "  Backend API:   http://localhost:${backend_port}/api/health/"
+    echo ""
+    echo "The warehouse app scans barcodes with the phone camera, which browsers allow"
+    echo "only on HTTPS: serve port ${warehouse_port} through a TLS proxy and add that"
+    echo "https:// origin to CSRF_TRUSTED_ORIGINS. Who may sign in: System Controls (0000003)."
     echo ""
     echo "Employee login is checked against hrd-system:"
     echo "  HRD_API_URL:          $(env_value HRD_API_URL)"
@@ -268,8 +274,8 @@ ensure_env_var "DJANGO_SECRET_KEY" "$(random_hex)"
 
 ensure_env_default "HRD_API_URL" "http://host.docker.internal:8028/api"
 ensure_env_default "HRD_API_TIMEOUT" "10"
-ensure_env_default "CORS_ALLOWED_ORIGINS" "http://localhost:5138,http://127.0.0.1:5138"
-ensure_env_default "CSRF_TRUSTED_ORIGINS" "http://localhost:5138,http://127.0.0.1:5138"
+ensure_env_default "CORS_ALLOWED_ORIGINS" "http://localhost:5138,http://127.0.0.1:5138,http://localhost:5139,http://127.0.0.1:5139"
+ensure_env_default "CSRF_TRUSTED_ORIGINS" "http://localhost:5138,http://127.0.0.1:5138,http://localhost:5139,http://127.0.0.1:5139"
 if ! grep -qE "^B2B_LOGIN_ALLOWLIST=" "${ENV_FILE}"; then
     echo "B2B_LOGIN_ALLOWLIST=" >> "${ENV_FILE}"
 fi
@@ -324,7 +330,8 @@ else
     NEED_BUILD=false
     for img in \
         "${COMPOSE_PROJECT_NAME}-backend" \
-        "${COMPOSE_PROJECT_NAME}-admin-frontend"
+        "${COMPOSE_PROJECT_NAME}-admin-frontend" \
+        "${COMPOSE_PROJECT_NAME}-warehouse-frontend"
     do
         if ! docker image inspect "${img}" &>/dev/null; then
             NEED_BUILD=true
@@ -385,6 +392,25 @@ else
     else
         echo "    FAIL: /api/health/ returned HTTP ${code:-000}."
         compose logs --tail=80 admin-frontend backend || true
+        exit 1
+    fi
+
+    warehouse_port="$(env_value WAREHOUSE_PORT 5139)"
+    echo "==> Smoke-test: GET /api/health/ through the warehouse app proxy (port ${warehouse_port})"
+    warehouse_ok=false
+    for _attempt in $(seq 1 30); do
+        code="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${warehouse_port}/api/health/" 2>/dev/null || echo '000')"
+        if [ "${code}" = "200" ]; then
+            warehouse_ok=true
+            break
+        fi
+        sleep 2
+    done
+    if [ "${warehouse_ok}" = true ]; then
+        echo "    OK: warehouse app reached backend (HTTP 200)."
+    else
+        echo "    FAIL: warehouse app /api/health/ returned HTTP ${code:-000}."
+        compose logs --tail=80 warehouse-frontend backend || true
         exit 1
     fi
 fi

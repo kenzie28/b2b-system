@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Alert, App as AntApp, Button, Form, Modal, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, App as AntApp, Button, Form, Modal, Popconfirm, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
-import { addChildren, errorsOf, getMaster, updateMaster } from './api.ts'
+import { errorsOf, formatError } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { ErrorItems } from '../components/Errors.tsx'
+import { rowClick } from '../components/rowLink.ts'
+import { titleCase } from '../titleCase.ts'
 import CsvImportModal from './CsvImportModal.tsx'
+import { addChildren, deleteMaster, getMaster, updateMaster } from './api.ts'
 import { masterCsvExample } from './csvExamples.ts'
 import { MasterField } from './fields.tsx'
 import { useMaster, useSchema } from './schema.tsx'
-import type { ChildSpec, MasterRecord, RowError } from './types.ts'
-import { defaultValues, formatError, payloadFrom, recordToForm } from './values.ts'
-import { titleCase } from '../titleCase.ts'
-import { rowClick } from '../components/rowLink.ts'
+import type { ChildSpec, MasterRecord } from './types.ts'
+import { defaultValues, payloadFrom, recordToForm } from './values.ts'
 
 function show(value: unknown): string {
   if (value == null || value === '') {
@@ -140,16 +143,12 @@ export default function MasterDetailPage({ masterPath }: { masterPath: string })
           style={{ marginBottom: 16 }}
           title="Could Not Save"
           description={
-            <ul className="error-list">
-              {errors.map((error, index) => (
-                <li key={index}>{formatError(error)}</li>
-              ))}
-            </ul>
+            <ErrorItems errors={errors} />
           }
         />
       )}
       {master.children.length ? (
-        // Supplier: Detail, PIC. Customer: Detail, PIC, Lokasi (owner, 2026-12-13).
+        // Supplier: Detail, PIC. Customer: Detail, PIC, Lokasi (owner, 2026-12-13). Barang: Detail, Kemasan.
         <Tabs
           items={[
             { key: 'detail', label: 'Detail', children: detail },
@@ -249,6 +248,23 @@ function ChildTable({
     }
   }
 
+  const remove = async () => {
+    if (!draft?.record) {
+      return
+    }
+    setBusy(true)
+    setErrors([])
+    try {
+      await deleteMaster(child.path, String(draft.record.id))
+      setDraft(null)
+      onChanged()
+    } catch (error: unknown) {
+      setErrors(errorsOf(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div>
       <Space style={{ marginBottom: 12 }}>
@@ -278,10 +294,17 @@ function ChildTable({
                 },
               ]
             : []),
-          { title: 'Id', dataIndex: 'id', render: (value: unknown) => show(value) },
+          ...(columns.some((column) => column.name === 'id')
+            ? []
+            : [{ title: 'Id', dataIndex: 'id', render: (value: unknown) => show(value) }]),
           ...columns.map((column) => ({
             title: titleCase(column.name),
             dataIndex: column.name,
+            render: (value: unknown) => show(value),
+          })),
+          ...child.read_only.map((name) => ({
+            title: titleCase(name),
+            dataIndex: name,
             render: (value: unknown) => show(value),
           })),
         ]}
@@ -293,6 +316,18 @@ function ChildTable({
         onOk={() => form.submit()}
         confirmLoading={busy}
         destroyOnHidden
+        footer={(buttons) => (
+          <>
+            {child.deletable && draft?.mode === 'edit' && (
+              <Popconfirm title={`Delete this ${child.label}?`} onConfirm={() => void remove()}>
+                <Button danger disabled={busy} style={{ float: 'left' }}>
+                  Delete
+                </Button>
+              </Popconfirm>
+            )}
+            {buttons}
+          </>
+        )}
       >
         {errors.length > 0 && (
           <Alert
@@ -304,7 +339,11 @@ function ChildTable({
         )}
         <Form form={form} layout="vertical" onFinish={(values) => void save(values as Record<string, unknown>)}>
           {columns.map((column) => (
-            <MasterField key={column.name} column={column} />
+            <MasterField
+              key={column.name}
+              column={column}
+              disabled={draft?.mode === 'edit' && (column.immutable || column.locked_after_create)}
+            />
           ))}
         </Form>
       </Modal>

@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Alert, Button, Modal, Table, Upload } from 'antd'
+import { downloadCsv } from '../api/client.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { ErrorItems } from '../components/Errors.tsx'
 import ExampleSheet from '../components/ExampleSheet.tsx'
 import type { CsvExample } from '../components/ExampleSheet.tsx'
-import type { Column } from './types.ts'
-import { formatError } from './values.ts'
-import { cancelCsv, confirmCsv, downloadCsv, errorsOf, uploadCsv } from './api.ts'
-import type { Preview, RowError } from './types.ts'
+import { cancelCsv, confirmCsv, uploadCsv } from './api.ts'
+import type { Column, Preview } from './types.ts'
 
 /** Master CSV upload, laid out like the order uploads (SalesCsvModal): an example sheet with the rules, a drop
  *  box, Download Template, then errors and the preview. `path` is under /api/masters/, e.g. suppliers or
@@ -140,11 +142,7 @@ export default function CsvImportModal({
           style={{ margin: '12px 0' }}
           title={preview?.detail || 'Fix The File Before Confirm'}
           description={
-            <ul className="error-list">
-              {shownErrors.slice(0, 50).map((error, index) => (
-                <li key={index}>{formatError(error)}</li>
-              ))}
-            </ul>
+            <ErrorItems errors={shownErrors.slice(0, 50)} />
           }
         />
       )}

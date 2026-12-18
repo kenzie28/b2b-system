@@ -65,11 +65,3 @@ export const KONSINYASI_EXAMPLE: CsvExample = {
     'Required: periode, lokasi, barang, qty.',
   ],
 }
-
-export const TUGAS_OPNAME_EXAMPLE: CsvExample = {
-  columns: ['lokasi', 'karyawan_id'],
-  rows: [
-    ['RAK01', '1023'],
-    ['RAK02', '1047'],
-  ],
-}

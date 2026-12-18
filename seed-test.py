@@ -14,8 +14,8 @@ What you get (ids are printed at the end):
 - Pembelian: a received PO, a received PO with a Penerimaan Edit, an open PO, a cancelled PO.
 - Gudang: Pindah barang to RAK01, a Cetak Barcode, stock on the rak and on the lantai (GDG01),
   Barang Rusak marked and partly back on the rak, and Barang Hilang from a short checkout.
-- Denah Gudang: an L-shaped 30 x 20 m gudang with RAK01-RAK04 placed, four rak drawn but not linked
-  yet, and RAK05 not on the plan.
+- Denah Gudang: two blok, Lantai 1 (L-shaped, RAK01-RAK03 placed, five rak drawn but not linked yet)
+  and Lantai 2 (another shape, RAK04 and two unlinked rak); RAK05 is not on the plan.
 - Allocation cases for SO, KO and TO, each with an Order Ditolak: a line below min_qty_diminta
   (DI_BAWAH_MIN_QTY), stock short of qty_diminta (STOCK_KURANG), no stock at all so every line is
   rejected and the order is Closed with no work order (STOCK_KOSONG), min_qty_ditunggu met, and
@@ -30,6 +30,9 @@ What you get (ids are printed at the end):
 - Saran Purchase Order: one per Order Ditolak line; the SO ones on 0001007 fulfilled (a received restock
   PO), the KO ones on 0001007 dalam proses on an open PO, one dismissed, the rest pending. The seed user is on the System Controls dismiss list.
 - A Konsinyasi Penjualan from the KO delivered to KNS01.
+- Retur: Sales Retur in every state (Diajukan, Sedang Dihitung by 0000011, Selesai with a short count,
+  Batal), an Online Retur and a Transfer Retur Selesai (Nota Retur on the SR / OR), a Konsinyasi
+  Retur Diajukan from KNS01 (count it on the warehouse app, Retur), and a Retur Pembelian to SUP2.
 - Tugas Opname for this month (Opname password: opname123).
 - System Controls: three allowed employees.
 - Sample upload files in the repo root, made against this data and checked with the upload preview:
@@ -107,6 +110,7 @@ class Seeder:
         self.today = timezone.localdate()
         self.user, _ = get_user_model().objects.get_or_create(username=ADMIN_ID, defaults={'first_name': 'Local Tester'})
         self.picker, _ = get_user_model().objects.get_or_create(username='0000011', defaults={'first_name': 'Picker Gudang'})
+        self.picker_2, _ = get_user_model().objects.get_or_create(username='0000012', defaults={'first_name': 'Admin Gudang'})
         self.summary = []
 
     def note(self, label, value):
@@ -118,6 +122,7 @@ class Seeder:
         self.gudang()
         self.penjualan()
         self.konsinyasi_penjualan()
+        self.retur()
         self.opname()
         self.system_controls()
 
@@ -126,7 +131,7 @@ class Seeder:
     def masters(self):
         from core.models import LokasiCustomer
         from core.registration.registry import SPECS
-        from core.registration.services import create_record
+        from core.registration.records import create_record
 
         extra_barang = (
             {'id': '0001004', 'nama': 'Pena Biru', 'satuan': 'PCS', 'supplier_default': 'SUP1',
@@ -191,13 +196,13 @@ class Seeder:
     # Gudang --------------------------------------------------------------------------
 
     def gudang(self):
-        from core.gudang import service
+        from core.gudang import barcode, service
 
         service.pindah([
             {'barang': '0001001', 'dari': 'GDG01', 'ke': 'RAK01', 'qty': '40'},
             {'barang': '0001004', 'dari': 'GDG01', 'ke': 'RAK01', 'qty': '30'},
         ], self.user)
-        barang = service.cetak_barcode('0001004', {'otomatis': True}, self.user)
+        barang = barcode.cetak_barcode('0001004', {'otomatis': True}, self.user)
         self.note('Pindah barang', '0001001 x40 and 0001004 x30, GDG01 to RAK01')
         self.note('Cetak Barcode', f'0001004 got {barang.barcode}')
 
@@ -215,7 +220,7 @@ class Seeder:
     def denah(self):
         from core.gudang import denah
         from core.registration.registry import SPECS
-        from core.registration.services import create_record
+        from core.registration.records import create_record
 
         for pk, nama in (('RAK03', 'Rak A3'), ('RAK04', 'Rak B1'), ('RAK05', 'Rak C1')):
             _, errors = create_record(SPECS['lokasi_stock'], {'id': pk, 'nama': nama, 'tipe': 'RAK'})
@@ -225,18 +230,26 @@ class Seeder:
         def rak(x, y, lokasi=None, label='', panjang=200, lebar=60, rotasi=0):
             return {'x': x, 'y': y, 'lokasi': lokasi, 'label': label, 'panjang': panjang, 'lebar': lebar, 'rotasi': rotasi}
 
-        # Centimetres, seen from above. Row A faces down onto the aisle, row B (turned 180) faces up.
-        denah.simpan({
+        # Two blok (floors) with different shapes, in centimetres seen from above. Row A faces down
+        # onto the aisle, row B (turned 180) faces up.
+        lantai1 = denah.buat_blok({'nama': 'Lantai 1'})['blok']['id']
+        denah.simpan(lantai1, {
             'versi': 0,
             'outline': [[0, 0], [3000, 0], [3000, 1200], [2000, 1200], [2000, 2000], [0, 2000]],
             'rak': [
                 rak(300, 130, 'RAK01'), rak(500, 130, 'RAK02'), rak(700, 130, 'RAK03'), rak(900, 130, label='A4'),
-                rak(300, 470, 'RAK04', rotasi=180), rak(500, 470, label='B2', rotasi=180),
+                rak(300, 470, label='B1', rotasi=180), rak(500, 470, label='B2', rotasi=180),
                 rak(700, 470, label='B3', rotasi=180),
                 rak(2860, 600, label='C1', panjang=400, lebar=80, rotasi=90),
             ],
         }, self.user)
-        self.note('Denah Gudang', 'L-shaped 30 x 20 m: RAK01-RAK04 placed, 4 rak not linked, RAK05 not on the plan')
+        lantai2 = denah.buat_blok({'nama': 'Lantai 2'})['blok']['id']
+        denah.simpan(lantai2, {
+            'versi': 0,
+            'outline': [[0, 0], [3000, 0], [3000, 1600], [1200, 1600], [1200, 1300], [0, 1300]],
+            'rak': [rak(300, 130, 'RAK04'), rak(500, 130, label='D2'), rak(700, 130, label='D3')],
+        }, self.user)
+        self.note('Denah Gudang', 'Lantai 1 (L-shaped, RAK01-RAK03 + 5 rak not tied) and Lantai 2 (RAK04 + 2 not tied); RAK05 not on the plan')
 
     # Penjualan -----------------------------------------------------------------------
 
@@ -276,24 +289,46 @@ class Seeder:
         work_order = work_order_for(order_id)
         return work_order.pk if work_order else None
 
-    def claims(self, wo):
-        from core.sales import fulfillment
+    def take(self, wo, picker):
+        """``picker`` takes this work order, as if it were the oldest one when they pressed Terima."""
+        from django.utils import timezone
 
-        return fulfillment.work_order_detail(wo)['claims']
+        from core.models import WorkOrder
 
-    def checkout(self, wo, short=None):
-        """Pack every claim in full, or ``short`` {barang: qty found}."""
-        from core.sales import fulfillment
+        WorkOrder.objects.filter(pk=wo, picker__isnull=True).update(picker=picker, diterima=timezone.now())
 
+    def checkout(self, wo, short=None, cek=True):
+        """The picker takes the work order and finishes it: every item in full, or ``short`` {barang: qty found}.
+        Then (``cek``) a checker counts it."""
+        from core.sales import picking
+
+        self.take(wo, self.picker)
         short = dict(short or {})
-        entries = {}
-        for claim in self.claims(wo):
-            want = claim['qty_sisa']
-            if claim['barang'] in short:
-                want = min(want, short[claim['barang']])
-                short[claim['barang']] -= want
-            entries[claim['id']] = want
-        fulfillment.post_checkout(wo, self.picker, 'PCK01', entries)
+        items = []
+        for item in picking.current(self.picker)['work_order']['items']:
+            want = item['qty']
+            if item['barang'] in short:
+                want = min(want, short[item['barang']])
+                short[item['barang']] -= want
+            items.append({'id': item['id'], 'qty': want})
+        picking.selesai(self.picker, wo, 'PCK01', items)
+        if cek:
+            self.check(wo)
+
+    def check(self, wo):
+        """0000012 takes the picked work order (as if it were the oldest at Check Work Order) and counts
+        exactly what the picker brought, accepting any shortfall (Barang Tidak Ketemu). Makes the Surat Jalan."""
+        from django.utils import timezone
+
+        from core.models import WorkOrder, WorkOrderDetail
+        from core.sales import checking
+
+        lines = WorkOrderDetail.objects.filter(work_order_id=wo)
+        if not lines.filter(qty_dipick__gt=0).exists():
+            return  # nothing was picked: closed, nothing to check
+        WorkOrder.objects.filter(pk=wo, checker__isnull=True).update(checker=self.picker_2, checker_diterima=timezone.now())
+        counts = [{'barang': barang, 'qty': qty} for barang, qty in lines.values_list('barang_id', 'qty_dipick')]
+        checking.selesai(self.picker_2, wo, counts, terima_selisih=True)
 
     def deliver(self, wo, agreed=None, alasan=None):
         from core.sales import fulfillment
@@ -309,7 +344,7 @@ class Seeder:
 
         a = self.lokasi_a
         names = ['PROSES_GUDANG', 'READY', 'DELIVERY', 'EXACT', 'AGREE_DE', 'LATER_DE', 'SHORT', 'NOTHING',
-                 'PENDING', 'BATAL', 'HELD']
+                 'CHECKER', 'PENDING', 'BATAL', 'HELD']
         so = self.import_orders('SO', [
             *self.customer_rows('PROSES_GUDANG', a, [('0001001', 8, ''), ('0001004', 4, '')]),
             *self.customer_rows('READY', a, [('0001001', 6, '')]),
@@ -319,6 +354,7 @@ class Seeder:
             *self.customer_rows('LATER_DE', a, [('0001002', 8, '')]),
             *self.customer_rows('SHORT', a, [('0001004', 5, '')]),
             *self.customer_rows('NOTHING', a, [('0001001', 2, '')]),
+            *self.customer_rows('CHECKER', a, [('0001002', 2, '')]),
             # 0001005 has no stock: these wait for the open PO.
             *self.customer_rows('PENDING', a, [('0001005', 10, 10)], ditunggu=1),
             *self.customer_rows('BATAL', a, [('0001005', 3, 3)], ditunggu=1),
@@ -326,12 +362,17 @@ class Seeder:
             *self.customer_rows('HELD', a, [('0001001', 200, 200), ('0001005', 5, 5)], ditunggu=1),
         ])
         so = dict(zip(names, so))
+        self.so = so
         reserve.cancel_order(so['BATAL'], self.user)
 
         # KO, TO and OO in every state they can reach.
         others = self.import_other_types()
+        self.others = others
 
-        wo = {name: self.work_order(so[name]) for name in names[:8]}
+        wo = {name: self.work_order(so[name]) for name in names[:9]}
+        # Being picked on the warehouse app by 0000012; the other Proses Gudang work orders wait
+        # for Terima Work Order.
+        self.take(wo['PROSES_GUDANG'], self.picker_2)
         self.checkout(wo['READY'])
         self.checkout(wo['DELIVERY'])
         fulfillment.post_load(wo['DELIVERY'], self.user)
@@ -352,11 +393,15 @@ class Seeder:
 
         self.checkout(wo['NOTHING'], short={'0001001': 0})
 
+        # Picked by 0000011 and waiting on the checker area for Check Work Order.
+        self.checkout(wo['CHECKER'], cek=False)
+
         labels = {
-            'PENDING': 'SO Pending', 'BATAL': 'SO Batal', 'PROSES_GUDANG': 'SO Proses Gudang',
+            'PENDING': 'SO Pending', 'BATAL': 'SO Batal', 'PROSES_GUDANG': 'SO Proses Gudang, being picked by 0000012',
             'READY': 'SO Ready To Send', 'DELIVERY': 'SO In Delivery', 'EXACT': 'SO Closed, exact',
-            'AGREE_DE': 'SO Closed, Delivery Edit at agreement', 'SHORT': 'SO Closed, short checkout',
-            'NOTHING': 'SO Closed, nothing found at checkout (no Delivery Edit offered)',
+            'AGREE_DE': 'SO Closed, Delivery Edit at agreement', 'SHORT': 'SO Closed, picker found less',
+            'NOTHING': 'SO Closed, picker found nothing (no Delivery Edit offered)',
+            'CHECKER': 'SO Proses Checker, picked by 0000011, waiting for Check Work Order',
         }
         for name, label in labels.items():
             self.note(label, so[name] + (f' (WO {wo[name]})' if wo.get(name) else ''))
@@ -512,6 +557,57 @@ class Seeder:
         )
         self.note('Konsinyasi Penjualan', f'{doc} (periode {last_month:%Y-%m}; this month is still open)')
 
+    # Retur ---------------------------------------------------------------------------------
+
+    def retur(self):
+        """Each customer retur type and the Retur Pembelian. Counts go through the warehouse count service."""
+        from core.retur import counting, customer, pembelian
+
+        day = self.today.isoformat()
+
+        def enter(code, sumber, lines, alasan='SALAH_KIRIM'):
+            header = {'sumber': str(sumber), 'tanggal': day, 'alasan': alasan, 'keterangan': 'Seed'}
+            return customer.create(code, header, [{'barang': b, 'qty': str(q)} for b, q in lines], self.user)
+
+        def count(doc, worker, counts, terima_selisih=False):
+            counting.terima(worker, doc)
+            counting.selesai(worker, doc, [{'barang': b, 'qty': q} for b, q in counts], terima_selisih)
+
+        so = self.so
+        selesai = enter('SR', so['EXACT'], [('0001001', 2), ('0001004', 3)])
+        count(selesai, self.picker_2, [('0001001', 2), ('0001004', 2)], terima_selisih=True)
+        self.note('SR Selesai, counted 1 short (Nota Retur)', f'{selesai} (on {so["EXACT"]})')
+
+        diajukan = enter('SR', so['LATER_DE'], [('0001002', 2)], 'TIDAK_LAKU')
+        self.note('SR Diajukan, waiting for the warehouse app', f'{diajukan} (on {so["LATER_DE"]}; Delivery Edit min 2)')
+
+        dihitung = enter('SR', so['SHORT'], [('0001004', 1)])
+        counting.terima(self.picker, dihitung)
+        self.note('SR Sedang Dihitung by 0000011', f'{dihitung} (on {so["SHORT"]})')
+
+        batal = enter('SR', so['AGREE_DE'], [('0001004', 1)])
+        customer.cancel(batal, self.user)
+        self.note('SR Batal', f'{batal} (on {so["AGREE_DE"]})')
+
+        online = self.others[('OO', 'CLOSED')]
+        retur = enter('OR', online, [('0001001', 1)])
+        count(retur, self.picker_2, [('0001001', 1)])
+        self.note('OR Selesai (Nota Retur with the diskon share)', f'{retur} (on {online})')
+
+        transfer = enter('TR', self.lokasi_a, [('0001001', 1)], 'LAINNYA')
+        count(transfer, self.picker_2, [('0001001', 1)])
+        self.note('TR Selesai', f'{transfer} (lokasi customer {self.lokasi_a})')
+
+        konsinyasi = enter('KR', 'KNS01', [('0001004', 1)], 'TIDAK_LAKU')
+        self.note('KR Diajukan, waiting for the warehouse app', f'{konsinyasi} (KNS01)')
+
+        pr = pembelian.create(
+            {'supplier': 'SUP2', 'tanggal': day, 'alasan': 'TIDAK_LAKU', 'keterangan': 'Seed'},
+            [{'barang': '0001002', 'qty': '3', 'dpp': '', 'ppn': ''}],
+            self.user,
+        )
+        self.note('Retur Pembelian to SUP2', f'{pr} (3 x 0001002 left the gudang)')
+
     # Opname and System Controls --------------------------------------------------------
 
     def opname(self):
@@ -520,18 +616,24 @@ class Seeder:
         service.set_password(OPNAME_PASSWORD)
         periode = service.current_periode()
         service.save_tugas(periode, [
-            {'lokasi': 'GDG01', 'karyawan_id': '0000011'},
             {'lokasi': 'RAK01', 'karyawan_id': '0000012'},
+            {'lokasi': 'RAK02', 'karyawan_id': '0000011'},
         ], self.user)
         self.note('Opname password', OPNAME_PASSWORD)
-        self.note('Tugas Opname', f'{periode:%Y-%m}: GDG01 to 0000011, RAK01 to 0000012')
+        self.note('Tugas Opname', f'{periode:%Y-%m}: RAK01 to 0000012, RAK02 to 0000011 (count on the warehouse app, Opname)')
 
     def system_controls(self):
-        from core.models import AksesB2B
+        from core.models import AksesB2B, AksesGudang
 
         for karyawan_id, keterangan in (('0000011', 'Picker gudang'), ('0000012', 'Admin gudang'), ('0000013', 'Admin penjualan')):
             AksesB2B.objects.get_or_create(karyawan_id=karyawan_id, defaults={'keterangan': keterangan, 'ditambah_oleh': self.user})
         self.note('System Controls allowed', '0000011, 0000012, 0000013 (plus 0000003, the system admin)')
+        for karyawan_id, keterangan, checker in (('0000011', 'Picker dan retur', False), ('0000012', 'Picker, checker, retur', True)):
+            AksesGudang.objects.get_or_create(karyawan_id=karyawan_id, defaults={
+                'keterangan': keterangan, 'picker': True, 'checker': checker, 'retur': True, 'ditambah_oleh': self.user,
+            })
+        self.note('Warehouse app allowed', '0000011 (Picker, Retur), 0000012 (Picker, Checker, Retur), plus 0000003 (all); '
+                  'sign in at the warehouse app, Picker → Terima Work Order')
 
     def report(self):
         width = max(len(label) for label, _ in self.summary)
@@ -561,7 +663,7 @@ class OrderCsvWriter:
 
     def write(self):
         from core.models import Barang, OnlineStore
-        from core.sales.stock import computer_stock
+        from core.stock import computer_stock
 
         barang = list(Barang.objects.filter(aktif=True).order_by('pk').values_list('pk', flat=True))
         stock = computer_stock(barang)
@@ -581,6 +683,8 @@ class OrderCsvWriter:
     def _pick(self, pool, count, skip=()):
         """``count`` different barang from ``pool``, rotating so every barang gets used."""
         picked = []
+        if count <= 0:
+            return picked
         for step in range(len(pool)):
             pk = pool[(self.turn + step) % len(pool)]
             if pk not in skip and pk not in picked:

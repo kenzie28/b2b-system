@@ -1,49 +1,22 @@
 from django.db.models import Q
-from django.http import HttpResponse
-from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from core.authentication import SessionAuthentication
-from core.models import PendingMasterFile
-from core.permissions import HasChangedPassword
-
-from .parsing import field_error
-from .registry import SPECS
-from .services import (
-    confirm_csv,
-    create_record,
-    errors_csv,
-    failure_body,
-    inspect_csv,
-    load_for_detail,
-    prepare_bulk,
-    save_rows,
-    schema_payload,
-    serialize,
-    template_csv,
-    update_record,
+from core.api import (
+    MAX_UPLOAD_BYTES,
+    Pagination,
+    admin_api,
+    csv_response,
+    discard_pending,
+    pending_file,
+    store_pending,
 )
 
-MAX_UPLOAD_BYTES = 32 * 1024 * 1024
-
-
-class MasterPagination(PageNumberPagination):
-    page_size = 20
-    page_size_query_param = 'page_size'
-    max_page_size = 100
-
-
-def master_api(methods):
-    def decorator(view):
-        view = permission_classes([IsAuthenticated, HasChangedPassword])(view)
-        view = authentication_classes([SessionAuthentication])(view)
-        return api_view(methods)(view)
-
-    return decorator
+from .csv_files import confirm_csv, errors_csv, inspect_csv, template_csv
+from .parsing import decode_csv, field_error
+from .records import create_record, load_for_detail, prepare_bulk, save_rows, update_record
+from .registry import SPECS
+from .serialize import failure_body, schema_payload, serialize
 
 
 def _spec_or_404(model_key):
@@ -53,13 +26,7 @@ def _spec_or_404(model_key):
     return spec
 
 
-def _csv_response(text, filename):
-    response = HttpResponse(text, content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
-
-
-@master_api(['GET'])
+@admin_api(['GET'])
 def schema_view(request):
     return Response(schema_payload())
 
@@ -88,15 +55,15 @@ def _not_found():
     return Response({'detail': 'Tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
 
 
-@master_api(['GET'])
+@admin_api(['GET'])
 def template_view(request, model_key, pk=None, child_key=None):
     target = _target(model_key, pk, child_key)
     if target is None:
         return _not_found()
-    return _csv_response(template_csv(target.spec, target.parent), f'{target.filename}.csv')
+    return csv_response(f'{target.filename}.csv', template_csv(target.spec, target.parent))
 
 
-@master_api(['GET', 'POST'])
+@admin_api(['GET', 'POST'])
 def collection_view(request, model_key):
     spec = _spec_or_404(model_key)
     if request.method == 'GET':
@@ -113,7 +80,7 @@ def collection_view(request, model_key):
             qs = qs.filter(aktif=request.GET.get('aktif') == '1')
         if 'tipe' in spec.filters and request.GET.get('tipe'):
             qs = qs.filter(tipe=request.GET.get('tipe'))
-        paginator = MasterPagination()
+        paginator = Pagination()
         page = paginator.paginate_queryset(qs.order_by('id'), request)
         return paginator.get_paginated_response([serialize(spec, item) for item in page])
 
@@ -130,14 +97,20 @@ def collection_view(request, model_key):
     return Response(serialize(spec, instance, detail=True), status=status.HTTP_201_CREATED)
 
 
-@master_api(['GET', 'PATCH'])
+@admin_api(['GET', 'PATCH', 'DELETE'])
 def detail_view(request, model_key, pk):
     spec = _spec_or_404(model_key)
+    if request.method == 'DELETE' and not spec.deletable:
+        return Response({'detail': 'Tidak dapat dihapus.'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
     instance = load_for_detail(spec, pk)
     if instance is None:
         return Response({'detail': 'Tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
     if request.method == 'GET':
         return Response(serialize(spec, instance, detail=True))
+    if request.method == 'DELETE':
+        # Only a row nothing points at (a Kemasan tier). Removing a tier keeps the rest nested.
+        instance.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
     instance, errors = update_record(spec, instance, request.data)
     if errors:
         return Response(failure_body(errors), status=status.HTTP_400_BAD_REQUEST)
@@ -145,7 +118,7 @@ def detail_view(request, model_key, pk):
     return Response(serialize(spec, instance, detail=True))
 
 
-@master_api(['POST'])
+@admin_api(['POST'])
 def bulk_view(request, model_key):
     spec = _spec_or_404(model_key)
     prepared, errors = prepare_bulk(spec, request.data.get('rows') if isinstance(request.data, dict) else None)
@@ -158,7 +131,7 @@ def bulk_view(request, model_key):
     return Response({'created': created}, status=status.HTTP_201_CREATED)
 
 
-@master_api(['POST'])
+@admin_api(['POST'])
 def parent_children_view(request, model_key, pk, child_key):
     spec = _spec_or_404(model_key)
     child = SPECS[child_key]
@@ -179,18 +152,13 @@ def parent_children_view(request, model_key, pk, child_key):
     return Response({'created': created}, status=status.HTTP_201_CREATED)
 
 
-def _pending(user, target):
-    return PendingMasterFile.objects.filter(user=user, model_key=target.key).first()
-
-
-@master_api(['POST', 'DELETE'])
+@admin_api(['POST', 'DELETE'])
 def import_view(request, model_key, pk=None, child_key=None):
     target = _target(model_key, pk, child_key)
     if target is None:
         return _not_found()
     if request.method == 'DELETE':
-        deleted, _ = PendingMasterFile.objects.filter(user=request.user, model_key=target.key).delete()
-        if not deleted:
+        if not discard_pending(request.user, target.key):
             return Response({'detail': 'File unggahan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
         return Response({'detail': 'File dibatalkan.'})
 
@@ -206,25 +174,19 @@ def import_view(request, model_key, pk=None, child_key=None):
             failure_body([field_error('File terlalu besar.')]),
             status=status.HTTP_400_BAD_REQUEST,
         )
-    from .parsing import decode_csv
-
     text, errors = decode_csv(raw)
     if errors:
         return Response(failure_body(errors), status=status.HTTP_400_BAD_REQUEST)
-    PendingMasterFile.objects.update_or_create(
-        user=request.user,
-        model_key=target.key,
-        defaults={'body': text, 'created_at': timezone.now()},
-    )
+    store_pending(request.user, target.key, text)
     return Response(inspect_csv(target.spec, text, target.parent))
 
 
-@master_api(['POST'])
+@admin_api(['POST'])
 def confirm_view(request, model_key, pk=None, child_key=None):
     target = _target(model_key, pk, child_key)
     if target is None:
         return _not_found()
-    pending = _pending(request.user, target)
+    pending = pending_file(request.user, target.key)
     if pending is None:
         return Response({'detail': 'File unggahan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
     created, errors = confirm_csv(target.spec, pending.body, target.parent)
@@ -234,12 +196,12 @@ def confirm_view(request, model_key, pk=None, child_key=None):
     return Response({'created': created}, status=status.HTTP_201_CREATED)
 
 
-@master_api(['GET'])
+@admin_api(['GET'])
 def errors_view(request, model_key, pk=None, child_key=None):
     target = _target(model_key, pk, child_key)
     if target is None:
         return _not_found()
-    pending = _pending(request.user, target)
+    pending = pending_file(request.user, target.key)
     if pending is None:
         return Response({'detail': 'File unggahan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
     text = errors_csv(target.spec, pending.body, target.parent)
@@ -248,4 +210,4 @@ def errors_view(request, model_key, pk=None, child_key=None):
             {'detail': 'Tidak ada baris data untuk diunduh.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    return _csv_response(text, f'{target.filename}-kesalahan.csv')
+    return csv_response(f'{target.filename}-kesalahan.csv', text)

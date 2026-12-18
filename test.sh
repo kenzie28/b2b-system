@@ -2,7 +2,7 @@
 # Run the B2B checks and load sample master data into the local database.
 #
 # Usage:
-#   ./test.sh            Django tests, admin typecheck, then sample data
+#   ./test.sh            Django tests, admin and warehouse typecheck, then sample data
 #   ./test.sh --check    tests and typecheck only
 #   ./test.sh --seed     sample data only
 #   ./test.sh --reset    same as ./test.sh, replacing any previous sample ids
@@ -54,6 +54,11 @@ if [ "${mode}" != "seed" ]; then
         npm install --prefix admin-frontend
     fi
     (cd admin-frontend && npx tsc -b)
+    echo "==> Warehouse app typecheck"
+    if [ ! -d warehouse-frontend/node_modules ]; then
+        npm install --prefix warehouse-frontend
+    fi
+    (cd warehouse-frontend && npx tsc -b)
 fi
 
 if [ "${mode}" != "check" ]; then

@@ -3,14 +3,14 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
-entity: backend/core/models/documents.py:799
+verified: 2026-12-17 PENDING
+entity: backend/core/models/stock.py:18
 description: Qty per (barang, lokasi); computer stock = rows on lokasi_available_stock() minus open claims
 ---
 
 # Stock
 
-How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over the rows on `lokasi_available_stock()` (renamed from `sellable_walk`, 2026-12-12: the active rak in id order, then the lantai `settings.GUDANG_ID`) minus open claims. It is what an order line's `qty_komputer` snapshots at allocation, and claims are taken along the same list, first rak first. Rusak and hilang stock is on no row: see [barang-rusak-lost](barang-rusak-lost.md).
+How many of a barang sit at a lokasi. Code: `Stock`. "Computer stock" is the sum over the rows on `lokasi_available_stock()` (renamed from `sellable_walk`, 2026-12-12: the active rak in id order, then the lantai `settings.GUDANG_ID`) minus open claims. It is what an order line's `qty_komputer` snapshots at allocation, and claims are taken along the same list, first rak first. Rusak and hilang stock is on no row: see [barang-rusak-hilang](barang-rusak-hilang.md).
 
 ## Why this shape
 
@@ -20,17 +20,20 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 
 | Writer | Why | Where |
 |---|---|---|
-| PB receive and PE increase (`_increase`) | the PB / PE is the trail | `backend/core/purchasing/service.py:436` |
-| PE decrease on the lantai | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:487` |
-| `write_off`: mark / kembali rusak or hilang, checkout shortage (BL), DE Barang Rusak (BR) | the BR / BL is the trail (one end is not a lokasi) | `backend/core/sales/stock.py:310` |
+| PB receive and PE increase (`_increase`) | the PB / PE is the trail | `backend/core/purchasing/service.py:417` |
+| PE decrease on the lantai | rak moves are logged, the final decrease is not | `backend/core/purchasing/service.py:468` |
+| `write_off`: mark / kembali rusak or hilang, picker, checker and opname shortages (BH) and the checker's found-again kembali, DE Barang Rusak (BR) | the BR / BH is the trail (one end is not a lokasi) | `backend/core/stock.py:266` |
+| `ketemu`: an opname count above the computer (BK) | the BK is the trail | `backend/core/stock.py:291` |
+
+Nothing sets a row to a given qty. **Owner, 2026-12-18:** `set_stock_qty`, which did that without any log and had no caller since the checker's missing qty became a BH write-off (2026-12-11), was removed.
 
 ## Shape
 
-- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/documents.py:799`
-- `masuk_sejak` kept in `save()`. `backend/core/models/documents.py:817`
-- `lock_barang`. `backend/core/sales/stock.py:64`
-- `_change_row`, `post_log`, `set_stock_qty`, `write_off`. `backend/core/sales/stock.py:198`, `backend/core/sales/stock.py:214`, `backend/core/sales/stock.py:240`, `backend/core/sales/stock.py:310`
-- `lokasi_available_stock` and computer stock. `backend/core/sales/stock.py:113`, `backend/core/sales/stock.py:152`
+- barang FK, lokasi FK, qty ≥ 0, update_terakhir, masuk_sejak; unique (barang, lokasi). `backend/core/models/stock.py:18`
+- `masuk_sejak` kept in `save()`. `backend/core/models/stock.py:38`
+- `lock_barang`. `backend/core/stock.py:47`
+- `_change_row`, `post_log`, `write_off`. `backend/core/stock.py:165`, `backend/core/stock.py:181`, `backend/core/stock.py:266`
+- `lokasi_available_stock` and computer stock. `backend/core/stock.py:80`, `backend/core/stock.py:119`
 
 ## Connected to
 
@@ -53,4 +56,4 @@ One row per (barang, lokasi), never negative. Almost every change goes through `
 
 ## See
 
-- Source: [stock.py](../../../backend/core/sales/stock.py)
+- Source: [stock.py](../../../backend/core/stock.py)

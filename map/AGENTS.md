@@ -1,51 +1,58 @@
 # b2b-system map
 
-A System map of this repo. Object cards cover the nouns; process cards cover the flows that run; an index lists what each change hits. The code stays the source of truth; cards cite it and record the decisions behind it.
+A System map of this repo. Object cards cover the nouns, process cards the flows that run, and an index lists what each change hits. The code stays the source of truth; cards cite it and record the owner's decisions behind it.
 
 ## Where things live
 
 | Folder | What it holds |
 |---|---|
-| [CONTEXT.md](CONTEXT.md) | how to walk the map, and what each universe means |
-| [objects/](objects/CONTEXT.md) | one card per model, in clusters: masters, documents, inbound, outbound, stock, gudang, platform |
+| [CONTEXT.md](CONTEXT.md) | how to walk the map, the universes, where truth lives |
+| [objects/](objects/CONTEXT.md) | one card per model, in clusters: masters, documents, inbound, outbound, retur, stock, gudang, platform |
+| [processes/](processes/CONTEXT.md) | one card per flow that runs, from sign-in to the warehouse app's picker, checker, retur and opname |
 | [effects/](effects/CONTEXT.md) | "changing X: open these cards", known drift, what points in from outside |
-| [processes/](processes/CONTEXT.md) | the 13 flows that run: System Controls, sign-in, registration, seed, Pembelian, order CSV (allocates) → fulfillment, pending release, pending reserve, KP, Pindah barang, Cetak Barcode, Tugas Opname |
 | [_meta/schema.md](_meta/schema.md) | card types, frontmatter, the four universes |
-| `_templates/`, `_tools/` | card starters; `index.py` and `links.py` |
+| `_templates/`, `_tools/` | card starters; `index.py` (cluster indexes), `links.py` (link check) |
 
 ## Glossary (product word = code name)
+
+One line each; the card holds the rest.
 
 | Word | Meaning | Code |
 |---|---|---|
 | Barang | item / SKU, 7-digit id | `Barang` |
-| Lokasi stock | a stock place. One gudang: its lantai (floor, `settings.GUDANG_ID`, default `GDG01`), rak (shelf), packing; outside it delivery (DLV01 truck, OUT01 handed over, after which a store's stock is not tracked) | `LokasiStock` |
-| Lantai | the gudang floor: stock that has no rak yet | `LokasiStock` tipe LANTAI |
-| BR / BL | Barang Rusak / Barang Hilang: stock that left every lokasi, and can come back (kembali); no admin screen for now | `BarangRusak`, `BarangLost` |
-| Lokasi customer | a customer's store + ship-to address | `LokasiCustomer` |
+| Satuan / Kemasan | a barang's base unit / a packaging tier above it; every qty is in the base unit | `Barang.satuan`, `BarangKemasan` |
+| Lokasi stock | a place stock sits: the gudang's lantai and rak, a checker area, delivery (DLV01 truck, OUT01 handed over) | `LokasiStock` |
+| Lantai / Belum di rak | the gudang floor (`settings.GUDANG_ID`, default GDG01) / stock on it with no rak yet | `LokasiStock` tipe LANTAI |
+| Checker area | where the picker puts a WO and the checker counts it | `LokasiStock` tipe PACKING |
+| Denah gudang | the gudang floor plan, in blok, its rak tied to RAK lokasi | `DenahBlok`, `DenahRak` |
+| Lokasi customer | a customer's store and ship-to address | `LokasiCustomer` |
+| Konsinyasi lokasi | a consignment store (not a lokasi stock) and our stock there | `KonsinyasiLokasi`, `KonsinyasiStock` |
 | PIC | contact person | `SupplierPIC`, `CustomerPIC` |
-| Pembelian | purchasing (inbound); sidebar dropdown "Pembelian": Purchase Order, Saran Purchase Order | PO, PB, PE |
-| Saran Purchase Order | a suggestion to buy, one per Order Ditolak line (barang, qty); not a document, never deleted; status Pending / Dalam Proses (on a PO) / Fulfilled (PO received) / Dismissed (System Controls list only); a PB Edit that lowers qty makes a new one | `SaranPurchaseOrder`, `SaranDismissAkses` |
-| PB / Penerimaan barang | goods receipt against a PO | `PenerimaanBarang` |
-| PE | correction of a receipt (Salah Kirim / Barang Rusak) | `PenerimaanBarangEdit` |
-| Penjualan | sales (outbound); sidebar group "Penjualan" | SO, KO, TO, OO, WO, DE, KP |
-| Konsinyasi | consignment: KO sends stock, KP reports monthly sales | `KonsinyasiOrder`, `KonsinyasiPenjualan` |
-| Konsinyasi lokasi | a consignment store (not a lokasi stock) and the stock still ours there | `KonsinyasiLokasi`, `KonsinyasiStock` |
-| WO | work order: the picking list for one order | `WorkOrder` |
-| OD / Order Ditolak | what an order asked for and did not get at its allocation; at most one per order, review-only | `OrderDitolak` |
-| Alokasi | deciding an order once: `qty_komputer` snapshot, `qty_alokasi` per line, OD for the rest, WO + claims; at CSV confirm or on release from PENDING | `reserve.allocate` |
-| Lokasi available stock | the lokasi stock is sold from, in claim order: active rak by id, then the lantai | `lokasi_available_stock()` |
-| PENDING | an SO / KO / TO with `min_qty_ditunggu` and some line below `min_qty_diminta`: nothing allocated, released when stock goes up; the admin may reserve free stock for it (no WO until allocated) | derived state |
-| Proses Gudang | an order with a WO not yet checked out (was PICKING) | `PROSES_GUDANG` |
-| BATAL (order) | a PENDING order cancelled by the admin; no OD | `OutboundOrder.batal` |
-| SR / RB / RP | claim stock / close a claim's rest (checkout selisih or PENDING-order cancel; never by hand) / pack a claim | `StockReservasi`, `ReservasiBatal`, `ReservasiPacking` |
-| BP / Pindah barang | move stock between lokasi | `BarangPindah` |
-| Belum di rak | stock on the lantai, not yet put on a rak | `Stock` rows at the lantai |
-| Denah gudang | the gudang floor plan (sidebar Gudang → Denah Gudang): its outline and the rak drawn on it, each tied to at most one RAK lokasi; saved whole with a versi check | `DenahGudang`, `DenahRak` |
-| DE | delivery correction | `DeliveryEdit` |
-| Opname | stock count; Tugas Opname assigns who counts what | `StockOpname`, `TugasOpname` |
-| Surat jalan | delivery note (spec only; no model) | none |
-| dibuat / batal | created / cancelled | on `ReferenceDocument` |
+| Pembelian | purchasing: PO, PB (goods receipt), PE (receipt correction) | `PurchaseOrder`, `PenerimaanBarang`, `PenerimaanBarangEdit` |
+| Saran Purchase Order | a suggestion to buy, one per Order Ditolak line; not a document | `SaranPurchaseOrder` |
+| Penjualan | sales: SO, KO (konsinyasi), TO (transfer), OO (online), KP (konsinyasi sales report) | `SalesOrder` … `KonsinyasiPenjualan` |
+| Alokasi | deciding an order once: snapshot, allocated qty, OD for the rest, WO and claims | `reserve.allocate` |
+| PENDING / BATAL | an order waiting for stock, nothing allocated / a PENDING order the admin cancelled | derived state, `OutboundOrder.batal` |
+| OD / Order Ditolak | what an order asked for and did not get at allocation | `OrderDitolak` |
+| WO | work order: the picking list of one allocated order | `WorkOrder` |
+| Reservasi | a claim on stock at one lokasi; not a document | `StockReservasi` |
+| Proses Gudang / Proses Checker | WO not picked yet / picked, waiting for the checker's count | `PROSES_GUDANG`, `PROSES_CHECKER` |
+| Warehouse app | the phone app for gudang workers: Picker, Checker, Retur, Opname | `warehouse-frontend/`, `/api/warehouse/` |
+| Picker / Checker | takes a WO off the shelves to a checker area / counts it blind; the count is final | `core/sales/picking.py`, `checking.py` |
+| SJ / Surat Jalan | the delivery note the checker's count makes; the admin prints it | `SuratJalan` |
+| DE | delivery edit: what the customer kept differs from what was loaded | `DeliveryEdit` |
+| Retur / SR, OR, KR, TR | undamaged goods back from a customer: Sales / Online Retur (one SO / OO), Konsinyasi Retur (a konsinyasi lokasi), Transfer Retur (a lokasi customer, pooled over its TOs); admin enters, the warehouse app's Retur counts it; shares one cap with DE | `SalesRetur`, `OnlineRetur`, `KonsinyasiRetur`, `TransferRetur` |
+| PR / Retur Pembelian | undamaged goods sent back to a supplier; posted directly by the admin, no picking yet | `PurchaseRetur` |
+| BP / Pindah barang | a move of stock between lokasi | `BarangPindah` |
+| BR / BH | Barang Rusak / Barang Hilang: stock taken off every lokasi; can come back (kembali). BH was BL / `BarangLost` until 2026-12-17 | `BarangRusak`, `BarangHilang` |
+| BK / Barang Ketemu | stock an opname count found beyond the computer's; never undoes a BH | `BarangKetemu` |
+| Computer stock | stock on the sellable lokasi (active rak by id, then the lantai) minus open claims | `computer_stock`, `lokasi_available_stock` |
+| Opname / Tugas Opname | a count of one barang on one lokasi / who counts which rak this month | `StockOpname`, `TugasOpname` |
+| Tidak Sesuai / Tercatat | an opname try that does not match (three tries) / a count that stands | `OpnamePercobaan`, `core/opname/counting.py` |
+| Akses | who may sign in to the admin app / the warehouse app (and use its Picker / Checker / Retur); the Opname password | `AksesB2B`, `AksesGudang`, `OpnameAkses` |
+| dibuat / batal | created / cancelled | `ReferenceDocument` |
+| Transformer / no sumber / MS | until cutover, the separate repo that copies app80 and konsinyasi into b2b / a copied document's source number / Migrasi Stock, stock set to match them | `core/ingest/`, `ReferenceDocument.no_sumber`, `MigrasiStock` |
 
-## Status at a glance
+## Status
 
-Rebuilt on main, cards verified 2026-12-11 against `de84361`. Every model card is live: Pembelian (PO, PB, PE), Penjualan (orders from CSV only and allocated at confirm, PENDING and its release, Order Ditolak, WO, claims, DE, KP), Gudang (Pindah barang, barcodes, Denah Gudang) and Opname (Tugas Opname). Not built: opname counting screens, surat jalan. One gudang (no GUDANG tipe; LANTAI + RAK) and rusak/hilang as documents, not lokasi: see [lokasi-stock](objects/masters/lokasi-stock.md) and [barang-rusak-lost](objects/stock/barang-rusak-lost.md).
+Each card's `verified:` line is its status, and each cluster's `_index.md` lists them. `PENDING` in place of a commit means the code the card was checked against is not committed yet. Not built: an admin "Hasil Opname" list of the counts.

@@ -10,6 +10,8 @@ Map: map/objects/inbound/saran-purchase-order.md.
   PENDING one aside (DISMISSED, with who, when and why).
 - A Penerimaan Barang Edit that lowers a received qty writes NEW PENDING saran for the
   shortfall (``remake_after_edit``); the fulfilled ones stay FULFILLED.
+- An opname reprocess that makes an OD line refuse more raises its PENDING saran, or adds a
+  NEW PENDING one for the growth (``grow``).
 - Grouped by the barang's supplier_default, the admin makes one Purchase Order per supplier
   from PENDING saran (``link`` runs inside create_po); the PO form can still change qty and prices.
 """
@@ -20,9 +22,10 @@ from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
-from core.models import OrderDitolakDetail, SaranDismissAkses, SaranPurchaseOrder, Supplier
+from core.access import may_dismiss_saran
+from core.errors import PostError
+from core.models import OrderDitolakDetail, SaranPurchaseOrder, Supplier
 from core.registration.parsing import field_error
-from core.sales.stock import PostError
 
 Status = SaranPurchaseOrder.Status
 PENDING = Status.PENDING
@@ -33,13 +36,37 @@ ALL = 'ALL'
 MAX_ALASAN = 200
 
 
-def create_for(order_ditolak):
-    """One PENDING saran per line of a just-written OrderDitolak. Same transaction as the OD."""
-    lines = OrderDitolakDetail.objects.filter(order_ditolak=order_ditolak, qty_ditolak__gt=0)
+def create_for(order_ditolak, lines=None):
+    """One PENDING saran per line of an OrderDitolak: every line of a just-written OD, or the
+    ``lines`` just added to an existing one. Same transaction as the OD."""
+    if lines is None:
+        lines = OrderDitolakDetail.objects.filter(order_ditolak=order_ditolak, qty_ditolak__gt=0)
     SaranPurchaseOrder.objects.bulk_create([
         SaranPurchaseOrder(order_ditolak_detail=line, barang_id=line.barang_id, qty=line.qty_ditolak)
         for line in lines
     ])
+
+
+def grow(line, extra):
+    """An OD line now refuses ``extra`` more (an opname reprocess, owner 2026-12-17).
+
+    Its newest PENDING saran is raised by ``extra``; when it has none (each was made into a
+    Purchase Order, fulfilled or dismissed), a NEW PENDING saran is added for ``extra``, with
+    ``asal`` = the line's original saran. Nothing else of the line changes.
+    """
+    if extra <= 0:
+        return
+    rows = SaranPurchaseOrder.objects.select_for_update().filter(order_ditolak_detail=line)
+    pending = rows.filter(status=PENDING).order_by('-pk').first()
+    if pending is not None:
+        pending.qty += extra
+        pending.save(update_fields=['qty'])
+        return
+    original = rows.filter(asal__isnull=True).first()
+    if original is None:
+        SaranPurchaseOrder.objects.create(order_ditolak_detail=line, barang_id=line.barang_id, qty=extra)
+        return
+    SaranPurchaseOrder.objects.create(order_ditolak_detail=line, barang_id=line.barang_id, qty=extra, asal=original)
 
 
 def queryset(params):
@@ -213,7 +240,8 @@ def remake_after_edit(po, edit, lines):
         need = max(0, total - qty_after) - max(0, total - qty_before)
         remade = {
             row['asal']: row['qty']
-            for row in SaranPurchaseOrder.objects.filter(asal__in=fulfilled).values('asal').annotate(qty=Sum('qty'))
+            for row in SaranPurchaseOrder.objects.filter(asal__in=fulfilled, penerimaan_barang_edit__isnull=False)
+            .values('asal').annotate(qty=Sum('qty'))
         }
         new_rows = []
         for row in fulfilled:
@@ -237,11 +265,9 @@ def for_po(po):
 
 def can_dismiss(user):
     """The system admin, or a karyawan on the System Controls dismiss list."""
-    from core.views import is_system_admin_id
-
     if user is None or not user.is_authenticated:
         return False
-    return is_system_admin_id(user.username) or SaranDismissAkses.objects.filter(pk=user.username).exists()
+    return may_dismiss_saran(user.username)
 
 
 def dismiss(raw_ids, alasan, user):

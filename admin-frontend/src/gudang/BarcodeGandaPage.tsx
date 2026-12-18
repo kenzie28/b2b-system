@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Table, Tag, Typography } from 'antd'
 import { Link } from 'react-router-dom'
-import type { RowError } from '../masters/types.ts'
-import { Errors } from '../purchasing/shared.tsx'
-import { barcodeGanda, errorsOf } from './api.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { Errors } from '../components/Errors.tsx'
+import { barcodeGanda } from './api.ts'
 import type { GandaGroup } from './api.ts'
 
 interface Row {

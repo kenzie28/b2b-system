@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # Build the Docker images for the B2B System:
-#   backend (also used by celery and celery-beat) and admin-frontend
+#   backend (also used by celery and celery-beat), admin-frontend and warehouse-frontend
 # =============================================================================
 # Usage: ./build.sh
 #
@@ -73,7 +73,9 @@ echo "  ./deploy.sh"
 echo ""
 BACKEND_PORT="$(grep -E '^BACKEND_PORT=' "${ENV_FILE}" | cut -d'=' -f2-)"
 FRONTEND_PORT="$(grep -E '^FRONTEND_PORT=' "${ENV_FILE}" | cut -d'=' -f2-)"
+WAREHOUSE_PORT="$(grep -E '^WAREHOUSE_PORT=' "${ENV_FILE}" | cut -d'=' -f2-)"
 echo "  Admin frontend: http://localhost:${FRONTEND_PORT:-5138}"
+echo "  Warehouse app:  http://localhost:${WAREHOUSE_PORT:-5139} (phones; the camera needs HTTPS)"
 echo "  Backend API:  http://localhost:${BACKEND_PORT:-8038}/api/"
 echo ""
 echo "The admin frontend uses same-origin /api; nginx injects API_KEY from docker/.env."

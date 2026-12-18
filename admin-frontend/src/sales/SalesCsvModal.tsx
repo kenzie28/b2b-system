@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Card, Form, Modal, Radio, Select, Space, Table, Tag, Typography, Upload } from 'antd'
+import { downloadCsv, request } from '../api/client.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { ErrorItems } from '../components/Errors.tsx'
 import ExampleSheet from '../components/ExampleSheet.tsx'
-import { request } from '../masters/api.ts'
-import type { Preview, RowError } from '../masters/types.ts'
-import { formatError } from '../masters/values.ts'
-import { ALASAN_COLORS, ALASAN_LABELS, JENIS_ALAMAT, downloadCsv, errorsOf, listOrderLokasi } from './api.ts'
+import type { Preview } from '../masters/types.ts'
+import { ALASAN_COLORS, ALASAN_LABELS, JENIS_ALAMAT, listOrderLokasi } from './api.ts'
 import type { AllocationPreview, OrderLokasi, OrderType } from './api.ts'
 import type { CsvExample } from './csvExamples.ts'
 
@@ -206,11 +208,7 @@ export default function SalesCsvModal({
           style={{ margin: '12px 0' }}
           title={preview?.detail || 'Fix The File Before Confirm'}
           description={
-            <ul className="error-list">
-              {shown.slice(0, 50).map((error, index) => (
-                <li key={index}>{formatError(error)}</li>
-              ))}
-            </ul>
+            <ErrorItems errors={shown.slice(0, 50)} />
           }
         />
       )}

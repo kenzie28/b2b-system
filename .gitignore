@@ -14,3 +14,6 @@ staticfiles/
 
 # Sample upload files, written by ./seed-test.py
 /sample-*.csv
+
+# The transformer is its own git repo (app80 + konsinyasi -> b2b until cutover).
+/transformer/

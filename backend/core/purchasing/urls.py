@@ -15,6 +15,4 @@ urlpatterns = [
     path('lookup/suppliers/', views.supplier_lookup, name='purchasing-lookup-suppliers'),
     path('lookup/barang/', views.barang_lookup, name='purchasing-lookup-barang'),
     path('lookup/gudang/', views.gudang_lookup, name='purchasing-lookup-gudang'),
-    path('stock/', views.stock_at, name='purchasing-stock'),
-    path('putaway/', views.putaway_collection, name='purchasing-putaway'),
 ]

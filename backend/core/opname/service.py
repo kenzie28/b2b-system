@@ -1,4 +1,7 @@
-"""Opname module: the module password and Tugas Opname. Map: map/processes/tugas-opname.md."""
+"""Opname module: the module password and Tugas Opname. Map: map/processes/tugas-opname.md.
+
+The count itself, on the warehouse app, is counting.py (map/processes/opname.md).
+"""
 
 import csv
 import io
@@ -6,13 +9,13 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
 from core import karyawan
+from core.errors import PostError
 from core.hrd import UNKNOWN_NAME, display_name
 from core.models import LokasiStock, OpnameAkses, TugasOpname
 from core.registration.parsing import (
@@ -24,7 +27,6 @@ from core.registration.parsing import (
     field_error,
     parse_csv,
 )
-from core.sales.stock import PostError
 
 # Password ------------------------------------------------------------------------------
 
@@ -125,12 +127,9 @@ def is_editable(periode):
 
 
 def eligible(lokasi):
-    """A lokasi that can be given a Tugas Opname: the gudang or an active rak."""
-    if lokasi is None or not lokasi.aktif:
-        return False
-    if lokasi.pk == settings.GUDANG_ID:
-        return lokasi.tipe == LokasiStock.Tipe.LANTAI
-    return lokasi.tipe == LokasiStock.Tipe.RAK
+    """A lokasi that can be given a Tugas Opname: an active rak only (owner, 2026-12-17; the
+    gudang floor was dropped when the count moved to the warehouse app)."""
+    return lokasi is not None and lokasi.aktif and lokasi.tipe == LokasiStock.Tipe.RAK
 
 
 def karyawan_names(ids):
@@ -148,16 +147,10 @@ def tugas_list(periode):
         row.lokasi_id: row
         for row in TugasOpname.objects.filter(periode=periode).select_related('diubah_oleh')
     }
-    lokasi = [
-        row for row in LokasiStock.objects.filter(
-            pk__in=[settings.GUDANG_ID, *assigned],
-        ).order_by('pk')
-    ] + [
-        row for row in LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, aktif=True).exclude(
-            pk__in=[settings.GUDANG_ID, *assigned],
-        ).order_by('pk')
-    ]
-    lokasi.sort(key=lambda row: (row.pk != settings.GUDANG_ID, row.pk))
+    lokasi = list(LokasiStock.objects.filter(pk__in=list(assigned))) + list(
+        LokasiStock.objects.filter(tipe=LokasiStock.Tipe.RAK, aktif=True).exclude(pk__in=list(assigned))
+    )
+    lokasi.sort(key=lambda row: row.pk)
     names = karyawan_names(row.karyawan_id for row in assigned.values())
     rows = []
     for item in lokasi:
@@ -201,7 +194,7 @@ def _validate_rows(periode, raw_rows, *, row_numbers=False):
         if karyawan_id:
             if not eligible(row):
                 errors.append(field_error(
-                    f'{lokasi_id} harus gudang {settings.GUDANG_ID} atau rak yang aktif.', field='lokasi', **where,
+                    f'{lokasi_id} harus rak yang aktif.', field='lokasi', **where,
                 ))
             if not KARYAWAN_RE.fullmatch(karyawan_id):
                 errors.append(field_error('ID karyawan harus angka, paling banyak 7 digit.', field='karyawan_id', **where))

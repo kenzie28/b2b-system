@@ -1,7 +1,9 @@
-"""Work-order posts: checkout, load, agreement, delivery edits after close, and the faktur file.
+"""Work-order posts after picking: load, agreement, delivery edits after close, and the faktur file.
 
-The admin cannot cancel a claim (owner, 2026-12-12; docs/design/pending-reserve.md). An RB is
-written only by checkout (the selisih) and by cancelling a PENDING order that holds stock.
+Picking (Terima Work Order, then Selesai to the checker area) and checking (Check Work Order,
+a blind count that sets the final qty and makes the Surat Jalan) are done on the warehouse
+app: see picking.py and checking.py. The admin prints the Surat Jalan, has no checkout (owner,
+2026-12-17) and cannot cancel a claim (owner, 2026-12-12; docs/design/pending-reserve.md).
 """
 
 import csv
@@ -12,51 +14,48 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from core.errors import PostError
 from core.models import (
-    BarangLost,
     BarangRusak,
     DeliveryEdit,
     DeliveryEditDetail,
     LokasiStock,
     ReferenceDocument,
-    ReservasiBatal,
-    ReservasiPacking,
     StockLog,
     StockOpname,
+    StockReservasi,
+    SuratJalan,
     WorkOrder,
 )
 from core.models.base import CorrectionReason
 from core.registration.parsing import field_error
+from core.stock import (
+    DLV01,
+    OUT01,
+    claims_with_sisa,
+    konsinyasi_lokasi_for,
+    lock_barang,
+    lokasi_available_stock,
+    post_konsinyasi,
+    post_log,
+    require_lokasi,
+    round_money,
+    stock_qty,
+    take_slices,
+    write_off,
+)
 
 from .orders import details_of, load_order, resolve_address, touch
 from .reserve import pending_candidates, release_pending
 from .state import (
     CLOSED,
     IN_DELIVERY,
-    PROSES_GUDANG,
     READY,
-    is_checked_out,
     is_handed_off,
+    is_selesai,
     is_loaded,
     missing_by_line,
     work_order_state,
-)
-from .stock import (
-    DLV01,
-    OUT01,
-    PostError,
-    claims_with_sisa,
-    konsinyasi_lokasi_for,
-    konsinyasi_qty,
-    lock_barang,
-    post_konsinyasi,
-    post_log,
-    require_lokasi,
-    round_money,
-    lokasi_available_stock,
-    stock_qty,
-    take_slices,
-    write_off,
 )
 
 
@@ -65,7 +64,7 @@ RUSAK = 'RUSAK'
 
 
 def load_work_order(wo_id, *, lock=False):
-    qs = WorkOrder.objects.select_related('dokumen', 'dokumen__user', 'order')
+    qs = WorkOrder.objects.select_related('dokumen', 'dokumen__user', 'order', 'picker', 'packing', 'checker')
     if lock:
         qs = qs.select_for_update(of=('self',))
     work_order = qs.filter(pk=wo_id).first()
@@ -82,7 +81,7 @@ def _claims(work_order, *, open_only=False):
     qs = (
         claims_with_sisa()
         .filter(work_order_detail__work_order=work_order)
-        .select_related('lokasi', 'work_order_detail', 'work_order_detail__barang', 'dokumen__user')
+        .select_related('lokasi', 'work_order_detail', 'work_order_detail__barang')
         .order_by('work_order_detail__barang_id', 'lokasi_id')
     )
     if open_only:
@@ -96,7 +95,9 @@ def _claim_json(claim):
         'barang': claim.work_order_detail.barang_id,
         'nama': claim.work_order_detail.barang.nama,
         'lokasi': claim.lokasi_id,
-        'qty': claim.qty,
+        'qty_reservasi': claim.qty_reservasi,
+        'qty_dipakai': claim.qty_dipakai,
+        'qty_dibatal': claim.qty_dibatal,
         'qty_sisa': claim.sisa_db,
     }
 
@@ -132,7 +133,7 @@ def work_order_detail(wo_id):
     work_order = load_work_order(wo_id)
     kind, order = load_order(work_order.order_id)
     state = work_order_state(work_order)
-    missing = missing_by_line(work_order) if is_checked_out(work_order) else {}
+    missing = missing_by_line(work_order) if is_selesai(work_order) else {}
     lines = []
     for line in _lines(work_order):
         lines.append({
@@ -141,6 +142,7 @@ def work_order_detail(wo_id):
             'nama': line.barang.nama,
             'satuan': line.barang.satuan,
             'qty_order': line.qty_order,
+            'qty_dipick': line.qty_dipick,
             'qty_ketemu': line.qty_ketemu,
             'qty_hilang': missing.get(line.pk, 0),
         })
@@ -155,7 +157,18 @@ def work_order_detail(wo_id):
         'tanggal': work_order.tanggal.isoformat(),
         'user': work_order.dokumen.user.username,
         'state': state,
-        'checked_out': is_checked_out(work_order),
+        # Picking on the warehouse app: who took it and when, when it was finished, and the
+        # packing area where what was found waits for its load.
+        'picker': work_order.picker.username if work_order.picker else None,
+        'picker_nama': work_order.picker.first_name if work_order.picker else None,
+        'diterima': work_order.diterima.isoformat() if work_order.diterima else None,
+        'selesai': work_order.selesai.isoformat() if work_order.selesai else None,
+        'packing': work_order.packing_id,
+        'checker': work_order.checker.username if work_order.checker else None,
+        'checker_nama': work_order.checker.first_name if work_order.checker else None,
+        'checker_diterima': work_order.checker_diterima.isoformat() if work_order.checker_diterima else None,
+        'checker_selesai': work_order.checker_selesai.isoformat() if work_order.checker_selesai else None,
+        'surat_jalan': _surat_jalan_id(work_order),
         'loaded': is_loaded(work_order),
         'handed_off': is_handed_off(work_order),
         'delivery_edit': delivery_edits[0].pk if delivery_edits else None,
@@ -165,8 +178,7 @@ def work_order_detail(wo_id):
         ],
         'lines': lines,
         'claims': [_claim_json(claim) for claim in _claims(work_order)],
-        'can_checkout': state == PROSES_GUDANG,
-        'can_print': state in (READY, IN_DELIVERY) or (state == CLOSED and is_loaded(work_order)),
+        'can_print': _can_print(work_order, state),
         'can_load': state == READY,
         'can_agree': state == IN_DELIVERY,
         'can_delivery_edit': can_delivery_edit(work_order, state),
@@ -174,151 +186,38 @@ def work_order_detail(wo_id):
     }
 
 
-# Checkout -----------------------------------------------------------------------
-
-def _packing_lokasi(lokasi_id):
-    lokasi_id = (lokasi_id or '').strip().upper()
-    row = LokasiStock.objects.filter(pk=lokasi_id).first()
-    if row is None or not row.aktif or row.tipe != LokasiStock.Tipe.PACKING:
-        return None
-    return row
-
-
-def _latest_opname(barang_id, lokasi_id):
-    opname = (
-        StockOpname.objects.filter(barang_id=barang_id, lokasi_id=lokasi_id)
-        .select_related('user')
-        .order_by('-tanggal', '-pk')
-        .first()
-    )
-    if opname is None:
-        return None
-    return {
-        'id': opname.pk,
-        'user': opname.user.username if opname.user else None,
-        'tanggal': opname.tanggal.isoformat(),
-        'qty_komputer': opname.qty_komputer,
-        'qty_fisik': opname.qty_fisik,
-    }
-
-
-def _checkout_plan(work_order, lokasi_id, raw_entries):
-    state = work_order_state(work_order)
-    if is_checked_out(work_order):
-        raise PostError('Checkout sudah diposting.', status=409)
-    if state != PROSES_GUDANG:
-        raise PostError('Work order sudah ditutup.', status=409)
-    errors = []
-    packing = _packing_lokasi(lokasi_id)
-    if packing is None:
-        errors.append(field_error(
-            'Lokasi packing harus stock lokasi PACKING yang aktif.',
-            field='lokasi',
-        ))
-    claims = _claims(work_order, open_only=True)
-    by_id = {claim.pk: claim for claim in claims}
-    entries, entry_errors = _int_entries(raw_entries, key='id', minimum=0)
-    errors.extend(entry_errors)
-    for claim_id in entries:
-        if claim_id not in by_id:
-            errors.append(field_error(f'{claim_id} bukan reservasi terbuka pada work order ini.', field='id'))
-    rows = []
-    for claim in claims:
-        qty = entries.get(claim.pk)
-        if qty is None:
-            errors.append(field_error(f'{claim.pk}: qty wajib diisi.', field='qty'))
-        elif qty > claim.sisa_db:
-            errors.append(field_error(f'{claim.pk}: qty paling banyak {claim.sisa_db}.', field='qty'))
-        found = qty if qty is not None and qty <= claim.sisa_db else None
-        rows.append({
-            **_claim_json(claim),
-            'packing_qty': found,
-            'missing': None if found is None else claim.sisa_db - found,
-            'latest_opname': _latest_opname(claim.work_order_detail.barang_id, claim.lokasi_id),
-        })
-    return packing, claims, entries, rows, errors
-
-
-def preview_checkout(wo_id, lokasi_id, raw_entries):
-    work_order = load_work_order(wo_id)
-    _, _, _, rows, errors = _checkout_plan(work_order, lokasi_id, raw_entries)
-    return {'rows': rows, 'errors': errors, 'can_post': not errors}
-
-
-def post_checkout(wo_id, user, lokasi_id, raw_entries):
-    with transaction.atomic():
-        work_order = load_work_order(wo_id, lock=True)
-        lines = _lines(work_order)
-        lock_barang([line.barang_id for line in lines])
-        packing, claims, entries, rows, errors = _checkout_plan(work_order, lokasi_id, raw_entries)
-        if errors:
-            raise PostError('Checkout tidak dapat disimpan.', errors=errors, payload={'rows': rows})
-        found_by_line = {}
-        for claim in claims:
-            barang_id = claim.work_order_detail.barang_id
-            found = entries[claim.pk]
-            missing = claim.sisa_db - found
-            rp_doc = ReferenceDocument.buat('RP', user)
-            ReservasiPacking.objects.create(dokumen=rp_doc, stock_reservasi=claim, lokasi=packing, qty=found)
-            if found > 0:
-                post_log(
-                    barang_id=barang_id,
-                    dari_id=claim.lokasi_id,
-                    ke_id=packing.pk,
-                    qty=found,
-                    reference_doc=rp_doc,
-                    user=user,
-                )
-            if missing > 0:
-                rb_doc = ReferenceDocument.buat('RB', user)
-                ReservasiBatal.objects.create(dokumen=rb_doc, stock_reservasi=claim, qty=missing)
-                komputer = stock_qty(barang_id, claim.lokasi_id)
-                fisik = komputer - missing
-                StockOpname.objects.create(
-                    barang_id=barang_id,
-                    lokasi_id=claim.lokasi_id,
-                    tanggal=timezone.localdate(),
-                    qty_komputer=komputer,
-                    qty_fisik=fisik,
-                    user=user,
-                    keterangan=f'Checkout {work_order.pk}, reservasi {claim.pk}',
-                )
-                # The missing qty is hilang, not gone: a BL (Barang Hilang) keeps it until it is found (kembali).
-                write_off(
-                    BarangLost,
-                    barang_id=barang_id,
-                    lokasi_id=claim.lokasi_id,
-                    qty=missing,
-                    user=user,
-                    sumber=work_order.dokumen,
-                    keterangan=f'Checkout {work_order.pk}, reservasi {claim.pk}',
-                )
-            found_by_line[claim.work_order_detail_id] = found_by_line.get(claim.work_order_detail_id, 0) + found
-        for line in lines:
-            line.qty_ketemu = found_by_line.get(line.pk, 0)
-            line.save(update_fields=['qty_ketemu'])
-        touch(work_order.pk)
-        return {'state': work_order_state(work_order)}
-
-
 # Surat jalan and load ----------------------------------------------------------
 
+def _surat_jalan_id(work_order):
+    return SuratJalan.objects.filter(work_order=work_order).values_list('pk', flat=True).first()
+
+
+def _can_print(work_order, state):
+    if _surat_jalan_id(work_order) is None:
+        return False
+    return state in (READY, IN_DELIVERY) or (state == CLOSED and is_loaded(work_order))
+
+
 def print_data(wo_id):
+    """The Surat Jalan to print: its number and lines (the checker's count), the order's address."""
     work_order = load_work_order(wo_id)
     state = work_order_state(work_order)
-    if not (state in (READY, IN_DELIVERY) or (state == CLOSED and is_loaded(work_order))):
-        raise PostError('Surat jalan tersedia setelah checkout dengan qty ditemukan.', status=409)
+    if not _can_print(work_order, state):
+        raise PostError('Surat jalan tersedia setelah checker selesai dengan qty ditemukan.', status=409)
+    surat_jalan = SuratJalan.objects.select_related('dokumen__user').get(work_order=work_order)
     kind, order = load_order(work_order.order_id)
     lines = _lines(work_order)
     data = {
+        'surat_jalan': surat_jalan.pk,
+        'tanggal_surat_jalan': surat_jalan.tanggal.isoformat(),
         'order': order.pk,
         'type': kind.code,
         'work_order': work_order.pk,
         'tanggal_order': order.tanggal.isoformat(),
         'tanggal_cetak': timezone.localdate().isoformat(),
         'lines': [
-            {'barang': line.barang_id, 'nama': line.barang.nama, 'satuan': line.barang.satuan, 'qty': line.qty_ketemu}
-            for line in lines if line.qty_ketemu > 0
+            {'barang': row.barang_id, 'nama': row.barang.nama, 'satuan': row.barang.satuan, 'qty': row.qty}
+            for row in surat_jalan.details.select_related('barang').order_by('barang_id')
         ],
         'lines_tidak_ditemukan': [
             {'barang': line.barang_id, 'nama': line.barang.nama, 'satuan': line.barang.satuan, 'qty': 0}
@@ -344,12 +243,9 @@ def print_data(wo_id):
     return data
 
 
-def _packings(work_order):
-    return list(
-        ReservasiPacking.objects.filter(stock_reservasi__work_order_detail__work_order=work_order, qty__gt=0)
-        .select_related('stock_reservasi__work_order_detail')
-        .order_by('pk')
-    )
+def _packed(work_order):
+    """[(barang_id, qty)] the picker put on the work order's packing area."""
+    return [(line.barang_id, line.qty_ketemu) for line in _lines(work_order) if line.qty_ketemu > 0]
 
 
 def preview_load(wo_id):
@@ -362,13 +258,8 @@ def preview_load(wo_id):
             for line in _lines(work_order) if line.qty_ketemu > 0
         ],
         'logs': [
-            {
-                'barang': packing.stock_reservasi.work_order_detail.barang_id,
-                'dari': packing.lokasi_id,
-                'ke': DLV01,
-                'qty': packing.qty,
-            }
-            for packing in _packings(work_order)
+            {'barang': barang_id, 'dari': work_order.packing_id, 'ke': DLV01, 'qty': qty}
+            for barang_id, qty in _packed(work_order)
         ],
     }
 
@@ -384,12 +275,12 @@ def post_load(wo_id, user):
             raise PostError('Load hanya untuk work order yang siap kirim.', status=409)
         require_lokasi(DLV01, LokasiStock.Tipe.DELIVERY)
         when = timezone.now()
-        for packing in _packings(work_order):
+        for barang_id, qty in _packed(work_order):
             post_log(
-                barang_id=packing.stock_reservasi.work_order_detail.barang_id,
-                dari_id=packing.lokasi_id,
+                barang_id=barang_id,
+                dari_id=work_order.packing_id,
                 ke_id=DLV01,
-                qty=packing.qty,
+                qty=qty,
                 reference_doc=work_order.dokumen,
                 user=user,
                 when=when,
@@ -446,50 +337,40 @@ def _post_moves(moves, *, konsinyasi, reference, user, when, keterangan):
 
 
 def _penalty_users(work_order):
+    """Who made the work order, who loaded it, and per short claim the picker and the last opname.
+
+    A short claim is one with qty_dibatal: the picker did not find all of it.
+    """
     from django.db.models import Q
 
-    claims = work_order_claim_ids(work_order)
-    short_batal = ReservasiBatal.objects.filter(
-        stock_reservasi_id__in=claims,
-        dokumen__dibuat__gte=_first_packing_time(work_order),
-    ).select_related('dokumen__user', 'stock_reservasi__lokasi', 'stock_reservasi__work_order_detail')
+    short_claims = (
+        StockReservasi.objects.filter(work_order_detail__work_order=work_order, qty_dibatal__gt=0)
+        .select_related('work_order_detail')
+        .order_by('work_order_detail__barang_id', 'lokasi_id')
+    )
     users = {
         'work_order': work_order.dokumen.user.username,
+        'picker': work_order.picker.username if work_order.picker else None,
+        'checker': work_order.checker.username if work_order.checker else None,
         'short_pack': [],
         'load': sorted({log.user.username for log in StockLog.objects.filter(
             Q(reference_doc_id=work_order.pk) & Q(ke_id=DLV01) & Q(qty__gt=0)
         ).select_related('user')}),
     }
-    for batal in short_batal:
-        barang_id = batal.stock_reservasi.work_order_detail.barang_id
+    for claim in short_claims:
+        barang_id = claim.work_order_detail.barang_id
         opname = (
-            StockOpname.objects.filter(barang_id=barang_id, lokasi_id=batal.stock_reservasi.lokasi_id)
+            StockOpname.objects.filter(barang_id=barang_id, lokasi_id=claim.lokasi_id)
             .select_related('user')
             .order_by('-tanggal', '-pk')
             .first()
         )
         users['short_pack'].append({
             'barang': barang_id,
-            'reservasi_batal_user': batal.dokumen.user.username,
+            'picker': users['picker'],
             'stock_opname_user': opname.user.username if opname and opname.user else None,
         })
     return users
-
-
-def work_order_claim_ids(work_order):
-    from core.models import StockReservasi
-
-    return list(StockReservasi.objects.filter(work_order_detail__work_order=work_order).values_list('pk', flat=True))
-
-
-def _first_packing_time(work_order):
-    first = (
-        ReservasiPacking.objects.filter(stock_reservasi__work_order_detail__work_order=work_order)
-        .order_by('dokumen__dibuat')
-        .values_list('dokumen__dibuat', flat=True)
-        .first()
-    )
-    return first or timezone.now()
 
 
 def _agreement_plan(work_order, raw_entries, alasan, tanggal_text):
@@ -542,16 +423,9 @@ def _plan_moves(work_order, kind, order, loaded, rows, destination, walk, alasan
     # Short units go back to the one gudang's lantai (settings.GUDANG_ID), also when
     # they were picked from a rak: putting them back on a rak is a Pindah barang.
     # With alasan Barang Rusak they leave the truck into a BarangRusak instead.
-    picked_by_barang = {}
-    for packing in (
-        ReservasiPacking.objects.filter(stock_reservasi__work_order_detail__work_order=work_order, qty__gt=0)
-        .select_related('stock_reservasi__work_order_detail')
-        .order_by('pk')
-    ):
-        gudang_id = settings.GUDANG_ID
-        barang_id = packing.stock_reservasi.work_order_detail.barang_id
-        picked = picked_by_barang.setdefault(barang_id, {})
-        picked[gudang_id] = picked.get(gudang_id, 0) + packing.qty
+    picked_by_barang = {
+        barang_id: {settings.GUDANG_ID: qty} for barang_id, qty in _packed(work_order)
+    }
     moves = []
     errors = []
     for line, row in zip(loaded, rows):
@@ -753,7 +627,9 @@ def faktur_csv(wo_id):
 # Delivery edit after close ----------------------------------------------------------
 #
 # A closed order that reached the customer can be corrected any number of times.
-# Each DE starts from the current delivered qty (after every earlier DE).
+# Each DE starts from the current delivered qty (after every earlier DE). It shares one cap with
+# the retur (owner, 2026-12-18): it may not go below what an SR / OR / TR holds, and on a KO only
+# KonsinyasiStock that no KR waits for can come back (core/retur/customer.py).
 # Fewer units: they come back from the destination (OUT01) to the gudang floor for Salah Kirim,
 # or into a Barang Rusak (BR) for Barang Rusak. For a KO they must still be in the
 # KonsinyasiStock of its store, which goes down too.
@@ -802,6 +678,18 @@ def _delivery_edit_plan(work_order, raw_entries, alasan, tanggal_text):
             'qty_final': final,
             'qty_selisih': final - qty,
         })
+    # One cap with the retur (owner, 2026-12-18): a DE may not take back what an SR / OR / TR
+    # already holds (core/retur/customer.py).
+    from core.retur.customer import delivery_edit_floor
+
+    floor = delivery_edit_floor(kind.code, order)
+    for row in rows:
+        row['qty_minimal'] = floor.get(row['barang'], 0)
+        if row['qty_selisih'] < 0 and row['qty_final'] < row['qty_minimal']:
+            errors.append(field_error(
+                f"{row['barang']}: {row['qty_minimal']} sudah diretur; qty minimal {row['qty_minimal']}.",
+                field='qty_final',
+            ))
     if not any(row['qty_selisih'] for row in rows):
         errors.append(field_error('Ubah paling sedikit satu qty.', field='qty_final'))
     if alasan not in CorrectionReason.values:
@@ -826,7 +714,10 @@ def _delivery_edit_moves(kind, order, rows, alasan, walk):
         selisih = row['qty_selisih']
         if selisih < 0:
             if konsinyasi is not None:
-                where, available = konsinyasi.pk, konsinyasi_qty(row['barang'], konsinyasi.pk)
+                # KonsinyasiStock minus what KR not counted yet will take (one cap, 2026-12-18).
+                from core.retur.customer import konsinyasi_tersedia
+
+                where, available = konsinyasi.pk, konsinyasi_tersedia(row['barang'], konsinyasi.pk)
             else:
                 where, available = destination, stock_qty(row['barang'], destination)
             if available < -selisih:

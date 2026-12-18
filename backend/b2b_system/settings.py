@@ -158,7 +158,7 @@ def _env_list(name, default=''):
     ]
 
 
-_LOCAL_FRONTEND_ORIGINS = 'http://localhost:5138,http://127.0.0.1:5138'
+_LOCAL_FRONTEND_ORIGINS = 'http://localhost:5138,http://127.0.0.1:5138,http://localhost:5139,http://127.0.0.1:5139'
 
 # Browsers normally call same-origin /api through nginx. These lists cover
 # other origins (local Vite dev, a public domain, TLS-terminating proxies).
@@ -194,6 +194,9 @@ B2B_LOGIN_ALLOWLIST = _env_list('B2B_LOGIN_ALLOWLIST')
 
 # The one karyawan who sees System Controls (Opname password, who may sign in).
 SYSTEM_ADMIN_ID = os.environ.get('SYSTEM_ADMIN_ID', '0000003')
+# The transformer's key for /api/ingest/ (header X-Transformer-Key), on top of API_KEY.
+# Blank turns the ingest API off. Removed with the transformer at cutover.
+TRANSFORMER_KEY = os.environ.get('TRANSFORMER_KEY', '').strip()
 
 # The one warehouse's floor (LokasiStock, tipe LANTAI). Register it before receiving; the seed adds GDG01.
 GUDANG_ID = os.environ.get('GUDANG_ID', 'GDG01').upper()

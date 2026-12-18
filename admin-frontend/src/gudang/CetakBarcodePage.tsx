@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Alert, App as AntApp, Button, Card, Descriptions, Input, InputNumber, Space, Table, Tag, Typography } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { RowError } from '../masters/types.ts'
-import { BarangPicker, Errors } from '../purchasing/shared.tsx'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { Errors } from '../components/Errors.tsx'
+import { BarangPicker } from '../purchasing/pickers.tsx'
 import Barcode from './Barcode.tsx'
-import { barcodeBits } from './barcode.ts'
-import { barcodeCheck, barcodeDetail, barcodeSuggest, cetakBarcode, errorsOf, formatWhen } from './api.ts'
+import { barcodeCheck, barcodeDetail, barcodeSuggest, cetakBarcode, formatWhen } from './api.ts'
 import type { BarcodeDetail } from './api.ts'
+import { barcodeBits } from './barcode.ts'
 
 /** Give a barang a new barcode that no other barang has, then print labels. */
 export default function CetakBarcodePage() {

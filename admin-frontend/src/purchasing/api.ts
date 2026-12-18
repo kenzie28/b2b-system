@@ -1,6 +1,5 @@
-import { request } from '../masters/api.ts'
+import { json, searchOf, send } from '../api/client.ts'
 
-export { errorsOf } from '../masters/api.ts'
 
 export type PoStatus = 'OPEN' | 'RECEIVED' | 'CANCELLED'
 
@@ -161,35 +160,11 @@ export interface Gudang {
   rak: { id: string; nama: string }[]
 }
 
-export interface Move {
-  id: string
-  tanggal: string
-  user: string
-  barang: string
-  nama: string
-  dari: string
-  ke: string
-  qty: number
-}
-
 const BASE = '/api/purchasing'
 const enc = encodeURIComponent
 
-async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await request(path, init)
-  return (await response.json()) as T
-}
-
-const send = <T>(path: string, method: string, body: unknown = {}) =>
-  json<T>(path, { method, body: JSON.stringify(body) })
-
 export function listPurchaseOrders(params: { page?: number; status?: string; q?: string }) {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value) {
-      search.set(key, String(value))
-    }
-  }
+  const search = searchOf(params)
   return json<{ count: number; results: PurchaseOrder[] }>(`${BASE}/purchase-orders/?${search}`)
 }
 
@@ -208,78 +183,14 @@ export const lookupSuppliers = (q: string) =>
   json<{ id: string; nama: string; termin_hari: number }[]>(`${BASE}/lookup/suppliers/?q=${enc(q)}`)
 export const lookupBarang = (q: string, supplier: string) =>
   json<BarangOption[]>(`${BASE}/lookup/barang/?q=${enc(q)}&supplier=${enc(supplier)}`)
-export const barangByIds = (ids: string[], supplier: string) =>
-  json<BarangOption[]>(`${BASE}/lookup/barang/?ids=${enc(ids.join(','))}&supplier=${enc(supplier)}`)
 export const getGudang = () => json<Gudang>(`${BASE}/lookup/gudang/`)
-export const stockAt = (barang: string) =>
-  json<{ lokasi: string; qty: number; available: number }[]>(`${BASE}/stock/?barang=${enc(barang)}`)
-export const listMoves = (page: number) => json<{ count: number; results: Move[] }>(`${BASE}/putaway/?page=${page}`)
-export const postPutaway = (body: unknown) => send<Move>(`${BASE}/putaway/`, 'POST', body)
-
-// Money math in integer cents, so suggestions match the server's half-up rounding.
-
-const MONEY = /^\d{1,13}(\.\d{1,2})?$/
-
-export function toCents(value: string): bigint | null {
-  const text = value.trim()
-  if (!MONEY.test(text)) {
-    return null
-  }
-  const [whole, fraction = ''] = text.split('.')
-  return BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2))
-}
-
-export function fromCents(cents: bigint): string {
-  const negative = cents < 0n
-  const abs = negative ? -cents : cents
-  const whole = abs / 100n
-  const fraction = (abs % 100n).toString().padStart(2, '0')
-  return `${negative ? '-' : ''}${whole}.${fraction}`
-}
-
-/** amount * qty / base, half up to 2 decimals. Equal qty returns the amount unchanged. */
-export function scaleMoney(amount: string, qty: number, base: number): string {
-  if (qty === base) {
-    return amount
-  }
-  const cents = toCents(amount)
-  if (cents === null || base <= 0 || qty <= 0) {
-    return '0.00'
-  }
-  const numerator = cents * BigInt(qty) * 2n
-  const denominator = BigInt(base)
-  return fromCents((numerator / denominator + 1n) / 2n)
-}
-
-export function times(price: string, qty: number): string {
-  const cents = toCents(price)
-  return cents === null || qty <= 0 ? '0.00' : fromCents(cents * BigInt(qty))
-}
-
-export function sumMoney(values: string[]): string {
-  return fromCents(values.reduce((total, value) => total + (toCents(value) ?? 0n), 0n))
-}
-
-export function formatMoney(value: string | null | undefined): string {
-  if (value == null || value === '') {
-    return ''
-  }
-  const negative = value.startsWith('-')
-  const [whole, fraction = '00'] = value.replace('-', '').split('.')
-  return `${negative ? '-' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction.padEnd(2, '0')}`
-}
 
 export const listSaranSuppliers = () =>
   json<{ results: SaranSupplier[]; counts: SaranCounts; can_dismiss: boolean }>(`${BASE}/saran/suppliers/`)
 export const listSaranForSupplier = (supplier: string) =>
   json<{ results: Saran[] }>(`${BASE}/saran/suppliers/${enc(supplier)}/`)
 export function listSaran(params: { page?: number; status?: string; q?: string }) {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value) {
-      search.set(key, String(value))
-    }
-  }
+  const search = searchOf(params)
   return json<{ count: number; results: Saran[]; counts: SaranCounts; can_dismiss: boolean }>(`${BASE}/saran/?${search}`)
 }
 

@@ -36,6 +36,7 @@ const NAV: NavItem[] = [
     children: [
       { label: 'Purchase Order', to: '/purchase-orders' },
       { label: 'Saran Purchase Order', to: '/saran-purchase-order' },
+      { label: 'Retur Pembelian', to: '/retur-pembelian' },
     ],
   },
   {
@@ -49,6 +50,7 @@ const NAV: NavItem[] = [
       { label: 'Konsinyasi Order', to: '/konsinyasi-orders' },
       { label: 'Konsinyasi Penjualan', to: '/konsinyasi-penjualan' },
       { label: 'Order Ditolak', to: '/order-ditolak' },
+      { label: 'Retur', to: '/retur' },
     ],
   },
   {

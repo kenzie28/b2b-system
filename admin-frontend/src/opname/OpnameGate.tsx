@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, Button, Card, Input, Space, Spin, Typography } from 'antd'
-import type { RowError } from '../masters/types.ts'
-import { Errors } from '../purchasing/shared.tsx'
-import { MasterApiError } from '../masters/api.ts'
-import { akses, errorsOf, lock, unlock } from './api.ts'
+import { RequestError } from '../api/client.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { Errors } from '../components/Errors.tsx'
+import { akses, lock, unlock } from './api.ts'
 
 /**
  * Asks for the Opname password before showing its children. The server enforces it too:
@@ -94,7 +95,7 @@ export default function OpnameGate({ children }: { children: ReactNode }) {
 
 /** Call from a page when an opname request fails with 403, so the gate shows the prompt again. */
 export function reportLocked(error: unknown) {
-  if (error instanceof MasterApiError && error.status === 403) {
+  if (error instanceof RequestError && error.status === 403) {
     window.dispatchEvent(new Event('opname-locked'))
   }
 }

@@ -77,7 +77,7 @@ function lokasiLoad(query: string) {
   return listMasters('customer-lokasi', { q: query, pageSize: 20 }).then((data) =>
     data.results.map((row) => ({
       value: String(row.id),
-      label: `#${row.id} ${String(row.customer ?? '')} ${String(row.nama_pic ?? '')}`,
+      label: `${row.id} - ${String(row.nama ?? '')} (${String(row.customer ?? '')})`,
     })),
   )
 }

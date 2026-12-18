@@ -1,30 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, App as AntApp, Button, Descriptions, Popconfirm, Select, Table, Tag, Typography } from 'antd'
+import { Alert, App as AntApp, Button, Descriptions, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import type { RowError } from '../masters/types.ts'
-import { formatError } from '../masters/values.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { ErrorAlert } from '../components/Errors.tsx'
+import { RETUR_STATE_LABELS } from '../retur/api.ts'
 import ReserveModal from './ReserveModal.tsx'
-import { STATE_COLORS, STATE_LABELS, cancelOrder, errorsOf, getOrder, updateAlamat } from './api.ts'
+import { STATE_COLORS, STATE_LABELS, cancelOrder, getOrder, updateAlamat } from './api.ts'
 import type { Order, OrderLine } from './api.ts'
 
 function ErrorList({ errors }: { errors: RowError[] }) {
-  if (!errors.length) {
-    return null
-  }
-  return (
-    <Alert
-      type="error"
-      showIcon
-      style={{ margin: '12px 0' }}
-      title={
-        <ul className="error-list">
-          {errors.map((error, index) => (
-            <li key={index}>{formatError(error)}</li>
-          ))}
-        </ul>
-      }
-    />
-  )
+  return <ErrorAlert errors={errors} style={{ margin: '12px 0' }} />
 }
 
 const dash = (value: number | null | undefined) => (value == null ? '—' : value)
@@ -95,6 +81,11 @@ export default function OrderDetailPage() {
           {order.can_delivery_edit && (
             <Button onClick={() => navigate(`/work-orders/${order.work_order}#delivery-edit`)}>Create Delivery Edit</Button>
           )}
+          {order.can_retur && (
+            <Button onClick={() => navigate(`/retur/new?type=${order.type === 'SO' ? 'SR' : 'OR'}&sumber=${order.id}`)}>
+              Create Retur
+            </Button>
+          )}
           {order.work_order && (
             <Button type="primary" onClick={() => navigate(`/work-orders/${order.work_order}`)}>
               Work Order
@@ -136,7 +127,7 @@ export default function OrderDetailPage() {
               {order.customer} · {order.customer_nama} {order.customer_aktif ? '' : <Tag color="red">Inactive</Tag>}
             </Descriptions.Item>
             <Descriptions.Item label="Lokasi">
-              {order.customer_lokasi} · {order.nama_pic} {order.no_hp}
+              {order.customer_lokasi} {order.customer_lokasi_nama} · {order.nama_pic} {order.no_hp}
             </Descriptions.Item>
             <Descriptions.Item label="Jenis Alamat">
               <Select
@@ -164,6 +155,11 @@ export default function OrderDetailPage() {
         <Descriptions.Item label="Alamat" span={2}>{order.alamat}</Descriptions.Item>
         <Descriptions.Item label="Dibuat">{order.user} · {order.dibuat.slice(0, 16).replace('T', ' ')}</Descriptions.Item>
         <Descriptions.Item label="Update Terakhir">{order.update_terakhir.slice(0, 16).replace('T', ' ')}</Descriptions.Item>
+        {order.no_sumber && (
+          <Descriptions.Item label="No. Sumber">
+            {order.no_sumber} {order.status_sumber ? <Tag>{order.status_sumber}</Tag> : null}
+          </Descriptions.Item>
+        )}
         {order.work_order && (
           <Descriptions.Item label="Work Order" span={2}>
             <Link to={`/work-orders/${order.work_order}`}>{order.work_order}</Link>
@@ -172,6 +168,17 @@ export default function OrderDetailPage() {
         {order.order_ditolak && (
           <Descriptions.Item label="Order Ditolak" span={2}>
             <Link to={`/order-ditolak/${order.order_ditolak}`}>{order.order_ditolak}</Link>
+          </Descriptions.Item>
+        )}
+        {order.retur && order.retur.length > 0 && (
+          <Descriptions.Item label="Retur" span={2}>
+            <Space wrap>
+              {order.retur.map((row) => (
+                <Link key={row.id} to={`/retur/${row.id}`}>
+                  {row.id} ({RETUR_STATE_LABELS[row.state] ?? row.state})
+                </Link>
+              ))}
+            </Space>
           </Descriptions.Item>
         )}
       </Descriptions>

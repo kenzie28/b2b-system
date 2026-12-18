@@ -12,6 +12,8 @@ import PurchaseDetailPage from './purchasing/PurchaseDetailPage.tsx'
 import PurchaseFormPage from './purchasing/PurchaseFormPage.tsx'
 import PurchaseListPage from './purchasing/PurchaseListPage.tsx'
 import SaranPage from './purchasing/SaranPage.tsx'
+import { PurchaseReturDetailPage, PurchaseReturFormPage, PurchaseReturListPage } from './retur/PurchaseReturPages.tsx'
+import { ReturDetailPage, ReturFormPage, ReturListPage } from './retur/ReturPages.tsx'
 import { KonsinyasiDetailPage, KonsinyasiFormPage, KonsinyasiListPage } from './sales/KonsinyasiPages.tsx'
 import OrderDetailPage from './sales/OrderDetailPage.tsx'
 import { OrderDitolakDetailPage, OrderDitolakListPage } from './sales/OrderDitolakPages.tsx'
@@ -75,7 +77,12 @@ export default function App() {
         <Route path="/purchase-orders/new" element={<PurchaseFormPage />} />
         <Route path="/purchase-orders/:id/edit" element={<PurchaseFormPage />} />
         <Route path="/purchase-orders/:id" element={<PurchaseDetailPage />} />
-        <Route path="/putaway" element={<Navigate to="/pindah-barang" replace />} />
+        <Route path="/retur" element={<ReturListPage />} />
+        <Route path="/retur/new" element={<ReturFormPage />} />
+        <Route path="/retur/:id" element={<ReturDetailPage />} />
+        <Route path="/retur-pembelian" element={<PurchaseReturListPage />} />
+        <Route path="/retur-pembelian/new" element={<PurchaseReturFormPage />} />
+        <Route path="/retur-pembelian/:id" element={<PurchaseReturDetailPage />} />
         <Route path="/pindah-barang" element={<PindahPage />} />
         <Route path="/belum-di-rak" element={<BelumDiRakPage />} />
         <Route path="/stock-per-lokasi" element={<StockLokasiPage />} />

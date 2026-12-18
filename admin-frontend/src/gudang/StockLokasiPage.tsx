@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Button, Select, Space, Table, Typography } from 'antd'
 import { Link } from 'react-router-dom'
-import type { RowError } from '../masters/types.ts'
-import { BarangPicker, Errors } from '../purchasing/shared.tsx'
-import { errorsOf, formatWhen, listLokasi, stockPerLokasi } from './api.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { Errors } from '../components/Errors.tsx'
+import { BarangPicker } from '../purchasing/pickers.tsx'
+import { formatWhen, listLokasi, stockPerLokasi } from './api.ts'
 import type { Lokasi, StockRow } from './api.ts'
 
 /** Where a barang sits inside the warehouse, or what sits on one lokasi. */

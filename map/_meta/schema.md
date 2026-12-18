@@ -14,7 +14,7 @@ The closed set of card types and fields. Files are kebab-case slugs of the code 
 | Field | Values |
 |---|---|
 | `type` | object, process |
-| `cluster` | masters, documents, inbound, outbound, stock, gudang, platform (objects only) |
+| `cluster` | masters, documents, inbound, outbound, retur, stock, gudang, platform (objects only) |
 | `universe` | live, schema-only, leftover, ghost |
 | `status` | stub, verified, stale |
 | `verified` | date + commit, e.g. `2026-12-11 de84361`. Required when status is verified |

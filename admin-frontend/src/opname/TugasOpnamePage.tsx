@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, App as AntApp, AutoComplete, Button, DatePicker, Space, Switch, Table, Tag, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import type { RowError } from '../masters/types.ts'
-import { Errors, lineError } from '../purchasing/shared.tsx'
+import { downloadCsv } from '../api/client.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { Errors, lineError } from '../components/Errors.tsx'
 import SalesCsvModal from '../sales/SalesCsvModal.tsx'
-import { downloadCsv, errorsOf, getTugas, listKaryawan, salinTugas, saveTugas } from './api.ts'
-import type { TugasMonth, TugasRow } from './api.ts'
 import { reportLocked } from './OpnameGate.tsx'
-import { TUGAS_OPNAME_EXAMPLE } from '../sales/csvExamples.ts'
+import { getTugas, listKaryawan, salinTugas, saveTugas } from './api.ts'
+import type { TugasMonth, TugasRow } from './api.ts'
+import { TUGAS_OPNAME_EXAMPLE } from './csvExamples.ts'
 
-/** Tugas Opname: for one month, who counts each rak and the gudang floor. */
+/** Tugas Opname: for one month, who counts each rak (rak only since 2026-12-17; an older month may still list the floor). The count is on the warehouse app. */
 export default function TugasOpnamePage() {
   const { message } = AntApp.useApp()
   const [month, setMonth] = useState<Dayjs>(dayjs().startOf('month'))

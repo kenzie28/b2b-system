@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Modal, Table, Typography } from 'antd'
-import type { RowError } from '../masters/types.ts'
-import { formatError } from '../masters/values.ts'
-import { errorsOf, postReserve, previewReserve } from './api.ts'
+import { errorsOf, formatError } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { postReserve, previewReserve } from './api.ts'
 import type { ReserveLine, ReservePreview } from './api.ts'
 
 /** Reserve stock on PENDING orders (map/processes/pending-reserve.md): preview per order and line, then post.

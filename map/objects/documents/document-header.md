@@ -3,8 +3,8 @@ type: object
 cluster: documents
 universe: live
 status: verified
-verified: 2026-12-12 77c0065
-entity: backend/core/models/documents.py:148
+verified: 2026-12-17 PENDING
+entity: backend/core/models/documents.py:142
 description: Abstract header bases: type check against the ReferenceDocument, touches update_terakhir; OutboundOrder adds the customer-order fields
 ---
 
@@ -18,9 +18,9 @@ Every header must sit on a ReferenceDocument of its own type; `save()` enforces 
 
 ## Shape
 
-- `DocumentHeader.save`: dokumen required and of `DOCUMENT_TYPE`; updates `update_terakhir`. `backend/core/models/documents.py:148`
-- `OutboundOrder` fields. `backend/core/models/documents.py:163`
-- `_validate_order_link`: WO and DE may only point at SO/TO/KO/OO. `backend/core/models/documents.py:175`
+- `DocumentHeader.save`: dokumen required and of `DOCUMENT_TYPE`; updates `update_terakhir`. `backend/core/models/documents.py:142`
+- `OutboundOrder` fields. `backend/core/models/documents.py:157`
+- `_validate_order_link`: WO and DE may only point at SO/TO/KO/OO. `backend/core/models/documents.py:169`
 
 ## Connected to
 

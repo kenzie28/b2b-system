@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-11 de84361
+verified: 2026-12-17 14eddb8
 entity: backend/core/models/base.py:47
 description: Abstract Partner and PIC, UpperCaseCharField, qty constraint helpers, CorrectionReason, JenisAlamat
 ---

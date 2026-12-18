@@ -3,8 +3,8 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
-entity: backend/core/models/documents.py:213
+verified: 2026-12-17 PENDING
+entity: backend/core/models/inbound.py:18
 description: PO header and lines; OPEN until one PB receives it, or cancelled
 ---
 
@@ -18,10 +18,10 @@ Status is derived, not stored: `batal` → CANCELLED, a [penerimaan-barang](pene
 
 ## Shape
 
-- Header: dokumen PK, supplier FK, tanggal, dpp, ppn, batal. `backend/core/models/documents.py:213`
-- Lines: unique (po, barang), qty > 0, dpp, ppn. `backend/core/models/documents.py:239`
-- Status: `po_status`; edits and cancel only while OPEN (`_require_open`). `backend/core/purchasing/service.py:149`, `backend/core/purchasing/service.py:275`
-- Create / edit / cancel. `backend/core/purchasing/service.py:223`, `backend/core/purchasing/service.py:254`, `backend/core/purchasing/service.py:282`
+- Header: dokumen PK, supplier FK, tanggal, dpp, ppn, batal. `backend/core/models/inbound.py:18`
+- Lines: unique (po, barang), qty > 0, dpp, ppn. `backend/core/models/inbound.py:44`
+- Status: `po_status`; edits and cancel only while OPEN (`_require_open`). `backend/core/purchasing/service.py:130`, `backend/core/purchasing/service.py:256`
+- Create / edit / cancel. `backend/core/purchasing/service.py:204`, `backend/core/purchasing/service.py:235`, `backend/core/purchasing/service.py:263`
 
 ## Connected to
 
@@ -32,7 +32,7 @@ Status is derived, not stored: `batal` → CANCELLED, a [penerimaan-barang](pene
 
 ## If you change this
 
-- **Hits:** purchasing views (`backend/core/purchasing/views.py:30`); `serialize_po`; PO screens in `admin-frontend/src/purchasing/`
+- **Hits:** purchasing views (`backend/core/purchasing/views.py:14`); `serialize_po`; PO screens in `admin-frontend/src/purchasing/`
 - **Does not hit:** stock. A PO moves no quantity until its PB
 
 ## Surfaces

@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-18 PENDING
 entity: backend/core/models/system.py:8
 description: Karyawan allowed to sign in, kept on System Controls; plus the env list and the system admin
 ---
@@ -19,16 +19,16 @@ The allowlist used to live only in `B2B_LOGIN_ALLOWLIST` (docker/.env), so addin
 ## Shape
 
 - karyawan_id PK (7 digits), keterangan, ditambah_oleh, ditambah. `backend/core/models/system.py:8`
-- Sign-in rule: `is_system_admin_id`, `_is_allowed`. `backend/core/views.py:28`, `backend/core/views.py:42`
+- Sign-in rule: `is_system_admin_id`, `is_allowed` (admin app). `backend/core/access.py:16`, `backend/core/access.py:20`
 - Settings. `backend/b2b_system/settings.py:193`, `backend/b2b_system/settings.py:196`
-- API (system admin only): `akses` GET / PUT replaces the list. `backend/core/system/views.py:91`
+- API (system admin only): `akses` GET / PUT replaces the list. `backend/core/system/views.py:99`
 
 ## Connected to
 
 - **owns:** none
 - **owned-by:** none
 - **joins:** [hrd-session](hrd-session.md)
-- **looks-like-but-is-not:** a role table; there are still no roles beyond "allowed" and "system admin"
+- **looks-like-but-is-not:** a role table; there are still no roles beyond "allowed" and "system admin"; [akses-gudang](akses-gudang.md), the warehouse app's separate list (being on this one does not open the warehouse app)
 
 ## If you change this
 

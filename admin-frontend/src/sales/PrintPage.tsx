@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button } from 'antd'
 import { useParams } from 'react-router-dom'
-import { errorsOf, woGet } from './api.ts'
+import { errorsOf } from '../api/errors.ts'
+import { woGet } from './api.ts'
 
 interface PrintLine {
   barang: string
@@ -11,6 +12,8 @@ interface PrintLine {
 }
 
 interface PrintData {
+  surat_jalan: string
+  tanggal_surat_jalan: string
   order: string
   type: string
   work_order: string
@@ -81,6 +84,8 @@ export default function PrintPage() {
       <h2>Surat Jalan</h2>
       <table className="print-meta">
         <tbody>
+          <tr><td>No. Surat Jalan</td><td>{data.surat_jalan}</td></tr>
+          <tr><td>Tanggal Surat Jalan</td><td>{data.tanggal_surat_jalan}</td></tr>
           <tr><td>Order</td><td>{data.order} ({data.type})</td></tr>
           <tr><td>Work Order</td><td>{data.work_order}</td></tr>
           <tr><td>Tanggal Order</td><td>{data.tanggal_order}</td></tr>

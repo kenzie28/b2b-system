@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Alert, App as AntApp, Button, Descriptions, Form, Input, Pagination, Select, Space, Table, Typography } from 'antd'
+import { App as AntApp, Button, Descriptions, Form, Input, Pagination, Select, Space, Table, Typography } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
+import { downloadCsv, json, send } from '../api/client.ts'
+import { errorsOf } from '../api/errors.ts'
+import type { RowError } from '../api/errors.ts'
+import { ErrorAlert } from '../components/Errors.tsx'
+import { rowLink } from '../components/rowLink.ts'
 import { listMasters } from '../masters/api.ts'
-import type { MasterRecord, RowError } from '../masters/types.ts'
-import { formatError } from '../masters/values.ts'
+import type { MasterRecord } from '../masters/types.ts'
+import { titleCase } from '../titleCase.ts'
 import LineGrid, { emptyRows } from './LineGrid.tsx'
 import type { GridRow } from './LineGrid.tsx'
 import SalesCsvModal from './SalesCsvModal.tsx'
-import { downloadCsv, errorsOf, salesJson, salesPost } from './api.ts'
 import { KONSINYASI_EXAMPLE } from './csvExamples.ts'
-import { titleCase } from '../titleCase.ts'
-import { rowLink } from '../components/rowLink.ts'
 
 const BASE = '/api/sales/konsinyasi-penjualan'
 const FIELDS = ['barang', 'qty', 'hrg_jual', 'diskon_persentase']
@@ -36,24 +38,7 @@ interface Kp {
 }
 
 function ErrorList({ errors }: { errors: RowError[] }) {
-  const shown = errors.filter((error) => error.index == null)
-  if (!shown.length) {
-    return null
-  }
-  return (
-    <Alert
-      type="error"
-      showIcon
-      style={{ margin: '12px 0' }}
-      title={
-        <ul className="error-list">
-          {shown.map((error, index) => (
-            <li key={index}>{formatError(error)}</li>
-          ))}
-        </ul>
-      }
-    />
-  )
+  return <ErrorAlert errors={errors.filter((error) => error.index == null)} style={{ margin: '12px 0' }} />
 }
 
 export function KonsinyasiListPage() {
@@ -67,7 +52,7 @@ export function KonsinyasiListPage() {
   const [errors, setErrors] = useState<RowError[]>([])
 
   useEffect(() => {
-    salesJson<{ count: number; results: Kp[] }>(`${BASE}/?page=${page}`)
+    json<{ count: number; results: Kp[] }>(`${BASE}/?page=${page}`)
       .then((data) => {
         setRows(data.results)
         setTotal(data.count)
@@ -140,7 +125,7 @@ export function KonsinyasiFormPage() {
 
   const review = async () => {
     try {
-      const result = await salesPost<{ lines: Record<string, unknown>[]; errors: RowError[]; can_post: boolean }>(`${BASE}/preview/`, body())
+      const result = await send<{ lines: Record<string, unknown>[]; errors: RowError[]; can_post: boolean }>(`${BASE}/preview/`, 'POST', body())
       setPreview(result)
       setErrors(result.errors)
     } catch (error: unknown) {
@@ -151,7 +136,7 @@ export function KonsinyasiFormPage() {
   const post = async () => {
     setBusy(true)
     try {
-      const created = await salesPost<Kp>(`${BASE}/`, body())
+      const created = await send<Kp>(`${BASE}/`, 'POST', body())
       message.success(`${created.id} posted.`)
       await downloadCsv(`${BASE}/${created.id}/download/`, `penjualan-${created.id}.csv`)
       navigate(`/konsinyasi-penjualan/${created.id}`)
@@ -226,7 +211,7 @@ export function KonsinyasiDetailPage() {
   const [errors, setErrors] = useState<RowError[]>([])
 
   useEffect(() => {
-    salesJson<Kp>(`${BASE}/${encodeURIComponent(id)}/`)
+    json<Kp>(`${BASE}/${encodeURIComponent(id)}/`)
       .then(setKp)
       .catch((error: unknown) => setErrors(errorsOf(error)))
   }, [id])

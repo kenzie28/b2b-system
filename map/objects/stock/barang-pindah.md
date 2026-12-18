@@ -3,8 +3,8 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-13 PENDING
-entity: backend/core/models/documents.py:916
+verified: 2026-12-17 PENDING
+entity: backend/core/models/stock.py:102
 description: A stock move between two lokasi inside the warehouse (Pindah barang)
 ---
 
@@ -14,25 +14,24 @@ One move of one barang from one lokasi to another. Code: `BarangPindah`. Screen:
 
 ## Why this shape
 
-Every BP is paired with one StockLog (same qty, BP as reference), so the log stays the single trail while the BP records intent. Which moves are allowed depends on the warehouse **role** of each end (lantai, rak, inactive rak, packing), not on `tipe` alone. Rusak and hilang are not roles any more: they are [barang-rusak-lost](barang-rusak-lost.md) documents. Qty is limited to stock minus open claims; packed qty waiting for its load stays on the packing area. A move from outside into the lantai or an active rak runs [pending-release](../../processes/pending-release.md). Pindah barang replaced Putaway; the old purchasing putaway endpoint still writes BPs but no screen calls it.
+Every BP is paired with one StockLog (same qty, BP as reference), so the log stays the single trail while the BP records intent. Which moves are allowed depends on the warehouse **role** of each end (lantai, rak, inactive rak, packing), not on `tipe` alone. Rusak and hilang are not roles any more: they are [barang-rusak-hilang](barang-rusak-hilang.md) documents. Qty is limited to stock minus open claims; stock on a checker area (PACKING) that belongs to a work order not yet loaded stays there: before the check its `qty_dipick`, after it its `qty_ketemu`. A move from outside into the lantai or an active rak runs [pending-release](../../processes/pending-release.md). Pindah barang is the only writer. **Owner, 2026-12-18:** received qty goes onto a rak with Pindah barang, not Putaway; the purchasing putaway endpoint (`/api/purchasing/putaway/`) and its stock lookup (`/api/purchasing/stock/`) were removed, and the purchase order detail page links to Pindah barang.
 
 ## Shape
 
-- dokumen PK, barang, dari, ke, qty > 0, dari ≠ ke. `backend/core/models/documents.py:916`
-- `pindah` (all lines or none). `backend/core/gudang/service.py:172`
-- Roles and allowed pairs. `backend/core/gudang/service.py:81`, `backend/core/gudang/service.py:59`
-- Leftover writer: `putaway`. `backend/core/purchasing/service.py:726`
+- dokumen PK, barang, dari, ke, qty > 0, dari ≠ ke. `backend/core/models/stock.py:102`
+- `pindah` (all lines or none). `backend/core/gudang/service.py:144`
+- Roles and allowed pairs. `backend/core/gudang/service.py:53`, `backend/core/gudang/service.py:43`
 
 ## Connected to
 
 - **owns:** none
 - **owned-by:** [barang](../masters/barang.md)
 - **joins:** [stock-log](stock-log.md), [lokasi-stock](../masters/lokasi-stock.md), [stock](stock.md)
-- **looks-like-but-is-not:** [reservasi](reservasi.md) RP, which also moves stock (to packing) but belongs to a WO
+- **looks-like-but-is-not:** the [picker](../../processes/picker.md)'s move, which also moves stock (to a checker area) but under the WO's id
 
 ## If you change this
 
-- **Hits:** `PindahPage.tsx`, Belum di rak "move" link; `last_rak`; pending release trigger; `git show 07c6a30:docs/gudang-flow.md` "What can move where"
+- **Hits:** `PindahPage.tsx`, Belum di rak "move" link, the Pindah Barang link on the purchase order detail page; `last_rak`; pending release trigger; `git show 07c6a30:docs/gudang-flow.md` "What can move where"
 - **Does not hit:** purchase or sales documents
 
 ## Surfaces
@@ -40,7 +39,7 @@ Every BP is paired with one StockLog (same qty, BP as reference), so the log sta
 | Surface | Role |
 |---|---|
 | Gudang → Pindah barang | read / write |
-| `/api/purchasing/putaway/` | leftover writer, no screen |
+| Pembelian → purchase order detail | link to Pindah barang |
 
 ## See
 

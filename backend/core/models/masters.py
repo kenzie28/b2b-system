@@ -75,7 +75,11 @@ class CustomerPIC(PIC):
 
 
 class LokasiCustomer(models.Model):
+    # A 6-char code (owner, 2026-12-18): app80's sl_cust.id_cust, e.g. GLMA89. The first four
+    # chars usually name the company (Customer GLMA00), but Paperclip stores (AEPPCA) do not.
+    id = models.CharField(primary_key=True, max_length=6, validators=[alnum_id(6)])
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name='lokasi')
+    nama = models.CharField(max_length=200)
     alamat_toko = models.TextField()
     alamat_kirim = models.TextField()
     nama_pic = models.CharField(max_length=150)
@@ -89,7 +93,7 @@ class LokasiCustomer(models.Model):
         verbose_name_plural = 'lokasi customer'
 
     def __str__(self):
-        return f'{self.pk} - {self.customer_id} - {self.nama_pic}'
+        return f'{self.pk} - {self.nama}'
 
 
 class BarangSupplier(models.Model):
@@ -151,6 +155,9 @@ class Barang(models.Model):
     hrg_beli_rata_rata = money_field()
     hrg_retail = money_field()
     aktif = models.BooleanField(default=True)
+    # app80's blokir code, copied as it is (owner, 2026-12-18): 0 = not blocked, 1-10 name the
+    # reason (app80 sr_brgblokirket). The transformer sets aktif = (blokir == 0).
+    blokir = models.PositiveSmallIntegerField(default=0)
     keterangan = models.TextField(blank=True)
 
     class Meta:
@@ -172,12 +179,41 @@ class Barang(models.Model):
         return f'{self.pk} - {self.nama}'
 
 
+class BarangKemasan(models.Model):
+    """One packaging tier above the barang's base unit. Map: map/objects/masters/barang.md.
+
+    ``Barang.satuan`` is the base unit (isi 1). ``isi`` counts base units, not units of the
+    tier below: the pen's PACK is 12, its BOX 120 and its KARTON 2400. So the tiers sort by
+    isi and a conversion is one multiplication. Every stock and document qty stays in the base
+    unit; a tier only converts or shows a qty (owner, 2026-12-17: no sealed-carton stock, no
+    tier barcodes, no rounding to whole cartons). Each tier's isi must be a multiple of the next
+    smaller one's: that spans rows, so registration checks it (``check_kemasan``).
+    """
+
+    barang = models.ForeignKey(Barang, on_delete=models.CASCADE, related_name='kemasan')
+    satuan = UpperCaseCharField(max_length=10)
+    isi = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['barang', 'isi']
+        constraints = [
+            models.UniqueConstraint(fields=['barang', 'satuan'], name='barang_kemasan_satuan_unik'),
+            models.UniqueConstraint(fields=['barang', 'isi'], name='barang_kemasan_isi_unik'),
+            models.CheckConstraint(check=models.Q(isi__gte=2), name='barang_kemasan_isi_min_2'),
+        ]
+        verbose_name = 'kemasan barang'
+        verbose_name_plural = 'kemasan barang'
+
+    def __str__(self):
+        return f'{self.barang_id} {self.satuan} = {self.isi}'
+
+
 class LokasiStock(models.Model):
     """A place stock sits. Map: map/objects/masters/lokasi-stock.md.
 
     There is one gudang. Its floor is the LANTAI row settings.GUDANG_ID (stock that has no
     rak yet); its shelves are RAK rows. Rusak and hilang stock is not a lokasi: see
-    BarangRusak and BarangLost. A konsinyasi store is not a lokasi either: see KonsinyasiLokasi.
+    BarangRusak and BarangHilang. A konsinyasi store is not a lokasi either: see KonsinyasiLokasi.
     """
 
     class Tipe(models.TextChoices):

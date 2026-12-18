@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-12 f89d575
+verified: 2026-12-18 PENDING
 universe: live
 description: PO create/edit/cancel while OPEN (by hand or from Saran Purchase Order) -> one PB raises gudang stock and prices -> PEs correct it later
 consumes: [../objects/masters/supplier.md, ../objects/masters/barang.md, ../objects/masters/lokasi-stock.md]
@@ -22,18 +22,18 @@ Receiving once and correcting with stacked PEs keeps the original receipt intact
 
 ## Steps
 
-1. Create / edit / cancel PO; saran DALAM_PROSES on create (`saran.link`), back to PENDING on an edit that drops their barang or on cancel; FULFILLED by the PB (`saran.fulfil`); a PE that lowers a qty writes new PENDING saran (`saran.remake_after_edit`). `backend/core/purchasing/saran.py:146`, `backend/core/purchasing/saran.py:178`, `backend/core/purchasing/saran.py:185`, `backend/core/purchasing/saran.py:190`, `backend/core/purchasing/saran.py:195`.
-   PO views and service: `backend/core/purchasing/views.py:30`, `backend/core/purchasing/service.py:223`, `backend/core/purchasing/service.py:254`, `backend/core/purchasing/service.py:282`
-2. Receive: `po_receive` → `receive` (lines must be on the PO; blank dpp/ppn scaled from the PO). `backend/core/purchasing/views.py:85`, `backend/core/purchasing/service.py:527`
-3. Gudang check: `the_gudang` (`settings.GUDANG_ID`, aktif, tipe LANTAI). `backend/core/purchasing/service.py:512`
-4. Per line: `post_introducing_cost`, `_increase` on the lantai. `backend/core/purchasing/service.py:393`, `backend/core/purchasing/service.py:436`
-5. Pending release: `_release_pending`. `backend/core/purchasing/service.py:492`
-6. Correct: `po_correct` → `correct` (Salah Kirim / Barang Rusak). `backend/core/purchasing/views.py:96`, `backend/core/purchasing/service.py:596`
-7. PE decrease: `_decrease_for_correction` (rak → lantai logs, then the lantai row). `backend/core/purchasing/service.py:466`
+1. Create / edit / cancel PO; saran DALAM_PROSES on create (`saran.link`), back to PENDING on an edit that drops their barang or on cancel; FULFILLED by the PB (`saran.fulfil`); a PE that lowers a qty writes new PENDING saran (`saran.remake_after_edit`). `backend/core/purchasing/saran.py:173`, `backend/core/purchasing/saran.py:205`, `backend/core/purchasing/saran.py:212`, `backend/core/purchasing/saran.py:217`, `backend/core/purchasing/saran.py:222`.
+   PO views and service: `backend/core/purchasing/views.py:14`, `backend/core/purchasing/service.py:204`, `backend/core/purchasing/service.py:235`, `backend/core/purchasing/service.py:263`
+2. Receive: `po_receive` → `receive` (lines must be on the PO; blank dpp/ppn scaled from the PO). `backend/core/purchasing/views.py:69`, `backend/core/purchasing/service.py:508`
+3. Gudang check: `the_gudang` (`settings.GUDANG_ID`, aktif, tipe LANTAI). `backend/core/purchasing/service.py:493`
+4. Per line: `post_introducing_cost`, `_increase` on the lantai. `backend/core/purchasing/service.py:374`, `backend/core/purchasing/service.py:417`
+5. Pending release: `_release_pending`. `backend/core/purchasing/service.py:473`
+6. Correct: `po_correct` → `correct` (Salah Kirim / Barang Rusak). `backend/core/purchasing/views.py:80`, `backend/core/purchasing/service.py:577`
+7. PE decrease: `_decrease_for_correction` (rak → lantai logs, then the lantai row). `backend/core/purchasing/service.py:447`
 
 ## If you change this
 
-- **Hits:** `admin-frontend/src/purchasing/` (list, form, detail with receive and correction); Belum di rak (new gudang qty); PENDING orders; Barang cost fields
+- **Hits:** `admin-frontend/src/purchasing/` (list, form, detail with receive and correction); [retur-pembelian](retur-pembelian.md) (shares `drawable_rows`, `last_buy_price`, `the_gudang` and the money rules); Belum di rak (new gudang qty); PENDING orders; Barang cost fields
 - **Does not hit:** rak rows on receive; Pindah barang moves qty to a rak
 
 ## Surfaces

@@ -1,3 +1,5 @@
+import type { RowError } from '../api/errors.ts'
+
 export interface Column {
   name: string
   kind: string
@@ -19,8 +21,12 @@ export interface ChildSpec {
   parent_field: string
   form_key: string
   columns: Column[]
-  /** Its tab on the parent's detail page: PIC, Lokasi. */
+  /** Its tab on the parent's detail page: PIC, Lokasi, Kemasan. */
   tab_label: string
+  /** Shown in the tab's table, never edited (Kemasan: rincian). */
+  read_only: string[]
+  /** A row can be deleted from its edit window (Kemasan only). */
+  deletable: boolean
 }
 
 export interface MasterSpec {
@@ -40,14 +46,6 @@ export interface MasterSpec {
 export interface Schema {
   today: string
   masters: MasterSpec[]
-}
-
-export interface RowError {
-  row: number | null
-  field: string | null
-  message: string
-  child: string | null
-  index: number | null
 }
 
 export interface MasterRecord {

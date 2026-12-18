@@ -1,7 +1,6 @@
-import { request } from '../masters/api.ts'
-import type { RowError } from '../masters/types.ts'
+import { json, searchOf, send } from '../api/client.ts'
+import type { RowError } from '../api/errors.ts'
 
-export { downloadCsv, errorsOf } from '../masters/api.ts'
 
 export type OrderType = 'SO' | 'KO' | 'TO' | 'OO'
 
@@ -15,6 +14,7 @@ export const ORDER_TYPES: { code: OrderType; label: string }[] = [
 export const STATE_LABELS: Record<string, string> = {
   PENDING: 'Pending',
   PROSES_GUDANG: 'Proses Gudang',
+  PROSES_CHECKER: 'Proses Checker',
   READY: 'Ready To Send',
   IN_DELIVERY: 'In Delivery',
   CLOSED: 'Closed',
@@ -24,6 +24,7 @@ export const STATE_LABELS: Record<string, string> = {
 export const STATE_COLORS: Record<string, string> = {
   PENDING: 'gold',
   PROSES_GUDANG: 'blue',
+  PROSES_CHECKER: 'geekblue',
   READY: 'cyan',
   IN_DELIVERY: 'purple',
   CLOSED: 'green',
@@ -71,7 +72,10 @@ export interface Order {
   user: string
   dibuat: string
   update_terakhir: string
-  customer_lokasi?: number
+  no_sumber: string | null
+  status_sumber: string
+  customer_lokasi?: string
+  customer_lokasi_nama?: string
   customer?: string
   customer_nama?: string
   customer_aktif?: boolean
@@ -91,6 +95,9 @@ export interface Order {
   can_reserve: boolean
   qty_reserved: number
   can_delivery_edit?: boolean
+  /** Order page only: its Sales / Online Retur, and whether a new one can be entered (SO, OO). */
+  retur?: { id: string; state: string }[]
+  can_retur?: boolean
   lines: OrderLine[]
 }
 
@@ -108,7 +115,7 @@ export interface ReservePreview {
   can_post: boolean
 }
 
-export interface AllocationLine {
+interface AllocationLine {
   barang: string
   nama: string
   qty_diminta: number
@@ -126,7 +133,7 @@ export interface AllocationPreview {
   lines: AllocationLine[]
 }
 
-export interface OrderDitolakLine {
+interface OrderDitolakLine {
   barang: string
   nama: string
   satuan: string
@@ -155,11 +162,13 @@ export interface OrderDitolak {
 }
 
 export interface Claim {
-  id: string
+  id: number
   barang: string
   nama: string
   lokasi: string
-  qty: number
+  qty_reservasi: number
+  qty_dipakai: number
+  qty_dibatal: number
   qty_sisa: number
 }
 
@@ -170,7 +179,18 @@ export interface WorkOrder {
   tanggal: string
   user: string
   state: string
-  checked_out: boolean
+  /** Picking on the warehouse app: who took it, when, when it was finished, and its packing area. */
+  picker: string | null
+  picker_nama: string | null
+  diterima: string | null
+  selesai: string | null
+  packing: string | null
+  /** The blind count on the warehouse app: who checked it and when; its Surat Jalan. */
+  checker: string | null
+  checker_nama: string | null
+  checker_diterima: string | null
+  checker_selesai: string | null
+  surat_jalan: string | null
   loaded: boolean
   handed_off: boolean
   delivery_edit: string | null
@@ -181,12 +201,12 @@ export interface WorkOrder {
     nama: string
     satuan: string
     qty_order: number
+    qty_dipick: number
     qty_ketemu: number
     qty_hilang: number
     qty_terkirim: number | null
   }[]
   claims: Claim[]
-  can_checkout: boolean
   can_print: boolean
   can_load: boolean
   can_agree: boolean
@@ -194,24 +214,12 @@ export interface WorkOrder {
   has_faktur: boolean
 }
 
-async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await request(path, init)
-  return (await response.json()) as T
-}
-
-function post<T>(path: string, body: unknown = {}): Promise<T> {
-  return json<T>(path, { method: 'POST', body: JSON.stringify(body) })
-}
+const post = <T>(path: string, body: unknown = {}) => send<T>(path, 'POST', body)
 
 const enc = encodeURIComponent
 
 export function listOrders(params: { page?: number; type?: string; state?: string; q?: string }) {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value) {
-      search.set(key, String(value))
-    }
-  }
+  const search = searchOf(params)
   return json<{ count: number; results: Order[] }>(`/api/sales/orders/?${search}`)
 }
 
@@ -239,7 +247,7 @@ export const listOrderLokasi = (type: OrderType) =>
 export const getOrder = (id: string) => json<Order>(`/api/sales/orders/${enc(id)}/`)
 
 export const updateAlamat = (id: string, jenis_alamat: string) =>
-  json<Order>(`/api/sales/orders/${enc(id)}/alamat/`, { method: 'PATCH', body: JSON.stringify({ jenis_alamat }) })
+  send<Order>(`/api/sales/orders/${enc(id)}/alamat/`, 'PATCH', { jenis_alamat })
 
 export const cancelOrder = (id: string) => post<Order>(`/api/sales/orders/${enc(id)}/cancel/`)
 
@@ -257,12 +265,7 @@ export function listOrderDitolak(params: {
   tanggal_dari?: string
   tanggal_sampai?: string
 }) {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value) {
-      search.set(key, String(value))
-    }
-  }
+  const search = searchOf(params)
   return json<{ count: number; results: OrderDitolak[] }>(`/api/sales/order-ditolak/?${search}`)
 }
 
@@ -285,5 +288,3 @@ export const woPost = <T = Record<string, unknown>>(id: string, action: string, 
 export const woGet = <T = Record<string, unknown>>(id: string, action: string) =>
   json<T>(`/api/sales/work-orders/${enc(id)}/${action}/`)
 
-export const salesJson = json
-export const salesPost = post
