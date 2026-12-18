@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: System admin only: set the Opname password, the lists of karyawan allowed to sign in to the admin app and to the warehouse app (with who may use Picker / Checker / Retur), and the list allowed to dismiss a Saran Purchase Order
 consumes: [../objects/platform/hrd-session.md]

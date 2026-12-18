@@ -3,7 +3,7 @@ type: object
 cluster: retur
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/retur.py:187
 description: PR / Retur Pembelian: undamaged goods sent back to a supplier; posted directly by the admin (no picking yet), taking unclaimed stock off the gudang at once; final, with a Nota Retur Pembelian CSV
 ---

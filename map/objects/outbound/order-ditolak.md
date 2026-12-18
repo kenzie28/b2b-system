@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/outbound.py:173
 description: OD: what an outbound order asked for and did not get, written at its allocation and modified when an opname count decides it again; one per order at most, lines only grow; review-only
 ---

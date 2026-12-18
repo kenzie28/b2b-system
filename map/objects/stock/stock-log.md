@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/stock.py:307
 description: Append-only log: one row per stock move, dari → ke, referencing a document
 ---

@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: Admin enters an SR / OR / KR / TR against what the customer still has (shared cap with Delivery Edit and KP) -> the warehouse app's Retur counts it blind (Hitung Ulang / Terima Hitungan, never above the retur) -> counted units OUT01 -> lantai (KR also leaves KonsinyasiStock), pending release; Nota Retur CSV for SR / OR
 consumes: [../objects/outbound/outbound-orders.md, ../objects/outbound/online-order.md, ../objects/outbound/work-order.md, ../objects/outbound/delivery-edit.md, ../objects/masters/konsinyasi-lokasi.md, ../objects/masters/lokasi-customer.md, ../objects/stock/stock.md]

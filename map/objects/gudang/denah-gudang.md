@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/gudang.py:122
 description: The gudang floor plan in blok (one per floor or hall), each with its outline and the rak drawn on it, each rak tied to at most one RAK lokasi; every blok saved on its own with a versi check
 ---

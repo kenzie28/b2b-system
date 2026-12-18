@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 universe: live
 description: New SO/KO/TO/OO only from CSV (SO/KO/TO pick customer lokasi and jenis alamat in the upload window): upload -> stored -> preview grouped by grup with the allocation -> confirm inserts and allocates every order (or leaves it PENDING), or writes nothing
 consumes: [../objects/platform/pending-master-file.md, ../objects/masters/lokasi-customer.md, ../objects/masters/online-store.md, ../objects/masters/barang.md]

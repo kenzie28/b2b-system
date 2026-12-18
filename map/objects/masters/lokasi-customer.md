@@ -3,7 +3,7 @@ type: object
 cluster: masters
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/masters.py:77
 description: A customer store + ship-to address; SO/KO/TO point here
 ---

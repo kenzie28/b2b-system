@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/stock.py:208
 description: One count of one barang at one lokasi (computer vs physical); written by the warehouse app's opname count, picker and checker; links the BH / BK it caused
 ---

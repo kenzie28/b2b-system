@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/outbound.py:138
 description: Online store order; created only from CSV and allocated at once; no customer, no min_qty_diminta, never PENDING
 ---

@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/inbound.py:112
 description: Correction of a receipt: Salah Kirim or Barang Rusak, signed qty_delta per line
 ---

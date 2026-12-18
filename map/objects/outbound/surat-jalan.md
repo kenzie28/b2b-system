@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/outbound.py:394
 description: Surat Jalan (SJ document) of a work order, made when the checker's count is accepted; lines = the checked qty; the admin prints it
 ---

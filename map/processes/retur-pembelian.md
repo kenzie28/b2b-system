@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: Admin posts a PR to a supplier (barang it supplies, qty, dpp / ppn) -> unclaimed stock leaves the gudang at once, lantai first then rak; no picking yet; Nota Retur Pembelian CSV
 consumes: [../objects/masters/supplier.md, ../objects/masters/barang.md, ../objects/stock/stock.md, ../objects/stock/reservasi.md]

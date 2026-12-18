@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/stock.py:208
 description: MS: the transformer setting b2b stock (and konsinyasi stock) to match app80 / konsinyasi until cutover; one per ingest batch, lines before → after
 ---

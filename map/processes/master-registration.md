@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 universe: live
 description: Create/update masters: one record with children, several rows, or CSV upload -> preview -> confirm; all-or-nothing
 consumes: [../objects/platform/master-registry.md, ../objects/platform/pending-master-file.md]

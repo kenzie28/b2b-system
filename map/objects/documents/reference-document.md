@@ -3,7 +3,7 @@ type: object
 cluster: documents
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/documents.py:30
 description: Every document id (A80 + type + yymmdd + user + serial), dibuat, update_terakhir
 ---

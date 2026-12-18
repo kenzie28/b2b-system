@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/inbound.py:18
 description: PO header and lines; OPEN until one PB receives it, or cancelled
 ---

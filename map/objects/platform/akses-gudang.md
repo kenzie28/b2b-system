@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/system.py:28
 description: Karyawan allowed to sign in to the warehouse app (phones), and which of Picker / Checker / Retur each may use; kept on System Controls by the system admin; separate from AksesB2B
 ---

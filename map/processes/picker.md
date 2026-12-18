@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: Warehouse app Picker: Terima Work Order takes the oldest untaken WO; Selesai moves found stock to a checker area (PACKING) and closes every reservasi (qty_dipakai / qty_dibatal, BH for missing); sets qty_dipick
 consumes: [../objects/outbound/work-order.md, ../objects/stock/reservasi.md, ../objects/stock/stock.md]

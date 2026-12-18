@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: Warehouse app Opname: a worker counts their Tugas Opname rak one barang at a time (scan, qty, three tries, never shown the qty); a final count writes StockOpname plus BH or BK; a count below the rak's reservasi decides the newest orders again
 consumes: [../objects/gudang/tugas-opname.md, ../objects/stock/stock.md, ../objects/stock/reservasi.md, ../objects/masters/barang.md]

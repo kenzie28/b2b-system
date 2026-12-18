@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/stock.py:18
 description: Qty per (barang, lokasi); computer stock = rows on lokasi_available_stock() minus open claims
 ---

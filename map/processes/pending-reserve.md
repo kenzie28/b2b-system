@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 universe: live
 description: Admin ticks PENDING orders -> Reserve: each, oldest first, holds min(qty_diminta - held, free computer stock) per line as reservasi on the order and barang, no WO; the order stays PENDING until allocated (WO made then) or cancelled
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]

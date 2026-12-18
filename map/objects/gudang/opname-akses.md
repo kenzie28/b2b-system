@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/gudang.py:111
 description: The one Opname module password (hashed); unlock is per session with a lockout
 ---

@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/gudang.py:10
 description: Named lock rows; a post selects one FOR UPDATE to run one at a time (Cetak Barcode, Denah Gudang save)
 ---

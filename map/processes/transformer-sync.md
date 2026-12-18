@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: Until cutover, the separate transformer copies app80 and konsinyasi into b2b at 05:00, 12:00 and 17:00 through POST /api/ingest/<entity>/; copied documents are records only, stock is set by Migrasi Stock
 consumes: []

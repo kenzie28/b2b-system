@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/gudang.py:77
 description: Each try (at most three) at counting one barang on a Tugas Opname's rak; the final try links its StockOpname
 ---

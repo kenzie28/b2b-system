@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: Warehouse app Checker: Check Work Order takes the oldest picked WO (never one the checker picked); blind scan-and-count; mismatches named without qty (Cari Barang / Barang Tidak Ketemu); the count becomes qty_ketemu and the Surat Jalan
 consumes: [../objects/outbound/work-order.md, ../objects/stock/reservasi.md, ../objects/stock/stock.md]

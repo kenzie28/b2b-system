@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/middleware.py:7
 description: X-Api-Key required on /api/ when API_KEY is set; nginx injects it
 ---

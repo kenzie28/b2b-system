@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/stock.py:180
 description: BK: stock an opname count found on a rak beyond the computer's; puts qty on the rak; never changes an earlier Barang Hilang
 ---

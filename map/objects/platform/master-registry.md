@@ -3,7 +3,7 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/registration/registry.py:109
 description: One Spec per master; drives routes, validation, CSV templates and the generated admin master screens
 ---

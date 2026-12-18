@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: After any post that raises computer stock (receipt, cancelling a PENDING order that holds stock, agreement or delivery-edit returns, Pindah barang, Rusak / Hilang kembali, an Opname count that finds stock or reprocesses an order, a Retur count), allocate PENDING orders that are now covered, counting their own held stock, oldest first
 consumes: [../objects/outbound/outbound-orders.md, ../objects/stock/stock.md]

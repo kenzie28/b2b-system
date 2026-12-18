@@ -3,7 +3,7 @@ type: object
 cluster: inbound
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/inbound.py:160
 description: One suggestion to buy per Order Ditolak line (barang, qty = qty_ditolak; not a document; never deleted); status PENDING / DALAM_PROSES (on a PO) / FULFILLED (PO received) / DISMISSED (System Controls list only); a PB Edit that lowers qty writes a new saran; an OD line that grows raises its PENDING saran or adds one
 ---

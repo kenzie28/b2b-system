@@ -3,7 +3,7 @@ type: object
 cluster: gudang
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/gudang.py:52
 description: Who counts one rak in one month (rak only since 2026-12-17); the warehouse app's Opname counts it; past months are read only
 ---

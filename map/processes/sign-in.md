@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: Karyawan id + password -> HRD -> the app's list (admin: AksesB2B; warehouse app: AksesGudang) -> mirror user + session with its apps -> forced password change
 consumes: [../objects/platform/hrd-session.md]

@@ -3,7 +3,7 @@ type: object
 cluster: retur
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/retur.py:62
 description: SR / OR / KR / TR: undamaged goods a customer sends back, entered by the admin against one order (SR, OR) or a lokasi (KR, TR); moves nothing until the warehouse app's Retur count; state is derived (Diajukan, Sedang Dihitung, Selesai, Batal)
 ---

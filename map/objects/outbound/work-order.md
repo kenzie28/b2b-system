@@ -3,7 +3,7 @@ type: object
 cluster: outbound
 universe: live
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 entity: backend/core/models/outbound.py:286
 description: Picking list for one order, written only by its allocation (revised or deleted when an opname count decides the order again); picked on the warehouse app (picker), counted blind (checker, final qty_ketemu + Surat Jalan); state derived from those posts and its logs
 ---

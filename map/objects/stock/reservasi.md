@@ -3,7 +3,7 @@ type: object
 cluster: stock
 universe: live
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 entity: backend/core/models/stock.py:49
 description: Reservasi (not a document) holds stock at a lokasi for an order and barang (later its WO line); qty_reservasi / qty_dipakai / qty_dibatal, closed by the picker's Selesai; an opname shortfall releases the newest order's and decides it again
 ---

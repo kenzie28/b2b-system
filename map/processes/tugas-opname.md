@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 PENDING
+verified: 2026-12-17 d91e529
 universe: live
 description: Unlock the Opname module with its password -> assign a karyawan per rak for the month (grid, copy last month, or CSV); the warehouse app's Opname counts it
 consumes: [../objects/gudang/opname-akses.md, ../objects/masters/lokasi-stock.md, ../objects/platform/pending-master-file.md]

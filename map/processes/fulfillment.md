@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-18 PENDING
+verified: 2026-12-18 d91e529
 universe: live
 description: WO after the warehouse app's picker and checker: print the Surat Jalan -> load the checked qty to DLV01 -> agreement to OUT01, plus KonsinyasiStock for a KO (DE if qty differs) -> faktur CSV
 consumes: [../objects/outbound/work-order.md, ../objects/outbound/surat-jalan.md, ../objects/stock/stock.md]
